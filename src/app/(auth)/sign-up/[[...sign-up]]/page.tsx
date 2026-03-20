@@ -46,8 +46,8 @@ export default function SignUpPage() {
             path="/sign-up"
             routing="path"
             signInUrl="/sign-in"
-            redirectUrl="/"
-            afterSignUpUrl="/"
+            forceRedirectUrl="/"
+            fallbackRedirectUrl="/"
           />
         </div>
         
