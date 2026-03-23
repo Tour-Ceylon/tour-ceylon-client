@@ -6,6 +6,7 @@ import type {
   ListingResponse,
   ListingSearchRequest,
   ListingsPaginatedResponse,
+  PackageResponse,
   ReviewMetricResponse,
   RoomResponse,
   UserCreateRequest,
@@ -66,4 +67,14 @@ export async function createBooking(
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+export async function getClientPackages(): Promise<PackageResponse[]> {
+  return apiRequest<PackageResponse[]>("/packages/");
+}
+
+export async function getClientPackageById(
+  packageId: string
+): Promise<PackageResponse> {
+  return apiRequest<PackageResponse>(`/packages/${packageId}`);
 }

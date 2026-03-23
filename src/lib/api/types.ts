@@ -120,3 +120,24 @@ export interface BookingResponse {
   status: BookingStatus;
   created_at: string;
 }
+
+export interface PackageItineraryDay {
+  day: number;
+  title: string;
+  description: string;
+}
+
+export interface PackageResponse {
+  id: string;
+  name: string;
+  description: string;
+  duration: number;
+  route: string;
+  basePrice: number;
+  image: string;
+  category: string;
+  includes: string[];
+  itinerary: PackageItineraryDay[];
+  addOns: string[];
+  isActive: boolean;
+}

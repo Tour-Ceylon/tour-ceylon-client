@@ -4,20 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import { MapPin, Calendar, ArrowRight, Search, Filter, Globe } from "lucide-react";
-import { searchListings } from "@/lib/api/services";
-import type { ListingResponse } from "@/lib/api/types";
-import { listingToPackageView } from "@/lib/mappers/listings";
-
-const CATEGORIES = [
-  { key: "all", label: "All Packages", icon: Globe },
-  { key: "tour", label: "Tour", icon: Globe },
-];
+import { getClientPackages } from "@/lib/api/services";
+import type { PackageResponse } from "@/lib/api/types";
+import { formatCategoryLabel, packageToCardView } from "@/lib/mappers/packages";
 
 export function PackagesPage() {
   const router = useRouter();
   const [activeCategory, setActiveCategory] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [listings, setListings] = useState<ListingResponse[]>([]);
+  const [packages, setPackages] = useState<PackageResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,17 +20,13 @@ export function PackagesPage() {
     const load = async () => {
       setIsLoading(true);
       setError(null);
+
       try {
-        const response = await searchListings({
-          type: "tour",
-          is_active: true,
-          page: 1,
-          per_page: 50,
-        });
-        setListings(response.listings);
+        const response = await getClientPackages();
+        setPackages(response);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load packages");
-        setListings([]);
+        setPackages([]);
       } finally {
         setIsLoading(false);
       }
@@ -44,54 +35,39 @@ export function PackagesPage() {
     void load();
   }, []);
 
+  const categoryChips = useMemo(() => {
+    const unique = Array.from(new Set(packages.map((pkg) => pkg.category))).sort();
+    return [
+      { key: "all", label: "All Packages", icon: Globe },
+      ...unique.map((category) => ({
+        key: category,
+        label: formatCategoryLabel(category),
+        icon: Globe,
+      })),
+    ];
+  }, [packages]);
+
   const filtered = useMemo(() => {
-    const mapped = listings.map(listingToPackageView);
+    const mapped = packages.map(packageToCardView);
     return mapped.filter((pkg) => {
       const matchesCategory =
         activeCategory === "all" || pkg.category === activeCategory;
       const matchesSearch =
         !searchQuery ||
-        pkg.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        pkg.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         pkg.route.toLowerCase().includes(searchQuery.toLowerCase()) ||
         pkg.description.toLowerCase().includes(searchQuery.toLowerCase());
       return matchesCategory && matchesSearch;
     });
-  }, [activeCategory, listings, searchQuery]);
+  }, [activeCategory, packages, searchQuery]);
 
   return (
     <div className="min-h-screen">
-      <section className="bg-gradient-to-br from-secondary via-white to-accent/30 py-12 md:py-16">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 text-center">
-          <h1
-            className="text-foreground mb-3"
-            style={{ fontSize: "clamp(1.75rem, 4vw, 2.25rem)", fontWeight: 600 }}
-          >
-            Curated Travel Packages
-          </h1>
-          <p
-            className="text-muted-foreground max-w-2xl mx-auto mb-8"
-            style={{ fontSize: "1.0625rem" }}
-          >
-            Live package-style tours sourced from client listings.
-          </p>
+      
 
-          <div className="max-w-xl mx-auto relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Search packages by name, destination..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-12 pr-4 py-3.5 rounded-2xl border border-border bg-white focus:outline-primary"
-              style={{ fontSize: "0.9375rem" }}
-            />
-          </div>
-        </div>
-      </section>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 -mt-6 relative z-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-6 relative z-10">
         <div className="bg-white rounded-2xl border border-border p-3 flex gap-2 overflow-x-auto">
-          {CATEGORIES.map((category) => {
+          {categoryChips.map((category) => {
             const Icon = category.icon;
             return (
               <button
@@ -127,7 +103,7 @@ export function PackagesPage() {
           <div className="text-center py-20">
             <Filter className="w-12 h-12 text-muted-foreground/40 mx-auto mb-4" />
             <p className="text-muted-foreground" style={{ fontSize: "1rem" }}>
-              No packages found matching your criteria
+              No active packages found matching your criteria
             </p>
             <button
               onClick={() => {
@@ -153,13 +129,21 @@ export function PackagesPage() {
                 <div className="relative aspect-[16/10] overflow-hidden bg-muted">
                   <ImageWithFallback
                     src={pkg.image}
-                    alt={pkg.title}
+                    alt={pkg.name}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
+                  <div className="absolute top-3 left-3">
+                    <span
+                      className="px-2.5 py-1 rounded-full bg-white/90 text-foreground/80"
+                      style={{ fontSize: "0.6875rem", fontWeight: 500 }}
+                    >
+                      {pkg.categoryLabel}
+                    </span>
+                  </div>
                   <div className="absolute bottom-3 left-3 right-3">
                     <h3 className="text-white" style={{ fontSize: "1.125rem", fontWeight: 600 }}>
-                      {pkg.title}
+                      {pkg.name}
                     </h3>
                   </div>
                 </div>
@@ -213,7 +197,7 @@ export function PackagesPage() {
                         From
                       </span>
                       <p className="text-primary" style={{ fontSize: "1.25rem", fontWeight: 600 }}>
-                        ${pkg.price}
+                        ${pkg.basePrice}
                         <span
                           className="text-muted-foreground"
                           style={{ fontSize: "0.75rem", fontWeight: 400 }}
@@ -227,7 +211,7 @@ export function PackagesPage() {
                       className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
                       style={{ fontSize: "0.8125rem" }}
                     >
-                      Customize <ArrowRight className="w-4 h-4" />
+                      View details <ArrowRight className="w-4 h-4" />
                     </button>
                   </div>
                 </div>
