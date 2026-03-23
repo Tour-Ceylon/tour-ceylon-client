@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { TripProvider } from "@/context/TripContext";
-import { PackageProvider } from "@/context/PackageContext";
-import { ClerkProvider } from '@clerk/nextjs';
-import { AuthSync } from '@/components/AuthSync';
+import { ClerkProvider } from "@clerk/nextjs";
+import { AuthSync } from "@/components/AuthSync";
 
 export const metadata: Metadata = {
   title: "LankaVoyage - Plan Sri Lanka with Confidence",
@@ -20,12 +19,10 @@ export default function RootLayout({
     <ClerkProvider>
       <html lang="en">
         <body>
-          <PackageProvider>
-            <TripProvider>
-              <AuthSync />
-              {children}
-            </TripProvider>
-          </PackageProvider>
+          <TripProvider>
+            <AuthSync />
+            {children}
+          </TripProvider>
         </body>
       </html>
     </ClerkProvider>

@@ -1,16 +1,44 @@
 "use client";
 
 import React, { createContext, useContext, useState, ReactNode } from "react";
+import type { BookingStatus } from "@/lib/api/types";
 
 export interface TripItem {
   id: string;
-  type: "stay" | "experience" | "safari" | "transport" | "guide";
+  listingId?: string;
+  type:
+    | "stay"
+    | "tour"
+    | "activity"
+    | "transfer"
+    | "experience"
+    | "safari"
+    | "transport"
+    | "guide";
   title: string;
   location: string;
   price: number;
   image: string;
   day?: number;
   cancellation?: string;
+  travelDate?: string;
+  travelCount?: number;
+  unitPriceMinor?: number;
+}
+
+export interface BookingConfirmationItem {
+  bookingId: string;
+  listingId: string;
+  title: string;
+  status: BookingStatus;
+  totalPriceMinor: number;
+  travelDate: string;
+}
+
+export interface BookingConfirmationState {
+  reference: string;
+  createdAt: string;
+  items: BookingConfirmationItem[];
 }
 
 interface TripState {
@@ -22,6 +50,8 @@ interface TripState {
   budget: string;
   shortlist: TripItem[];
   cart: TripItem[];
+  backendUserId: string | null;
+  bookingConfirmation: BookingConfirmationState | null;
   setWizardStep: (step: number) => void;
   setDates: (dates: { start: string; end: string }) => void;
   setTravelers: (n: number) => void;
@@ -33,9 +63,15 @@ interface TripState {
   addToCart: (item: TripItem) => void;
   removeFromCart: (id: string) => void;
   clearCart: () => void;
+  setBackendUserId: (id: string | null) => void;
+  setBookingConfirmation: (state: BookingConfirmationState | null) => void;
 }
 
 const TripContext = createContext<TripState | null>(null);
+
+function toMinor(value: number) {
+  return Math.round(value * 100);
+}
 
 export function TripProvider({ children }: { children: ReactNode }) {
   const [wizardStep, setWizardStep] = useState(1);
@@ -46,6 +82,9 @@ export function TripProvider({ children }: { children: ReactNode }) {
   const [budget, setBudget] = useState("Comfort");
   const [shortlist, setShortlist] = useState<TripItem[]>([]);
   const [cart, setCart] = useState<TripItem[]>([]);
+  const [backendUserId, setBackendUserId] = useState<string | null>(null);
+  const [bookingConfirmation, setBookingConfirmation] =
+    useState<BookingConfirmationState | null>(null);
 
   const toggleInterest = (interest: string) => {
     setInterests((prev) =>
@@ -62,7 +101,15 @@ export function TripProvider({ children }: { children: ReactNode }) {
   };
 
   const addToCart = (item: TripItem) => {
-    setCart((prev) => (prev.find((i) => i.id === item.id) ? prev : [...prev, item]));
+    const normalized: TripItem = {
+      ...item,
+      listingId: item.listingId || item.id,
+      unitPriceMinor: item.unitPriceMinor ?? toMinor(item.price),
+      travelDate: item.travelDate ?? `${dates.start}T09:00:00`,
+      travelCount: item.travelCount ?? travelers,
+    };
+
+    setCart((prev) => (prev.find((i) => i.id === normalized.id) ? prev : [...prev, normalized]));
   };
 
   const removeFromCart = (id: string) => {
@@ -74,10 +121,29 @@ export function TripProvider({ children }: { children: ReactNode }) {
   return (
     <TripContext.Provider
       value={{
-        wizardStep, dates, travelers, interests, pace, budget,
-        shortlist, cart,
-        setWizardStep, setDates, setTravelers, toggleInterest, setPace, setBudget,
-        addToShortlist, removeFromShortlist, addToCart, removeFromCart, clearCart,
+        wizardStep,
+        dates,
+        travelers,
+        interests,
+        pace,
+        budget,
+        shortlist,
+        cart,
+        backendUserId,
+        bookingConfirmation,
+        setWizardStep,
+        setDates,
+        setTravelers,
+        toggleInterest,
+        setPace,
+        setBudget,
+        addToShortlist,
+        removeFromShortlist,
+        addToCart,
+        removeFromCart,
+        clearCart,
+        setBackendUserId,
+        setBookingConfirmation,
       }}
     >
       {children}

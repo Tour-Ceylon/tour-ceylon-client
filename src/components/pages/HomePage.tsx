@@ -1,17 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTrip } from "@/context/TripContext";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
-import { DatePicker } from "@/components/DatePicker";
+import { WelcomeShowcase } from "@/components/pages/WelcomeShowcase";
 import {
-  Calendar, Users, Sparkles, Gauge, Wallet, ArrowRight,
+  ArrowRight,
   ShieldCheck, Headphones, BadgeCheck, CreditCard, Package,
 } from "lucide-react";
-
-const INTERESTS = ["Beaches", "Wildlife", "Culture", "Hill Country", "Adventure", "Wellness"];
-const PACES = ["Relaxed", "Balanced", "Fast-paced"];
-const BUDGETS = ["Economy", "Comfort", "Luxury"];
 
 const popularRoutes = [
   {
@@ -49,7 +44,6 @@ const trustItems = [
 
 export function HomePage() {
   const router = useRouter();
-  const { dates, setDates, travelers, setTravelers, interests, toggleInterest, pace, setPace, budget, setBudget, wizardStep, setWizardStep } = useTrip();
 
   return (
     <div className="min-h-screen">
@@ -61,223 +55,10 @@ export function HomePage() {
               Plan Sri Lanka with confidence
             </h1>
             <p className="text-muted-foreground" style={{ fontSize: "1.0625rem" }}>
-              Build your perfect trip in 3 simple steps. We'll match you with the best stays, experiences, and guides.
+              Welcome to LankaVoyage. Discover curated journeys, trusted local partners, and unforgettable island experiences.
             </p>
           </div>
-
-          {/* Trip Wizard */}
-          <div className="max-w-3xl mx-auto bg-white rounded-3xl shadow-lg border border-border p-6 md:p-8">
-            {/* Steps indicator */}
-            <div className="flex items-center justify-center gap-4 mb-8">
-              {[1, 2, 3].map((s) => (
-                <button
-                  key={s}
-                  onClick={() => setWizardStep(s)}
-                  className="flex items-center gap-2"
-                >
-                  <div
-                    className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors ${
-                      s === wizardStep
-                        ? "bg-primary text-primary-foreground"
-                        : s < wizardStep
-                        ? "bg-accent text-accent-foreground"
-                        : "bg-muted text-muted-foreground"
-                    }`}
-                    style={{ fontSize: "0.8125rem" }}
-                  >
-                    {s}
-                  </div>
-                  <span
-                    className={`hidden sm:inline ${
-                      s === wizardStep ? "text-foreground" : "text-muted-foreground"
-                    }`}
-                    style={{ fontSize: "0.875rem" }}
-                  >
-                    {s === 1 ? "When & Who" : s === 2 ? "Interests" : "Budget"}
-                  </span>
-                  {s < 3 && <div className="hidden sm:block w-8 h-px bg-border" />}
-                </button>
-              ))}
-            </div>
-
-            {/* Step 1 */}
-            {wizardStep === 1 && (
-              <div className="space-y-6">
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block mb-1.5 text-foreground" style={{ fontSize: "0.875rem" }}>
-                      <Calendar className="w-4 h-4 inline mr-1.5 text-primary" />
-                      Arrival date
-                    </label>
-                    <DatePicker
-                      value={dates.start}
-                      onChange={(val) => setDates({ ...dates, start: val })}
-                      placeholder="Pick arrival date"
-                    />
-                  </div>
-                  <div>
-                    <label className="block mb-1.5 text-foreground" style={{ fontSize: "0.875rem" }}>
-                      <Calendar className="w-4 h-4 inline mr-1.5 text-primary" />
-                      Departure date
-                    </label>
-                    <DatePicker
-                      value={dates.end}
-                      onChange={(val) => setDates({ ...dates, end: val })}
-                      placeholder="Pick departure date"
-                      minDate={dates.start ? new Date(dates.start) : undefined}
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block mb-1.5 text-foreground" style={{ fontSize: "0.875rem" }}>
-                    <Users className="w-4 h-4 inline mr-1.5 text-primary" />
-                    Number of travelers
-                  </label>
-                  <div className="flex items-center gap-4">
-                    <button
-                      onClick={() => setTravelers(Math.max(1, travelers - 1))}
-                      className="w-10 h-10 rounded-xl border border-border hover:bg-muted flex items-center justify-center"
-                    >
-                      -
-                    </button>
-                    <span style={{ fontSize: "1.125rem", fontWeight: 500 }}>{travelers}</span>
-                    <button
-                      onClick={() => setTravelers(Math.min(10, travelers + 1))}
-                      className="w-10 h-10 rounded-xl border border-border hover:bg-muted flex items-center justify-center"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setWizardStep(2)}
-                  className="w-full py-3 rounded-xl bg-primary text-primary-foreground flex items-center justify-center gap-2"
-                >
-                  Continue <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            )}
-
-            {/* Step 2 */}
-            {wizardStep === 2 && (
-              <div className="space-y-6">
-                <div>
-                  <label className="block mb-2 text-foreground" style={{ fontSize: "0.875rem" }}>
-                    <Sparkles className="w-4 h-4 inline mr-1.5 text-primary" />
-                    What interests you? (select all that apply)
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                    {INTERESTS.map((i) => (
-                      <button
-                        key={i}
-                        onClick={() => toggleInterest(i)}
-                        className={`px-4 py-3 rounded-xl border transition-colors ${
-                          interests.includes(i)
-                            ? "bg-primary text-primary-foreground border-primary"
-                            : "border-border hover:bg-muted"
-                        }`}
-                        style={{ fontSize: "0.875rem" }}
-                      >
-                        {i}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <label className="block mb-2 text-foreground" style={{ fontSize: "0.875rem" }}>
-                    <Gauge className="w-4 h-4 inline mr-1.5 text-primary" />
-                    Travel pace
-                  </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {PACES.map((p) => (
-                      <button
-                        key={p}
-                        onClick={() => setPace(p)}
-                        className={`px-4 py-3 rounded-xl border transition-colors ${
-                          pace === p
-                            ? "bg-primary text-primary-foreground border-primary"
-                            : "border-border hover:bg-muted"
-                        }`}
-                        style={{ fontSize: "0.875rem" }}
-                      >
-                        {p}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => setWizardStep(1)}
-                    className="flex-1 py-3 rounded-xl border border-border hover:bg-muted"
-                  >
-                    Back
-                  </button>
-                  <button
-                    onClick={() => setWizardStep(3)}
-                    className="flex-1 py-3 rounded-xl bg-primary text-primary-foreground flex items-center justify-center gap-2"
-                  >
-                    Continue <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {/* Step 3 */}
-            {wizardStep === 3 && (
-              <div className="space-y-6">
-                <div>
-                  <label className="block mb-2 text-foreground" style={{ fontSize: "0.875rem" }}>
-                    <Wallet className="w-4 h-4 inline mr-1.5 text-primary" />
-                    Budget level
-                  </label>
-                  <div className="grid grid-cols-3 gap-2">
-                    {BUDGETS.map((b) => (
-                      <button
-                        key={b}
-                        onClick={() => setBudget(b)}
-                        className={`px-4 py-3 rounded-xl border transition-colors text-center ${
-                          budget === b
-                            ? "bg-primary text-primary-foreground border-primary"
-                            : "border-border hover:bg-muted"
-                        }`}
-                        style={{ fontSize: "0.875rem" }}
-                      >
-                        <span className="block" style={{ fontWeight: 500 }}>{b}</span>
-                        <span style={{ fontSize: "0.75rem", opacity: 0.8 }}>
-                          {b === "Economy" ? "$30–80/night" : b === "Comfort" ? "$80–200/night" : "$200+/night"}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="bg-secondary rounded-xl p-4">
-                  <p className="text-secondary-foreground" style={{ fontSize: "0.875rem", fontWeight: 500 }}>Your trip summary</p>
-                  <div className="mt-2 space-y-1 text-secondary-foreground" style={{ fontSize: "0.8125rem" }}>
-                    <p>{dates.start} → {dates.end} · {travelers} traveler{travelers > 1 ? "s" : ""}</p>
-                    <p>Interests: {interests.join(", ") || "None selected"}</p>
-                    <p>Pace: {pace} · Budget: {budget}</p>
-                  </div>
-                </div>
-
-                <div className="flex gap-3">
-                  <button
-                    onClick={() => setWizardStep(2)}
-                    className="flex-1 py-3 rounded-xl border border-border hover:bg-muted"
-                  >
-                    Back
-                  </button>
-                  <button
-                    onClick={() => router.push("/trip-plan")}
-                    className="flex-1 py-3.5 rounded-xl bg-primary text-primary-foreground flex items-center justify-center gap-2"
-                    style={{ fontWeight: 500 }}
-                  >
-                    Generate my trip plan <ArrowRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
+          <WelcomeShowcase />
         </div>
       </section>
 
@@ -292,7 +73,7 @@ export function HomePage() {
             </div>
             <h2 className="mb-2" style={{ fontSize: "1.375rem", fontWeight: 600 }}>Curated Travel Packages</h2>
             <p className="text-muted-foreground mb-5" style={{ fontSize: "0.9375rem", lineHeight: 1.6 }}>
-              Don't want to plan from scratch? Browse our expert-curated packages and customize them with add-ons to create your perfect Sri Lanka experience.
+              Don't want to plan from scratch? Browse our expert-curated client packages to explore ready-made Sri Lanka routes, inclusions, and day-by-day plans.
             </p>
             <button
               onClick={() => router.push("/packages")}
@@ -305,7 +86,7 @@ export function HomePage() {
           <div className="grid grid-cols-2 gap-3 shrink-0">
             {[
               { label: "6 packages", sub: "Handpicked" },
-              { label: "10+ add-ons", sub: "Customizable" },
+              { label: "Live API", sub: "Active only" },
               { label: "4-10 days", sub: "Flexible" },
               { label: "From $599", sub: "Per person" },
             ].map((item) => (
