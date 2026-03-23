@@ -63,9 +63,10 @@ export function HomePage() {
       </section>
 
       {/* Popular Routes */}
+
       <section className="py-16 max-w-7xl mx-auto px-4 sm:px-6">
         {/* Curated Packages CTA */}
-        <div className="bg-gradient-to-r from-primary/5 via-secondary to-accent/20 rounded-3xl p-8 md:p-12 mb-16 flex flex-col md:flex-row items-center gap-8">
+        {/* <div className="bg-gradient-to-r from-primary/5 via-secondary to-accent/20 rounded-3xl p-8 md:p-12 mb-16 flex flex-col md:flex-row items-center gap-8">
           <div className="flex-1">
             <div className="flex items-center gap-2 mb-3">
               <Package className="w-5 h-5 text-primary" />
@@ -96,7 +97,7 @@ export function HomePage() {
               </div>
             ))}
           </div>
-        </div>
+        </div> */}
 
         <h2 className="mb-2" style={{ fontSize: "1.375rem", fontWeight: 600 }}>Popular routes</h2>
         <p className="text-muted-foreground mb-8" style={{ fontSize: "0.9375rem" }}>

@@ -10,7 +10,7 @@ import { useState } from "react";
 import { useUser, UserButton } from '@clerk/nextjs';
 
 const navItems = [
-  { label: "Plan a Trip", path: "/" },
+  // { label: "Plan a Trip", path: "/" },
   { label: "Packages", path: "/packages" },
   { label: "Stays", path: "/browse?tab=stays" },
   { label: "Experiences", path: "/browse?tab=experiences" },
