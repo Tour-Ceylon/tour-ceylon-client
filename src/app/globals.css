@@ -184,4 +184,10 @@ body {
     font-weight: var(--font-weight-normal);
     line-height: 1.5;
   }
+  .maplibregl-popup-content {
+    @apply bg-transparent! shadow-none! p-0! rounded-none!;
+  }
+  .maplibregl-popup-tip {
+    @apply hidden!;
+  }
 }
