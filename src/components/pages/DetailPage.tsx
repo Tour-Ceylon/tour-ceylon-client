@@ -5,6 +5,7 @@ import { useRouter, useParams } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { PolicyChips } from "@/components/PolicyChips";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
+import MiniMap from "@/components/maps/mini-map";
 import { ArrowLeft, MapPin, Star, ShoppingCart, Heart, Check } from "lucide-react";
 import {
   getGuestReviewsByListing,
@@ -232,6 +233,7 @@ export function DetailPage() {
         </div>
 
         <div>
+          <MiniMap latitude={listing.latitude} longitude={listing.longitude} />
           <div className="sticky top-24 bg-white rounded-2xl border border-border p-6 space-y-4">
             <div>
               <span className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
@@ -241,6 +243,8 @@ export function DetailPage() {
                 ${getListingPrice(listing)}
               </p>
             </div>
+
+            
 
             <button
               onClick={() => addToCart(tripItem)}
@@ -267,7 +271,7 @@ export function DetailPage() {
               <Heart className="w-4 h-4" />
               {isSaved ? "Saved" : "Save to shortlist"}
             </button>
-
+            
             <div className="pt-3 border-t border-border">
               <h3 style={{ fontSize: "0.875rem", fontWeight: 500 }}>
                 Includes
