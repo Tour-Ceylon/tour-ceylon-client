@@ -2,6 +2,7 @@
 
 import { useUser } from '@clerk/nextjs';
 import { HomePage } from "@/components/pages/HomePage";
+import { SiteShell } from "@/components/SiteShell";
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
@@ -34,5 +35,9 @@ export default function Page() {
     );
   }
 
-  return <HomePage />;
+  return (
+    <SiteShell>
+      <HomePage />
+    </SiteShell>
+  );
 }
