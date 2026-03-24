@@ -6,7 +6,16 @@ import { useTrip } from "@/context/TripContext";
 import { PolicyChips } from "@/components/PolicyChips";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import MiniMap from "@/components/maps/mini-map";
-import { ArrowLeft, MapPin, Star, ShoppingCart, Heart, Check } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  Heart,
+  Info,
+  MapPin,
+  ShoppingCart,
+  Sparkles,
+  Star,
+} from "lucide-react";
 import {
   getGuestReviewsByListing,
   getListingById,
@@ -20,8 +29,11 @@ import type {
   RoomResponse,
 } from "@/lib/api/types";
 import {
+  formatListingTypeLabel,
   getListingPrice,
+  listingDetailFacts,
   listingHighlights,
+  listingLocationFacts,
   listingPolicies,
   listingToTripItem,
 } from "@/lib/mappers/listings";
@@ -72,6 +84,18 @@ export function DetailPage() {
 
   const tripItem = useMemo(
     () => (listing ? listingToTripItem(listing) : null),
+    [listing]
+  );
+  const detailFacts = useMemo(
+    () => (listing ? listingDetailFacts(listing) : []),
+    [listing]
+  );
+  const locationFacts = useMemo(
+    () => (listing ? listingLocationFacts(listing) : []),
+    [listing]
+  );
+  const typeLabel = useMemo(
+    () => (listing ? formatListingTypeLabel(listing) : ""),
     [listing]
   );
 
@@ -125,6 +149,12 @@ export function DetailPage() {
           <div className="bg-white rounded-2xl border border-border p-6">
             <div className="flex items-start justify-between gap-4">
               <div>
+                <span
+                  className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-muted-foreground"
+                  style={{ fontSize: "0.75rem", fontWeight: 500 }}
+                >
+                  {typeLabel}
+                </span>
                 <h1 style={{ fontSize: "1.5rem", fontWeight: 600 }}>{listing.title}</h1>
                 <p
                   className="flex items-center gap-1.5 text-muted-foreground mt-1"
@@ -145,6 +175,24 @@ export function DetailPage() {
               </div>
             </div>
 
+            {listing.recommendation.trim().length > 0 && (
+              <div className="mt-4 rounded-xl border border-primary/15 bg-primary/5 p-4">
+                <p
+                  className="flex items-center gap-2 text-primary"
+                  style={{ fontSize: "0.8125rem", fontWeight: 600 }}
+                >
+                  <Sparkles className="h-4 w-4" />
+                  Why we recommend it
+                </p>
+                <p
+                  className="mt-2 text-foreground/80"
+                  style={{ fontSize: "0.875rem", lineHeight: 1.6 }}
+                >
+                  {listing.recommendation}
+                </p>
+              </div>
+            )}
+
             <p className="mt-4 text-foreground/80" style={{ fontSize: "0.9375rem", lineHeight: 1.7 }}>
               {listing.description}
             </p>
@@ -164,6 +212,58 @@ export function DetailPage() {
             <div className="mt-4">
               <PolicyChips items={listingPolicies(listing)} />
             </div>
+
+            {(locationFacts.length > 0 || detailFacts.length > 0) && (
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                {locationFacts.length > 0 && (
+                  <div className="rounded-xl bg-muted/40 p-4">
+                    <p
+                      className="flex items-center gap-2 text-foreground"
+                      style={{ fontSize: "0.875rem", fontWeight: 500 }}
+                    >
+                      <MapPin className="h-4 w-4 text-primary" />
+                      Location details
+                    </p>
+                    <div className="mt-3 space-y-2">
+                      {locationFacts.map((fact) => (
+                        <div
+                          key={fact.label}
+                          className="flex items-start justify-between gap-3"
+                          style={{ fontSize: "0.8125rem" }}
+                        >
+                          <span className="text-muted-foreground">{fact.label}</span>
+                          <span className="text-right text-foreground">{fact.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {detailFacts.length > 0 && (
+                  <div className="rounded-xl bg-muted/40 p-4">
+                    <p
+                      className="flex items-center gap-2 text-foreground"
+                      style={{ fontSize: "0.875rem", fontWeight: 500 }}
+                    >
+                      <Info className="h-4 w-4 text-primary" />
+                      Quick facts
+                    </p>
+                    <div className="mt-3 space-y-2">
+                      {detailFacts.map((fact) => (
+                        <div
+                          key={`${fact.label}-${fact.value}`}
+                          className="flex items-start justify-between gap-3"
+                          style={{ fontSize: "0.8125rem" }}
+                        >
+                          <span className="text-muted-foreground">{fact.label}</span>
+                          <span className="text-right text-foreground">{fact.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {rooms.length > 0 && (

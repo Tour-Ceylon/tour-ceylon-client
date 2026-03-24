@@ -1,6 +1,11 @@
 import type { TripItem } from "@/context/TripContext";
 import type { ListingResponse, ListingType } from "@/lib/api/types";
 
+export interface ListingDetailFact {
+  label: string;
+  value: string;
+}
+
 export const BROWSE_TABS = [
   "Stays",
   "Experiences",
@@ -94,4 +99,81 @@ export function listingPolicies(listing: ListingResponse): string[] {
   }
 
   return policies;
+}
+
+function hasValue(value: string | null | undefined): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function toTitleCase(value: string): string {
+  return value
+    .split(/[\s_-]+/)
+    .filter(Boolean)
+    .map((segment) => segment.charAt(0).toUpperCase() + segment.slice(1).toLowerCase())
+    .join(" ");
+}
+
+function createFact(label: string, value: string | null | undefined): ListingDetailFact | null {
+  if (!hasValue(value)) return null;
+  return { label, value: value.trim() };
+}
+
+export function formatListingTypeLabel(listing: ListingResponse): string {
+  if (listing.type === "transfer") return "Transport";
+
+  const tripType = listingToTripType(listing);
+  if (tripType === "experience") return "Experience";
+  if (tripType === "guide") return "Guide";
+  if (tripType === "safari") return "Safari";
+  if (tripType === "transport") return "Transport";
+  return "Stay";
+}
+
+export function getTransferRouteLabel(listing: ListingResponse): string | null {
+  if (hasValue(listing.route)) return listing.route.trim();
+  if (hasValue(listing.origin) && hasValue(listing.destination)) {
+    return `${listing.origin.trim()} -> ${listing.destination.trim()}`;
+  }
+  return null;
+}
+
+export function listingLocationFacts(listing: ListingResponse): ListingDetailFact[] {
+  return [
+    createFact("City", listing.location_city),
+    createFact("District", listing.location_district),
+  ].filter((fact): fact is ListingDetailFact => fact !== null);
+}
+
+export function listingDetailFacts(listing: ListingResponse): ListingDetailFact[] {
+  const activityFacts = [
+    createFact("Duration", listing.duration),
+    createFact(
+      "Activity type",
+      hasValue(listing.activity_type) ? toTitleCase(listing.activity_type) : null
+    ),
+    createFact(
+      "Difficulty",
+      hasValue(listing.difficulty) ? toTitleCase(listing.difficulty) : null
+    ),
+  ];
+
+  const transferFacts = [
+    createFact("Origin", listing.origin),
+    createFact("Destination", listing.destination),
+    createFact(
+      "Vehicle type",
+      hasValue(listing.vehicle_type) ? toTitleCase(listing.vehicle_type) : null
+    ),
+    createFact("Route", getTransferRouteLabel(listing)),
+  ];
+
+  if (listing.type === "transfer") {
+    return transferFacts.filter((fact): fact is ListingDetailFact => fact !== null);
+  }
+
+  if (listing.type === "activity" || listing.type === "tour") {
+    return activityFacts.filter((fact): fact is ListingDetailFact => fact !== null);
+  }
+
+  return [];
 }
