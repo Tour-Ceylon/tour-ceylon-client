@@ -36,7 +36,9 @@ export interface ListingResponse {
   review_count: number;
   cancellation_policy: string;
   includes: string[];
+  excludes?: string[] | null;
   recommendation: string;
+  group_size?: number | null;
   is_active: boolean;
   slug: string;
   location_city: string;

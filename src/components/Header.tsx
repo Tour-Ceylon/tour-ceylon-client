@@ -47,7 +47,7 @@ export function Header() {
           <Link href="/" className="flex items-center gap-2 no-underline shrink-0">
             <Compass className="w-7 h-7 text-primary" />
             <span className="text-primary" style={{ fontSize: "1.25rem", fontWeight: 600 }}>
-              LankaVoyage
+              Travel Ready Tours
             </span>
           </Link>
 

@@ -8,7 +8,7 @@ export default function SignInPage() {
       <div className="max-w-md w-full space-y-8">
         <div className="text-center">
           <h2 className="text-foreground" style={{ fontSize: "1.875rem", fontWeight: 600, marginBottom: "0.5rem" }}>
-            Welcome to LankaVoyage
+            Welcome to Travel Ready Tours
           </h2>
           <p className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>
             Sign in to plan your perfect Sri Lanka adventure

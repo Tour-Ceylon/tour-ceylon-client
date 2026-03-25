@@ -28,7 +28,7 @@ export default function Page() {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center space-y-4">
-          <h2 className="text-foreground text-2xl font-semibold">Welcome to LankaVoyage</h2>
+          <h2 className="text-foreground text-2xl font-semibold">Welcome to Travel Ready Tours</h2>
           <p className="text-muted-foreground">Redirecting to sign in...</p>
         </div>
       </div>

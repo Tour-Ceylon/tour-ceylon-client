@@ -89,7 +89,7 @@ export function WelcomeShowcase() {
             className="inline-block px-3 py-1 rounded-full bg-secondary text-secondary-foreground mb-4"
             style={{ fontSize: "0.75rem", fontWeight: 500 }}
           >
-            Welcome to LankaVoyage
+            Welcome to Travel Ready Tours
           </span>
           <h2
             className="text-foreground mb-3"
