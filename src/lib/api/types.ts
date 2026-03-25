@@ -38,6 +38,7 @@ export interface ListingResponse {
   includes: string[];
   excludes?: string[] | null;
   recommendation: string;
+  group_size?: number | null;
   is_active: boolean;
   slug: string;
   location_city: string;

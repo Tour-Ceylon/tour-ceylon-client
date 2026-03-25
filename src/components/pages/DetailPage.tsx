@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { CancellationPolicyCard } from "@/components/CancellationPolicyCard";
+import { GroupSizeCard } from "@/components/GroupSizeCard";
 import { useTrip } from "@/context/TripContext";
 import { PolicyChips } from "@/components/PolicyChips";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
@@ -109,6 +110,13 @@ export function DetailPage() {
   );
   const cancellationPolicy = useMemo(
     () => listing?.cancellation_policy?.trim() ?? "",
+    [listing]
+  );
+  const groupSize = useMemo(
+    () =>
+      typeof listing?.group_size === "number" && listing.group_size > 0
+        ? listing.group_size
+        : null,
     [listing]
   );
 
@@ -228,9 +236,12 @@ export function DetailPage() {
               <PolicyChips items={listingPolicies(listing)} />
             </div>
 
-            {cancellationPolicy.length > 0 && (
-              <div className="mt-4">
-                <CancellationPolicyCard policy={cancellationPolicy} />
+            {(cancellationPolicy.length > 0 || groupSize !== null) && (
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                {cancellationPolicy.length > 0 && (
+                  <CancellationPolicyCard policy={cancellationPolicy} />
+                )}
+                {groupSize !== null && <GroupSizeCard groupSize={groupSize} />}
               </div>
             )}
 
