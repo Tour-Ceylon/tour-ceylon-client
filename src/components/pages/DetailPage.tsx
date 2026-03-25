@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
+import { CancellationPolicyCard } from "@/components/CancellationPolicyCard";
 import { useTrip } from "@/context/TripContext";
 import { PolicyChips } from "@/components/PolicyChips";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
@@ -9,6 +10,7 @@ import MiniMap from "@/components/maps/mini-map";
 import {
   ArrowLeft,
   Check,
+  CircleX,
   Heart,
   Info,
   MapPin,
@@ -98,6 +100,17 @@ export function DetailPage() {
     () => (listing ? formatListingTypeLabel(listing) : ""),
     [listing]
   );
+  const listingExcludes = useMemo(
+    () =>
+      listing?.excludes?.filter(
+        (item): item is string => typeof item === "string" && item.trim().length > 0
+      ) ?? [],
+    [listing]
+  );
+  const cancellationPolicy = useMemo(
+    () => listing?.cancellation_policy?.trim() ?? "",
+    [listing]
+  );
 
   const inCart = tripItem ? cart.some((item) => item.id === tripItem.id) : false;
   const isSaved = tripItem
@@ -175,6 +188,24 @@ export function DetailPage() {
               </div>
             </div>
 
+            
+
+            <p className="mt-4 text-foreground/80" style={{ fontSize: "0.9375rem", lineHeight: 1.7 }}>
+              {listing.description}
+            </p>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              {listingHighlights(listing).map((item) => (
+                <span
+                  key={item}
+                  className="px-2 py-0.5 bg-muted text-muted-foreground rounded-full"
+                  style={{ fontSize: "0.75rem" }}
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
+
             {listing.recommendation.trim().length > 0 && (
               <div className="mt-4 rounded-xl border border-primary/15 bg-primary/5 p-4">
                 <p
@@ -193,25 +224,15 @@ export function DetailPage() {
               </div>
             )}
 
-            <p className="mt-4 text-foreground/80" style={{ fontSize: "0.9375rem", lineHeight: 1.7 }}>
-              {listing.description}
-            </p>
-
-            <div className="mt-4 flex flex-wrap gap-2">
-              {listingHighlights(listing).map((item) => (
-                <span
-                  key={item}
-                  className="px-2 py-0.5 bg-muted text-muted-foreground rounded-full"
-                  style={{ fontSize: "0.75rem" }}
-                >
-                  {item}
-                </span>
-              ))}
-            </div>
-
             <div className="mt-4">
               <PolicyChips items={listingPolicies(listing)} />
             </div>
+
+            {cancellationPolicy.length > 0 && (
+              <div className="mt-4">
+                <CancellationPolicyCard policy={cancellationPolicy} />
+              </div>
+            )}
 
             {(locationFacts.length > 0 || detailFacts.length > 0) && (
               <div className="mt-5 grid gap-4 sm:grid-cols-2">
@@ -372,22 +393,48 @@ export function DetailPage() {
               {isSaved ? "Saved" : "Save to shortlist"}
             </button>
             
-            <div className="pt-3 border-t border-border">
-              <h3 style={{ fontSize: "0.875rem", fontWeight: 500 }}>
-                Includes
-              </h3>
-              <div className="mt-2 space-y-1">
-                {listing.includes.slice(0, 6).map((item) => (
-                  <p
-                    key={item}
-                    className="flex items-center gap-2"
-                    style={{ fontSize: "0.8125rem" }}
-                  >
-                    <Check className="w-4 h-4 text-primary" />
-                    {item}
-                  </p>
-                ))}
+            <div
+              className={`pt-3 border-t border-border grid gap-4 ${
+                listingExcludes.length > 0 ? "sm:grid-cols-2" : ""
+              }`}
+            >
+              <div>
+                <h3 style={{ fontSize: "0.875rem", fontWeight: 500 }}>
+                  Includes
+                </h3>
+                <div className="mt-2 space-y-1">
+                  {listing.includes.slice(0, 6).map((item) => (
+                    <p
+                      key={item}
+                      className="flex items-center gap-2"
+                      style={{ fontSize: "0.8125rem" }}
+                    >
+                      <Check className="w-4 h-4 text-primary shrink-0" />
+                      {item}
+                    </p>
+                  ))}
+                </div>
               </div>
+
+              {listingExcludes.length > 0 && (
+                <div>
+                  <h3 style={{ fontSize: "0.875rem", fontWeight: 500 }}>
+                    Excludes
+                  </h3>
+                  <div className="mt-2 space-y-1">
+                    {listingExcludes.slice(0, 6).map((item) => (
+                      <p
+                        key={item}
+                        className="flex items-center gap-2 text-muted-foreground"
+                        style={{ fontSize: "0.8125rem" }}
+                      >
+                        <CircleX className="w-4 h-4 text-destructive shrink-0" />
+                        {item}
+                      </p>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
