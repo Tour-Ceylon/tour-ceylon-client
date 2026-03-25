@@ -22,7 +22,7 @@ export default function MiniMap({ latitude, longitude }: MiniMapProps) {
   return (
     <div className="space-y-3">
       <div className="relative h-[200px] w-full overflow-hidden rounded-2xl border border-border">
-        <Map center={[longitude, latitude]} zoom={13}>
+        <Map center={[longitude, latitude]} zoom={13} theme="light">
           <MapControls position="top-right" showZoom />
           <MapMarker longitude={longitude} latitude={latitude}>
             <MarkerContent>

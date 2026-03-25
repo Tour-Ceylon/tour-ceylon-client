@@ -4,11 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ResultCard } from "@/components/ResultCard";
 import { useTrip } from "@/context/TripContext";
-import { SlidersHorizontal, X, Heart } from "lucide-react";
+import { Heart, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { searchListings } from "@/lib/api/services";
 import type { ListingResponse } from "@/lib/api/types";
 import {
-  BROWSE_TABS,
   browseTabToListingType,
   listingHighlights,
   listingPolicies,
@@ -25,6 +24,37 @@ const FILTER_CHIPS = [
   "Budget-friendly",
   "Breakfast included",
 ];
+
+const BROWSE_COPY: Record<
+  BrowseTab,
+  { eyebrow: string; summary: string }
+> = {
+  Stays: {
+    eyebrow: "Handpicked stays",
+    summary:
+      "Browse hotels, villas, and boutique escapes chosen for comfort, location, and smooth trip planning.",
+  },
+  Experiences: {
+    eyebrow: "Local experiences",
+    summary:
+      "Discover memorable activities led by local operators, from cultural moments to scenic day adventures.",
+  },
+  Safaris: {
+    eyebrow: "Wildlife adventures",
+    summary:
+      "Explore safari-ready experiences with standout routes, sightings, and trusted local partners.",
+  },
+  Transport: {
+    eyebrow: "Easy transfers",
+    summary:
+      "Compare reliable transport options for airport pickups, intercity rides, and smooth route planning.",
+  },
+  Guides: {
+    eyebrow: "Expert guidance",
+    summary:
+      "Find knowledgeable guides who add local insight, flexibility, and confidence to every stop on your trip.",
+  },
+};
 
 export function BrowsePage() {
   const router = useRouter();
@@ -78,6 +108,8 @@ export function BrowsePage() {
     });
   }, [activeFilters, results]);
 
+  const activeCategoryCopy = BROWSE_COPY[activeTab];
+
   const toggleFilter = (filter: string) => {
     setActiveFilters((prev) =>
       prev.includes(filter)
@@ -88,29 +120,24 @@ export function BrowsePage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
-      <h1 className="mb-1" style={{ fontSize: "1.5rem", fontWeight: 600 }}>
-        Browse & discover
-      </h1>
-      <p className="text-muted-foreground mb-6" style={{ fontSize: "0.9375rem" }}>
-        Live listings from Tour Ceylon backend
-      </p>
-
-      <div className="flex gap-1 mb-6 overflow-x-auto pb-2">
-        {BROWSE_TABS.map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            className={`px-4 py-2 rounded-full whitespace-nowrap transition-colors ${
-              activeTab === tab
-                ? "bg-primary text-primary-foreground"
-                : "bg-white border border-border text-foreground hover:bg-muted"
-            }`}
-            style={{ fontSize: "0.875rem" }}
-          >
-            {tab}
-          </button>
-        ))}
-      </div>
+      <section className="mb-6">
+        <p
+          className="mb-2 flex items-center gap-2 text-primary"
+          style={{ fontSize: "0.8125rem", fontWeight: 600 }}
+        >
+          <Sparkles className="h-4 w-4" />
+          {activeCategoryCopy.eyebrow}
+        </p>
+        <h1 style={{ fontSize: "clamp(1.8rem, 4vw, 2.6rem)", fontWeight: 600 }}>
+          Browse & discover {activeTab.toLowerCase()}
+        </h1>
+        <p
+          className="mt-3 max-w-xl text-muted-foreground"
+          style={{ fontSize: "0.9375rem", lineHeight: 1.7 }}
+        >
+          {activeCategoryCopy.summary}
+        </p>
+      </section>
 
       <div className="grid lg:grid-cols-4 gap-6">
         <div className="hidden lg:block">

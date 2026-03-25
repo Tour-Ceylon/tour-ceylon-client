@@ -25,7 +25,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
                 className="mb-3 text-foreground"
                 style={{ fontSize: "0.875rem", fontWeight: 500 }}
               >
-                LankaVoyage
+                Travel Ready Tours
               </h4>
               <p
                 className="text-muted-foreground"
@@ -115,7 +115,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
             className="border-t border-border mt-8 pt-6 text-center text-muted-foreground"
             style={{ fontSize: "0.75rem" }}
           >
-            &copy; 2026 LankaVoyage. All rights reserved. This is a wireframe
+            &copy; 2026 Travel Ready Tours. All rights reserved. This is a wireframe
             prototype.
           </div>
         </div>

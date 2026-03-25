@@ -55,7 +55,7 @@ export function HomePage() {
               Plan Sri Lanka with confidence
             </h1>
             <p className="text-muted-foreground" style={{ fontSize: "1.0625rem" }}>
-              Welcome to LankaVoyage. Discover curated journeys, trusted local partners, and unforgettable island experiences.
+              Welcome to Travel Ready Tours. Discover curated journeys, trusted local partners, and unforgettable island experiences.
             </p>
           </div>
           <WelcomeShowcase />
@@ -133,7 +133,7 @@ export function HomePage() {
       <section className="py-14 bg-white border-t border-b border-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <h2 className="text-center mb-10" style={{ fontSize: "1.375rem", fontWeight: 600 }}>
-            Why book with LankaVoyage
+            Why book with Travel Ready Tours
           </h2>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {trustItems.map((t) => (

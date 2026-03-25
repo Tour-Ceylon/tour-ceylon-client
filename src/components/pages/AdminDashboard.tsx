@@ -186,7 +186,7 @@ export function AdminDashboard() {
       <aside className={`fixed lg:static inset-y-0 left-0 z-50 w-64 bg-white border-r border-border flex flex-col transition-transform ${sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
         <div className="flex items-center gap-2 px-6 h-16 border-b border-border">
           <Compass className="w-6 h-6 text-primary" />
-          <span className="text-primary" style={{ fontSize: "1.125rem", fontWeight: 600 }}>LankaVoyage</span>
+          <span className="text-primary" style={{ fontSize: "1.125rem", fontWeight: 600 }}>Travel Ready Tours</span>
         </div>
         <div className="px-3 pt-2 pb-1">
           <span className="px-3 text-muted-foreground" style={{ fontSize: "0.6875rem", fontWeight: 500, letterSpacing: "0.05em" }}>ADMIN PANEL</span>
@@ -423,11 +423,11 @@ export function AdminDashboard() {
                 <div className="space-y-4">
                   <div>
                     <label className="block mb-1 text-foreground" style={{ fontSize: "0.8125rem" }}>Site name</label>
-                    <input defaultValue="LankaVoyage" className="w-full px-4 py-2.5 rounded-xl border border-border bg-input-background focus:outline-primary" style={{ fontSize: "0.875rem" }} />
+                    <input defaultValue="Travel Ready Tours" className="w-full px-4 py-2.5 rounded-xl border border-border bg-input-background focus:outline-primary" style={{ fontSize: "0.875rem" }} />
                   </div>
                   <div>
                     <label className="block mb-1 text-foreground" style={{ fontSize: "0.8125rem" }}>Contact email</label>
-                    <input defaultValue="admin@lankavoyage.com" className="w-full px-4 py-2.5 rounded-xl border border-border bg-input-background focus:outline-primary" style={{ fontSize: "0.875rem" }} />
+                    <input defaultValue="admin@Travel Ready Tours.com" className="w-full px-4 py-2.5 rounded-xl border border-border bg-input-background focus:outline-primary" style={{ fontSize: "0.875rem" }} />
                   </div>
                   <div>
                     <label className="block mb-1 text-foreground" style={{ fontSize: "0.8125rem" }}>Default currency</label>
