@@ -3,6 +3,7 @@ import type {
   BookingCreateRequest,
   BookingResponse,
   GuestReviewResponse,
+  ListingAddOnResponse,
   ListingResponse,
   ListingSearchRequest,
   ListingsPaginatedResponse,
@@ -58,6 +59,12 @@ export async function getReviewMetricsByListing(
 
 export async function getRoomsByListing(listingId: string): Promise<RoomResponse[]> {
   return apiRequest<RoomResponse[]>(`/rooms/listing/${listingId}`);
+}
+
+export async function getListingAddOnsByListing(
+  listingId: string
+): Promise<ListingAddOnResponse[]> {
+  return apiRequest<ListingAddOnResponse[]>(`/listing-addons/listing/${listingId}`);
 }
 
 export async function createBooking(

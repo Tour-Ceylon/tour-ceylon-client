@@ -101,6 +101,17 @@ export interface RoomResponse {
   available: boolean;
 }
 
+export interface ListingAddOnResponse {
+  id: string;
+  listing_id: string;
+  room_id?: string | null;
+  name: string;
+  description?: string | null;
+  price: number;
+  base_currency: "LKR" | "USD" | "EUR" | "GBP";
+  is_active?: boolean;
+}
+
 export interface BookingCreateRequest {
   user_id: string;
   listing_id: string;

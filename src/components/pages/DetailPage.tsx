@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
 import { CancellationPolicyCard } from "@/components/CancellationPolicyCard";
 import { GroupSizeCard } from "@/components/GroupSizeCard";
+import { ListingAddOnsSection } from "@/components/ListingAddOnsSection";
 import { useTrip } from "@/context/TripContext";
 import { PolicyChips } from "@/components/PolicyChips";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
@@ -21,12 +22,14 @@ import {
 } from "lucide-react";
 import {
   getGuestReviewsByListing,
+  getListingAddOnsByListing,
   getListingById,
   getReviewMetricsByListing,
   getRoomsByListing,
 } from "@/lib/api/services";
 import type {
   GuestReviewResponse,
+  ListingAddOnResponse,
   ListingResponse,
   ReviewMetricResponse,
   RoomResponse,
@@ -51,6 +54,7 @@ export function DetailPage() {
   const [reviews, setReviews] = useState<GuestReviewResponse[]>([]);
   const [metrics, setMetrics] = useState<ReviewMetricResponse[]>([]);
   const [rooms, setRooms] = useState<RoomResponse[]>([]);
+  const [addOns, setAddOns] = useState<ListingAddOnResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -65,15 +69,17 @@ export function DetailPage() {
         const baseListing = await getListingById(id);
         setListing(baseListing);
 
-        const [reviewsResult, metricsResult, roomsResult] = await Promise.allSettled([
+        const [reviewsResult, metricsResult, roomsResult, addOnsResult] = await Promise.allSettled([
           getGuestReviewsByListing(id),
           getReviewMetricsByListing(id),
           baseListing.type === "stay" ? getRoomsByListing(id) : Promise.resolve([]),
+          getListingAddOnsByListing(id),
         ]);
 
         setReviews(reviewsResult.status === "fulfilled" ? reviewsResult.value : []);
         setMetrics(metricsResult.status === "fulfilled" ? metricsResult.value : []);
         setRooms(roomsResult.status === "fulfilled" ? roomsResult.value : []);
+        setAddOns(addOnsResult.status === "fulfilled" ? addOnsResult.value : []);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load listing");
         setListing(null);
@@ -119,6 +125,37 @@ export function DetailPage() {
         : null,
     [listing]
   );
+  const activeAddOns = useMemo(
+    () => addOns.filter((addOn) => addOn.is_active !== false),
+    [addOns]
+  );
+  const generalAddOns = useMemo(
+    () => activeAddOns.filter((addOn) => !addOn.room_id),
+    [activeAddOns]
+  );
+  const roomAddOnGroups = useMemo(() => {
+    const roomLookup = new Map(rooms.map((room) => [room.id, room.name]));
+
+    return activeAddOns
+      .filter((addOn) => addOn.room_id)
+      .reduce<Array<{ roomId: string; roomName: string; addOns: ListingAddOnResponse[] }>>(
+        (groups, addOn) => {
+          const roomId = addOn.room_id;
+          if (!roomId) return groups;
+
+          const roomName = roomLookup.get(roomId) ?? "Room add-ons";
+          const existingGroup = groups.find((group) => group.roomId === roomId);
+
+          if (existingGroup) {
+            existingGroup.addOns.push(addOn);
+            return groups;
+          }
+
+          return [...groups, { roomId, roomName, addOns: [addOn] }];
+        },
+        []
+      );
+  }, [activeAddOns, rooms]);
 
   const inCart = tripItem ? cart.some((item) => item.id === tripItem.id) : false;
   const isSaved = tripItem
@@ -319,6 +356,13 @@ export function DetailPage() {
                 ))}
               </div>
             </div>
+          )}
+
+          {(generalAddOns.length > 0 || roomAddOnGroups.length > 0) && (
+            <ListingAddOnsSection
+              generalAddOns={generalAddOns}
+              roomAddOns={roomAddOnGroups}
+            />
           )}
 
           {metrics.length > 0 && (
