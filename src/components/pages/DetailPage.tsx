@@ -35,6 +35,7 @@ import type {
   RoomResponse,
 } from "@/lib/api/types";
 import {
+  formatCurrency,
   formatListingTypeLabel,
   getListingPrice,
   listingDetailFacts,
@@ -42,6 +43,7 @@ import {
   listingLocationFacts,
   listingPolicies,
   listingToTripItem,
+  normalizeListing,
 } from "@/lib/mappers/listings";
 
 export function DetailPage() {
@@ -55,6 +57,7 @@ export function DetailPage() {
   const [metrics, setMetrics] = useState<ReviewMetricResponse[]>([]);
   const [rooms, setRooms] = useState<RoomResponse[]>([]);
   const [addOns, setAddOns] = useState<ListingAddOnResponse[]>([]);
+  const [selectedMediaId, setSelectedMediaId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -69,12 +72,15 @@ export function DetailPage() {
         const baseListing = await getListingById(id);
         setListing(baseListing);
 
-        const [reviewsResult, metricsResult, roomsResult, addOnsResult] = await Promise.allSettled([
-          getGuestReviewsByListing(id),
-          getReviewMetricsByListing(id),
-          baseListing.type === "stay" ? getRoomsByListing(id) : Promise.resolve([]),
-          getListingAddOnsByListing(id),
-        ]);
+        const [reviewsResult, metricsResult, roomsResult, addOnsResult] =
+          await Promise.allSettled([
+            getGuestReviewsByListing(id),
+            getReviewMetricsByListing(id),
+            baseListing.listing_type === "hotel"
+              ? getRoomsByListing(id)
+              : Promise.resolve([]),
+            getListingAddOnsByListing(id),
+          ]);
 
         setReviews(reviewsResult.status === "fulfilled" ? reviewsResult.value : []);
         setMetrics(metricsResult.status === "fulfilled" ? metricsResult.value : []);
@@ -95,6 +101,10 @@ export function DetailPage() {
     () => (listing ? listingToTripItem(listing) : null),
     [listing]
   );
+  const normalizedListing = useMemo(
+    () => (listing ? normalizeListing(listing) : null),
+    [listing]
+  );
   const detailFacts = useMemo(
     () => (listing ? listingDetailFacts(listing) : []),
     [listing]
@@ -107,23 +117,26 @@ export function DetailPage() {
     () => (listing ? formatListingTypeLabel(listing) : ""),
     [listing]
   );
-  const listingExcludes = useMemo(
-    () =>
-      listing?.excludes?.filter(
-        (item): item is string => typeof item === "string" && item.trim().length > 0
-      ) ?? [],
-    [listing]
-  );
+  const activeMedia = useMemo(() => {
+    if (!normalizedListing) return null;
+    if (normalizedListing.mediaGallery.length === 0) return null;
+
+    return (
+      normalizedListing.mediaGallery.find((item) => item.id === selectedMediaId) ??
+      normalizedListing.mediaGallery[0]
+    );
+  }, [normalizedListing, selectedMediaId]);
+  const listingExcludes = useMemo(() => normalizedListing?.excludes ?? [], [normalizedListing]);
   const cancellationPolicy = useMemo(
-    () => listing?.cancellation_policy?.trim() ?? "",
-    [listing]
+    () => normalizedListing?.policies[0]?.trim() ?? "",
+    [normalizedListing]
   );
   const groupSize = useMemo(
     () =>
-      typeof listing?.group_size === "number" && listing.group_size > 0
-        ? listing.group_size
+      typeof normalizedListing?.groupSize === "number" && normalizedListing.groupSize > 0
+        ? normalizedListing.groupSize
         : null,
-    [listing]
+    [normalizedListing]
   );
   const activeAddOns = useMemo(
     () => addOns.filter((addOn) => addOn.is_active !== false),
@@ -162,6 +175,15 @@ export function DetailPage() {
     ? shortlist.some((item) => item.id === tripItem.id)
     : false;
 
+  useEffect(() => {
+    if (!normalizedListing) {
+      setSelectedMediaId(null);
+      return;
+    }
+
+    setSelectedMediaId(normalizedListing.mediaGallery[0]?.id ?? null);
+  }, [normalizedListing]);
+
   if (isLoading) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 text-muted-foreground">
@@ -170,7 +192,7 @@ export function DetailPage() {
     );
   }
 
-  if (error || !listing || !tripItem) {
+  if (error || !listing || !tripItem || !normalizedListing) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
         <p className="text-destructive">{error || "Listing not found"}</p>
@@ -198,11 +220,40 @@ export function DetailPage() {
         <div className="lg:col-span-2 space-y-6">
           <div className="aspect-[16/9] rounded-2xl overflow-hidden bg-muted">
             <ImageWithFallback
-              src={listing.image}
-              alt={listing.title}
+              src={activeMedia?.url ?? normalizedListing.image}
+              alt={activeMedia?.alt ?? normalizedListing.imageAlt}
               className="w-full h-full object-cover"
             />
           </div>
+
+          {normalizedListing.mediaGallery.length > 1 && (
+            <div className="grid grid-cols-4 gap-3 sm:grid-cols-5">
+              {normalizedListing.mediaGallery.map((mediaItem) => {
+                const isSelected = mediaItem.id === activeMedia?.id;
+
+                return (
+                  <button
+                    key={mediaItem.id}
+                    type="button"
+                    onClick={() => setSelectedMediaId(mediaItem.id)}
+                    className={`aspect-[4/3] overflow-hidden rounded-xl border transition-all ${
+                      isSelected
+                        ? "border-primary ring-2 ring-primary/20"
+                        : "border-border hover:border-primary/40"
+                    }`}
+                    aria-label={`View image ${mediaItem.alt}`}
+                    aria-pressed={isSelected}
+                  >
+                    <ImageWithFallback
+                      src={mediaItem.url}
+                      alt={mediaItem.alt}
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           <div className="bg-white rounded-2xl border border-border p-6">
             <div className="flex items-start justify-between gap-4">
@@ -219,18 +270,24 @@ export function DetailPage() {
                   style={{ fontSize: "0.875rem" }}
                 >
                   <MapPin className="w-4 h-4" />
-                  {listing.location}
+                  {normalizedListing.location}
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <div className="bg-primary text-primary-foreground px-3 py-1.5 rounded-xl flex items-center gap-1">
-                  <Star className="w-4 h-4" />
-                  <span style={{ fontWeight: 500 }}>{listing.rating.toFixed(1)}</span>
+              {typeof normalizedListing.rating === "number" && (
+                <div className="flex items-center gap-2">
+                  <div className="bg-primary text-primary-foreground px-3 py-1.5 rounded-xl flex items-center gap-1">
+                    <Star className="w-4 h-4" />
+                    <span style={{ fontWeight: 500 }}>
+                      {normalizedListing.rating.toFixed(1)}
+                    </span>
+                  </div>
+                  {typeof normalizedListing.reviewCount === "number" && (
+                    <span className="text-muted-foreground" style={{ fontSize: "0.8125rem" }}>
+                      {normalizedListing.reviewCount} reviews
+                    </span>
+                  )}
                 </div>
-                <span className="text-muted-foreground" style={{ fontSize: "0.8125rem" }}>
-                  {listing.review_count} reviews
-                </span>
-              </div>
+              )}
             </div>
 
             
@@ -251,7 +308,7 @@ export function DetailPage() {
               ))}
             </div>
 
-            {listing.recommendation.trim().length > 0 && (
+            {normalizedListing.recommendation && (
               <div className="mt-4 rounded-xl border border-primary/15 bg-primary/5 p-4">
                 <p
                   className="flex items-center gap-2 text-primary"
@@ -264,14 +321,16 @@ export function DetailPage() {
                   className="mt-2 text-foreground/80"
                   style={{ fontSize: "0.875rem", lineHeight: 1.6 }}
                 >
-                  {listing.recommendation}
+                  {normalizedListing.recommendation}
                 </p>
               </div>
             )}
 
-            <div className="mt-4">
-              <PolicyChips items={listingPolicies(listing)} />
-            </div>
+            {listingPolicies(listing).length > 0 && (
+              <div className="mt-4">
+                <PolicyChips items={listingPolicies(listing)} />
+              </div>
+            )}
 
             {(cancellationPolicy.length > 0 || groupSize !== null) && (
               <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -350,7 +409,7 @@ export function DetailPage() {
                       </p>
                     </div>
                     <p className="text-primary" style={{ fontSize: "0.9375rem", fontWeight: 600 }}>
-                      ${room.price_per_night}/night
+                      {formatCurrency(room.price_per_night, listing.base_currency)}/night
                     </p>
                   </div>
                 ))}
@@ -416,7 +475,7 @@ export function DetailPage() {
                 Price
               </span>
               <p className="text-primary" style={{ fontSize: "1.5rem", fontWeight: 600 }}>
-                ${getListingPrice(listing)}
+                {formatCurrency(getListingPrice(listing), normalizedListing.baseCurrency)}
               </p>
             </div>
 
@@ -448,49 +507,53 @@ export function DetailPage() {
               {isSaved ? "Saved" : "Save to shortlist"}
             </button>
             
-            <div
-              className={`pt-3 border-t border-border grid gap-4 ${
-                listingExcludes.length > 0 ? "sm:grid-cols-2" : ""
-              }`}
-            >
-              <div>
-                <h3 style={{ fontSize: "0.875rem", fontWeight: 500 }}>
-                  Includes
-                </h3>
-                <div className="mt-2 space-y-1">
-                  {listing.includes.slice(0, 6).map((item) => (
-                    <p
-                      key={item}
-                      className="flex items-center gap-2"
-                      style={{ fontSize: "0.8125rem" }}
-                    >
-                      <Check className="w-4 h-4 text-primary shrink-0" />
-                      {item}
-                    </p>
-                  ))}
-                </div>
-              </div>
-
-              {listingExcludes.length > 0 && (
-                <div>
-                  <h3 style={{ fontSize: "0.875rem", fontWeight: 500 }}>
-                    Excludes
-                  </h3>
-                  <div className="mt-2 space-y-1">
-                    {listingExcludes.slice(0, 6).map((item) => (
-                      <p
-                        key={item}
-                        className="flex items-center gap-2 text-muted-foreground"
-                        style={{ fontSize: "0.8125rem" }}
-                      >
-                        <CircleX className="w-4 h-4 text-destructive shrink-0" />
-                        {item}
-                      </p>
-                    ))}
+            {(normalizedListing.includes.length > 0 || listingExcludes.length > 0) && (
+              <div
+                className={`pt-3 border-t border-border grid gap-4 ${
+                  listingExcludes.length > 0 ? "sm:grid-cols-2" : ""
+                }`}
+              >
+                {normalizedListing.includes.length > 0 && (
+                  <div>
+                    <h3 style={{ fontSize: "0.875rem", fontWeight: 500 }}>
+                      Includes
+                    </h3>
+                    <div className="mt-2 space-y-1">
+                      {normalizedListing.includes.slice(0, 6).map((item) => (
+                        <p
+                          key={item}
+                          className="flex items-center gap-2"
+                          style={{ fontSize: "0.8125rem" }}
+                        >
+                          <Check className="w-4 h-4 text-primary shrink-0" />
+                          {item}
+                        </p>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
+                )}
+
+                {listingExcludes.length > 0 && (
+                  <div>
+                    <h3 style={{ fontSize: "0.875rem", fontWeight: 500 }}>
+                      Excludes
+                    </h3>
+                    <div className="mt-2 space-y-1">
+                      {listingExcludes.slice(0, 6).map((item) => (
+                        <p
+                          key={item}
+                          className="flex items-center gap-2 text-muted-foreground"
+                          style={{ fontSize: "0.8125rem" }}
+                        >
+                          <CircleX className="w-4 h-4 text-destructive shrink-0" />
+                          {item}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </div>

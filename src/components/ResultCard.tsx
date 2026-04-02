@@ -2,12 +2,13 @@
 
 import { Heart, Star, Plus } from "lucide-react";
 import { TripItem, useTrip } from "@/context/TripContext";
+import { formatCurrency } from "@/lib/mappers/listings";
 import { PolicyChips } from "./PolicyChips";
 import { ImageWithFallback } from "./figma/ImageWithFallback";
 
 interface ResultCardProps {
   item: TripItem;
-  rating?: number;
+  rating?: number | null;
   highlights?: string[];
   policies?: string[];
   onClick?: () => void;
@@ -15,9 +16,9 @@ interface ResultCardProps {
 
 export function ResultCard({
   item,
-  rating = 4.5,
+  rating = null,
   highlights = [],
-  policies = ["Free cancellation"],
+  policies = [],
   onClick,
 }: ResultCardProps) {
   const { addToShortlist, shortlist, addToCart, cart } = useTrip();
@@ -57,10 +58,12 @@ export function ResultCard({
       <div className="p-4">
         <div className="flex items-start justify-between gap-2 mb-1">
           <h3 style={{ fontSize: "0.9375rem" }}>{item.title}</h3>
-          <div className="flex items-center gap-1 shrink-0">
-            <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-            <span style={{ fontSize: "0.8125rem" }}>{rating}</span>
-          </div>
+          {typeof rating === "number" && (
+            <div className="flex items-center gap-1 shrink-0">
+              <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+              <span style={{ fontSize: "0.8125rem" }}>{rating}</span>
+            </div>
+          )}
         </div>
 
         <p className="text-muted-foreground mb-2" style={{ fontSize: "0.8125rem" }}>
@@ -82,13 +85,13 @@ export function ResultCard({
         )}
 
         <div className="mb-3">
-          <PolicyChips items={policies} />
+          {policies.length > 0 && <PolicyChips items={policies} />}
         </div>
 
         <div className="flex items-center justify-between pt-3 border-t border-border">
           <div>
             <span className="text-primary" style={{ fontSize: "1.125rem", fontWeight: 600 }}>
-              ${item.price}
+              {formatCurrency(item.price, item.baseCurrency)}
             </span>
             <span className="text-muted-foreground ml-1" style={{ fontSize: "0.75rem" }}>
               / {item.type === "stay" ? "night" : "person"}

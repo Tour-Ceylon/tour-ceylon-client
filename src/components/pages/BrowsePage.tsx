@@ -9,9 +9,11 @@ import { searchListings } from "@/lib/api/services";
 import type { ListingResponse } from "@/lib/api/types";
 import {
   browseTabToListingType,
+  formatCurrency,
   listingHighlights,
   listingPolicies,
   listingToTripItem,
+  normalizeListing,
   searchParamToBrowseTab,
   type BrowseTab,
 } from "@/lib/mappers/listings";
@@ -79,8 +81,12 @@ export function BrowsePage() {
       setError(null);
       try {
         const listingType = browseTabToListingType(activeTab);
+        if (!listingType) {
+          setResults([]);
+          return;
+        }
         const response = await searchListings({
-          type: listingType,
+          listing_type: listingType,
           is_active: true,
           page: 1,
           per_page: 40,
@@ -217,16 +223,20 @@ export function BrowsePage() {
 
           {!isLoading && !error && (
             <div className="grid sm:grid-cols-2 gap-4">
-              {filteredResults.map((listing) => (
-                <ResultCard
-                  key={listing.id}
-                  item={listingToTripItem(listing)}
-                  rating={listing.rating}
-                  highlights={listingHighlights(listing)}
-                  policies={listingPolicies(listing)}
-                  onClick={() => router.push(`/detail/${listing.id}`)}
-                />
-              ))}
+              {filteredResults.map((listing) => {
+                const normalizedListing = normalizeListing(listing);
+
+                return (
+                  <ResultCard
+                    key={listing.id}
+                    item={listingToTripItem(listing)}
+                    rating={normalizedListing.rating ?? undefined}
+                    highlights={listingHighlights(listing)}
+                    policies={listingPolicies(listing)}
+                    onClick={() => router.push(`/detail/${listing.id}`)}
+                  />
+                );
+              })}
             </div>
           )}
 
@@ -269,7 +279,7 @@ export function BrowsePage() {
                         {item.title}
                       </p>
                       <p className="text-primary" style={{ fontSize: "0.8125rem" }}>
-                        ${item.price}
+                        {formatCurrency(item.price, item.baseCurrency)}
                       </p>
                       <div className="flex gap-1.5 mt-1">
                         <button
@@ -332,7 +342,7 @@ export function BrowsePage() {
                         {item.title}
                       </p>
                       <p className="text-primary" style={{ fontSize: "0.8125rem" }}>
-                        ${item.price}
+                        {formatCurrency(item.price, item.baseCurrency)}
                       </p>
                     </div>
                     <button

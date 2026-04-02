@@ -7,6 +7,7 @@ import { Stepper } from "@/components/Stepper";
 import { ArrowRight, ArrowLeft, CreditCard, ShieldCheck } from "lucide-react";
 import { ExpiryPicker } from "@/components/ExpiryPicker";
 import { createBooking } from "@/lib/api/services";
+import { formatCurrency } from "@/lib/mappers/listings";
 import type { BookingResponse } from "@/lib/api/types";
 
 function toMinor(value: number): number {
@@ -28,6 +29,9 @@ export function CheckoutPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
+  const hasMixedCurrencies = cartCurrencies.length > 1;
+  const summaryCurrency = cartCurrencies[0];
   const subtotal = cart.reduce((sum, item) => sum + item.price, 0);
   const taxes = Math.round(subtotal * 0.12);
   const total = subtotal + taxes;
@@ -252,19 +256,31 @@ export function CheckoutPage() {
               <div className="bg-muted rounded-xl p-4 space-y-2" style={{ fontSize: "0.875rem" }}>
                 <div className="flex justify-between">
                   <span>Currency</span>
-                  <span>USD ($)</span>
+                  <span>{summaryCurrency && !hasMixedCurrencies ? summaryCurrency : "Mixed"}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Subtotal</span>
-                  <span>${subtotal}</span>
+                  <span>
+                    {summaryCurrency && !hasMixedCurrencies
+                      ? formatCurrency(subtotal, summaryCurrency)
+                      : "Mixed currencies"}
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span>Taxes & fees</span>
-                  <span>${taxes}</span>
+                  <span>
+                    {summaryCurrency && !hasMixedCurrencies
+                      ? formatCurrency(taxes, summaryCurrency)
+                      : "Calculated at checkout"}
+                  </span>
                 </div>
                 <div className="flex justify-between border-t border-border pt-2" style={{ fontWeight: 600 }}>
                   <span>Total</span>
-                  <span className="text-primary">${total}</span>
+                  <span className="text-primary">
+                    {summaryCurrency && !hasMixedCurrencies
+                      ? formatCurrency(total, summaryCurrency)
+                      : "Mixed currencies"}
+                  </span>
                 </div>
               </div>
 
