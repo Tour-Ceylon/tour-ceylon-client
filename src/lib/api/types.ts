@@ -1,5 +1,6 @@
 export type UserRole = "admin" | "tourist" | "support";
-export type ListingType = "stay" | "tour" | "activity" | "transfer";
+export type ListingType = "hotel" | "tour" | "safari" | "transfer";
+export type CurrencyCode = "LKR" | "USD" | "EUR" | "GBP";
 export type BookingStatus =
   | "pending_payment"
   | "confirmed"
@@ -25,47 +26,86 @@ export interface UserCreateRequest {
   is_active: boolean;
 }
 
-export interface ListingResponse {
+export interface ListingDestination {
   id: string;
-  type: ListingType;
-  title: string;
-  location: string;
-  description: string;
-  image: string;
-  rating: number;
-  review_count: number;
-  cancellation_policy: string;
-  includes: string[];
-  excludes?: string[] | null;
-  recommendation: string;
-  group_size?: number | null;
-  is_active: boolean;
-  slug: string;
-  location_city: string;
-  location_district: string;
+  name: string;
+  destination_type: "city" | "airport" | "attraction" | string;
   latitude: number;
   longitude: number;
-  base_currency: "LKR" | "USD" | "EUR" | "GBP";
-  duration?: string | null;
-  route?: string | null;
-  price?: number | null;
-  highlights?: string[] | null;
-  activity_type?: string | null;
-  difficulty?: string | null;
-  origin?: string | null;
-  destination?: string | null;
-  vehicle_type?: string | null;
-  service_highlights?: string[] | null;
+}
+
+export interface HotelDetailResponse {
+  id: string;
+  property_type: string | null;
+  star_rating: number | null;
+  check_in_time: string | null;
+  check_out_time: string | null;
+  child_policy: string | null;
+}
+
+export interface TourDetailResponse {
+  id: string;
+  duration_days: number | null;
+  route_summary: string | null;
+  meeting_point: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SafariDetailResponse {
+  id: string;
+  national_park: string | null;
+  safari_type: string | null;
+  duration_minutes: number | null;
+  guide_included: boolean | null;
+  pickup_supported: boolean | null;
+}
+
+export interface TransferDetailResponse {
+  id: string;
+  origin_type: string | null;
+  destination_type: string | null;
+  vehicle_policy: string | null;
+}
+
+export interface ListingMediaResponse {
+  id: string;
+  url: string;
+  alt_text: string | null;
+  sort_order: number | null;
+  is_cover: boolean;
+  media_type: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ListingResponse {
+  id: string;
+  listing_type: ListingType;
+  destination_id: string;
+  title: string;
+  description: string;
+  status: string;
+  destination: ListingDestination;
+  is_active: boolean;
+  slug: string;
+  latitude: number;
+  longitude: number;
+  base_currency: CurrencyCode;
+  hotel_detail: HotelDetailResponse | null;
+  tour_detail: TourDetailResponse | null;
+  safari_detail: SafariDetailResponse | null;
+  transfer_detail: TransferDetailResponse | null;
+  media: ListingMediaResponse[];
   created_at: string;
   updated_at: string;
 }
 
 export interface ListingSearchRequest {
-  type?: ListingType;
+  listing_type?: ListingType;
   title?: string;
-  location_city?: string;
-  location_district?: string;
-  base_currency?: "LKR" | "USD" | "EUR" | "GBP";
+  destination_id?: string;
+  base_currency?: CurrencyCode;
   is_active?: boolean;
   page?: number;
   per_page?: number;
@@ -99,6 +139,17 @@ export interface RoomResponse {
   name: string;
   price_per_night: number;
   available: boolean;
+}
+
+export interface ListingAddOnResponse {
+  id: string;
+  listing_id: string;
+  room_id?: string | null;
+  name: string;
+  description?: string | null;
+  price: number;
+  base_currency: CurrencyCode;
+  is_active?: boolean;
 }
 
 export interface BookingCreateRequest {

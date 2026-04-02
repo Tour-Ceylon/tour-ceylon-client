@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
+import { formatCurrency } from "@/lib/mappers/listings";
 import { Stepper } from "@/components/Stepper";
 import { PolicyChips } from "@/components/PolicyChips";
 import { Trash2, Edit, CalendarDays, ArrowRight, ShoppingCart } from "lucide-react";
@@ -12,6 +13,9 @@ export function TripCartPage() {
   const { cart, removeFromCart } = useTrip();
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
 
+  const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
+  const hasMixedCurrencies = cartCurrencies.length > 1;
+  const summaryCurrency = cartCurrencies[0];
   const subtotal = cart.reduce((sum, item) => sum + item.price, 0);
   const taxes = Math.round(subtotal * 0.12);
   const total = subtotal + taxes;
@@ -59,7 +63,9 @@ export function TripCartPage() {
                         <h3 className="mt-1" style={{ fontSize: "0.9375rem" }}>{item.title}</h3>
                         <p className="text-muted-foreground" style={{ fontSize: "0.8125rem" }}>{item.location}</p>
                       </div>
-                      <p className="text-primary shrink-0" style={{ fontSize: "1rem", fontWeight: 600 }}>${item.price}</p>
+                      <p className="text-primary shrink-0" style={{ fontSize: "1rem", fontWeight: 600 }}>
+                        {formatCurrency(item.price, item.baseCurrency)}
+                      </p>
                     </div>
 
                     <div className="mt-3">
@@ -117,17 +123,29 @@ export function TripCartPage() {
               <div className="space-y-2 text-foreground/80" style={{ fontSize: "0.875rem" }}>
                 <div className="flex justify-between">
                   <span>Subtotal ({cart.length} items)</span>
-                  <span>${subtotal}</span>
+                  <span>
+                    {summaryCurrency && !hasMixedCurrencies
+                      ? formatCurrency(subtotal, summaryCurrency)
+                      : "Mixed currencies"}
+                  </span>
                 </div>
                 <div className="flex justify-between">
                   <span>Taxes & fees</span>
-                  <span>${taxes}</span>
+                  <span>
+                    {summaryCurrency && !hasMixedCurrencies
+                      ? formatCurrency(taxes, summaryCurrency)
+                      : "Calculated at checkout"}
+                  </span>
                 </div>
               </div>
 
               <div className="border-t border-border pt-3 flex justify-between" style={{ fontSize: "1.125rem", fontWeight: 600 }}>
                 <span>Total</span>
-                <span className="text-primary">${total}</span>
+                <span className="text-primary">
+                  {summaryCurrency && !hasMixedCurrencies
+                    ? formatCurrency(total, summaryCurrency)
+                    : "Mixed currencies"}
+                </span>
               </div>
 
               <div className="pt-2">
@@ -136,7 +154,9 @@ export function TripCartPage() {
                   {cart.map((item) => (
                     <div key={item.id} className="flex items-center gap-2" style={{ fontSize: "0.6875rem" }}>
                       <span className="text-muted-foreground truncate">{item.title}</span>
-                      <span className="text-green-700 bg-green-50 px-1.5 py-0.5 rounded-full whitespace-nowrap">Free cancel</span>
+                      <span className="text-green-700 bg-green-50 px-1.5 py-0.5 rounded-full whitespace-nowrap">
+                        {item.cancellation ?? "Policy available on detail page"}
+                      </span>
                     </div>
                   ))}
                 </div>

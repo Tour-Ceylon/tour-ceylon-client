@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, ReactNode } from "react";
-import type { BookingStatus } from "@/lib/api/types";
+import type { BookingStatus, CurrencyCode } from "@/lib/api/types";
 
 export interface TripItem {
   id: string;
@@ -19,6 +19,7 @@ export interface TripItem {
   location: string;
   price: number;
   image: string;
+  baseCurrency: CurrencyCode;
   day?: number;
   cancellation?: string;
   travelDate?: string;
