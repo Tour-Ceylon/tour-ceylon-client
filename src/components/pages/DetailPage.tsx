@@ -14,7 +14,6 @@ import {
   Check,
   CircleX,
   Heart,
-  Info,
   MapPin,
   ShoppingCart,
   Sparkles,
@@ -127,6 +126,10 @@ export function DetailPage() {
     );
   }, [normalizedListing, selectedMediaId]);
   const listingExcludes = useMemo(() => normalizedListing?.excludes ?? [], [normalizedListing]);
+  const detailSections = useMemo(
+    () => normalizedListing?.detailSections ?? [],
+    [normalizedListing]
+  );
   const cancellationPolicy = useMemo(
     () => normalizedListing?.policies[0]?.trim() ?? "",
     [normalizedListing]
@@ -292,9 +295,14 @@ export function DetailPage() {
 
             
 
-            <p className="mt-4 text-foreground/80" style={{ fontSize: "0.9375rem", lineHeight: 1.7 }}>
-              {listing.description}
-            </p>
+            {normalizedListing.description && (
+              <p
+                className="mt-4 text-foreground/80"
+                style={{ fontSize: "0.9375rem", lineHeight: 1.7 }}
+              >
+                {normalizedListing.description}
+              </p>
+            )}
 
             <div className="mt-4 flex flex-wrap gap-2">
               {listingHighlights(listing).map((item) => (
@@ -341,8 +349,8 @@ export function DetailPage() {
               </div>
             )}
 
-            {(locationFacts.length > 0 || detailFacts.length > 0) && (
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            {(locationFacts.length > 0 || detailFacts.length > 0 || detailSections.length > 0) && (
+              <div className="mt-5 space-y-4">
                 {locationFacts.length > 0 && (
                   <div className="rounded-xl bg-muted/40 p-4">
                     <p
@@ -370,10 +378,9 @@ export function DetailPage() {
                 {detailFacts.length > 0 && (
                   <div className="rounded-xl bg-muted/40 p-4">
                     <p
-                      className="flex items-center gap-2 text-foreground"
+                      className="text-foreground"
                       style={{ fontSize: "0.875rem", fontWeight: 500 }}
                     >
-                      <Info className="h-4 w-4 text-primary" />
                       Quick facts
                     </p>
                     <div className="mt-3 space-y-2">
@@ -388,6 +395,72 @@ export function DetailPage() {
                         </div>
                       ))}
                     </div>
+                  </div>
+                )}
+
+                {detailSections.length > 0 && (
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {detailSections.map((section) => (
+                      <div
+                        key={section.title}
+                        className="rounded-xl border border-border bg-white p-4"
+                      >
+                        <h2 style={{ fontSize: "0.9375rem", fontWeight: 600 }}>
+                          {section.title}
+                        </h2>
+
+                        {section.facts.length > 0 && (
+                          <div className="mt-3 space-y-2">
+                            {section.facts.map((fact) => (
+                              <div
+                                key={`${section.title}-${fact.label}-${fact.value}`}
+                                className="flex items-start justify-between gap-3"
+                                style={{ fontSize: "0.8125rem" }}
+                              >
+                                <span className="text-muted-foreground">{fact.label}</span>
+                                <span className="text-right text-foreground">{fact.value}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {section.bulletGroups.map((group) => (
+                          <div key={`${section.title}-${group.label}`} className="mt-4">
+                            <p
+                              className="text-muted-foreground"
+                              style={{ fontSize: "0.75rem", fontWeight: 600 }}
+                            >
+                              {group.label}
+                            </p>
+                            <div className="mt-2 flex flex-wrap gap-2">
+                              {group.items.map((item) => (
+                                <span
+                                  key={`${group.label}-${item}`}
+                                  className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground"
+                                  style={{ fontSize: "0.75rem" }}
+                                >
+                                  {item}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+
+                        {section.notes.length > 0 && (
+                          <div className="mt-4 space-y-2">
+                            {section.notes.map((note) => (
+                              <p
+                                key={`${section.title}-${note}`}
+                                className="text-foreground/80"
+                                style={{ fontSize: "0.8125rem", lineHeight: 1.6 }}
+                              >
+                                {note}
+                              </p>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 )}
               </div>
@@ -468,7 +541,9 @@ export function DetailPage() {
         </div>
 
         <div>
-          <MiniMap latitude={listing.latitude} longitude={listing.longitude} />
+          {typeof listing.latitude === "number" && typeof listing.longitude === "number" && (
+            <MiniMap latitude={listing.latitude} longitude={listing.longitude} />
+          )}
           <div className="sticky top-24 bg-white rounded-2xl border border-border p-6 space-y-4">
             <div>
               <span className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>

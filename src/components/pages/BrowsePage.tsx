@@ -8,13 +8,13 @@ import { Heart, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { searchListings } from "@/lib/api/services";
 import type { ListingResponse } from "@/lib/api/types";
 import {
-  browseTabToListingType,
   formatCurrency,
   listingHighlights,
   listingPolicies,
   listingToTripItem,
   normalizeListing,
   searchParamToBrowseTab,
+  shouldIncludeListingInBrowseTab,
   type BrowseTab,
 } from "@/lib/mappers/listings";
 
@@ -80,18 +80,39 @@ export function BrowsePage() {
       setIsLoading(true);
       setError(null);
       try {
-        const listingType = browseTabToListingType(activeTab);
-        if (!listingType) {
+        if (activeTab === "Guides") {
           setResults([]);
           return;
         }
-        const response = await searchListings({
-          listing_type: listingType,
-          is_active: true,
-          page: 1,
-          per_page: 40,
-        });
-        setResults(response.listings);
+
+        const listingTypes: ListingResponse["listing_type"][] =
+          activeTab === "Experiences"
+            ? ["tour", "safari"]
+            : activeTab === "Safaris"
+              ? ["safari"]
+              : activeTab === "Stays"
+                ? ["hotel"]
+                : activeTab === "Transport"
+                  ? ["transfer"]
+                  : [];
+
+        const responses = await Promise.all(
+          listingTypes.map((listingType) =>
+            searchListings({
+              listing_type: listingType,
+              is_active: true,
+              page: 1,
+              per_page: 40,
+            })
+          )
+        );
+
+        const combinedResults = responses.flatMap((response) => response.listings);
+        setResults(
+          combinedResults.filter((listing) =>
+            shouldIncludeListingInBrowseTab(listing, activeTab)
+          )
+        );
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load listings");
         setResults([]);
@@ -230,6 +251,8 @@ export function BrowsePage() {
                   <ResultCard
                     key={listing.id}
                     item={listingToTripItem(listing)}
+                    typeLabel={normalizedListing.typeLabel}
+                    description={normalizedListing.description}
                     rating={normalizedListing.rating ?? undefined}
                     highlights={listingHighlights(listing)}
                     policies={listingPolicies(listing)}
