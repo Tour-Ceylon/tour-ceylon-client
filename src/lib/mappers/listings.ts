@@ -20,6 +20,13 @@ export interface UiListingMediaItem {
   mediaType: string;
 }
 
+export interface UiListingSection {
+  title: string;
+  facts: ListingDetailFact[];
+  bulletGroups: Array<{ label: string; items: string[] }>;
+  notes: string[];
+}
+
 export interface UiListing {
   id: string;
   listingId: string;
@@ -43,9 +50,10 @@ export interface UiListing {
   excludes: string[];
   locationFacts: ListingDetailFact[];
   detailFacts: ListingDetailFact[];
+  detailSections: UiListingSection[];
   groupSize: number | null;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
 }
 
 export const BROWSE_TABS = [
@@ -60,6 +68,8 @@ const DEFAULT_IMAGE =
   "https://images.unsplash.com/photo-1527631746610-bca00a040d60?auto=format&fit=crop&w=1200&q=80";
 
 export type BrowseTab = (typeof BROWSE_TABS)[number];
+
+type PresentationType = "stay" | "experience" | "safari" | "transport";
 
 export function browseTabToListingType(tab: BrowseTab): ListingType | null {
   if (tab === "Stays") return "hotel";
@@ -79,7 +89,8 @@ export function searchParamToBrowseTab(value: string | null): BrowseTab {
   if (
     normalized === "experiences" ||
     normalized === "experience" ||
-    normalized === "tour"
+    normalized === "tour" ||
+    normalized === "activity"
   ) {
     return "Experiences";
   }
@@ -100,9 +111,24 @@ function hasValue(value: string | null | undefined): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
+function normalizeText(value: string | null | undefined): string | null {
+  return hasValue(value) ? value.trim() : null;
+}
+
+function normalizeArray(values: Array<string | null | undefined> | null | undefined): string[] {
+  return (values ?? [])
+    .map((value) => normalizeText(value))
+    .filter((value): value is string => value !== null);
+}
+
 function createFact(label: string, value: string | null | undefined): ListingDetailFact | null {
-  if (!hasValue(value)) return null;
-  return { label, value: value.trim() };
+  const normalized = normalizeText(value);
+  return normalized ? { label, value: normalized } : null;
+}
+
+function createNumberFact(label: string, value: number | null | undefined): ListingDetailFact | null {
+  if (typeof value !== "number" || Number.isNaN(value)) return null;
+  return { label, value: value.toString() };
 }
 
 function toTitleCase(value: string): string {
@@ -114,12 +140,14 @@ function toTitleCase(value: string): string {
 }
 
 function formatTime(value: string | null | undefined): string | null {
-  if (!hasValue(value)) return null;
-  const [hours, minutes] = value.split(":");
-  if (!hours || !minutes) return value.trim();
+  const normalized = normalizeText(value);
+  if (!normalized) return null;
+
+  const [hours, minutes] = normalized.split(":");
+  if (!hours || !minutes) return normalized;
 
   const hourNumber = Number(hours);
-  if (Number.isNaN(hourNumber)) return value.trim();
+  if (Number.isNaN(hourNumber)) return normalized;
 
   const suffix = hourNumber >= 12 ? "PM" : "AM";
   const normalizedHour = hourNumber % 12 || 12;
@@ -144,9 +172,32 @@ function formatDurationMinutes(minutes: number | null | undefined): string | nul
   return `${remainingMinutes}m`;
 }
 
-function formatBooleanLabel(value: boolean | null | undefined, positive: string, negative: string) {
+function formatBooleanLabel(
+  value: boolean | null | undefined,
+  positive: string,
+  negative?: string
+): string | null {
   if (typeof value !== "boolean") return null;
-  return value ? positive : negative;
+  if (value) return positive;
+  return negative ?? null;
+}
+
+function formatRangeLabel(min: number | null | undefined, max: number | null | undefined) {
+  if (typeof min === "number" && typeof max === "number") {
+    return `${min}-${max} guests`;
+  }
+  if (typeof max === "number") return `Up to ${max} guests`;
+  if (typeof min === "number") return `From ${min} guests`;
+  return null;
+}
+
+function formatJoin(values: string[], separator = ", "): string | null {
+  return values.length > 0 ? values.join(separator) : null;
+}
+
+function formatCoordinate(value: number | null | undefined): string | null {
+  if (typeof value !== "number" || Number.isNaN(value)) return null;
+  return value.toFixed(4);
 }
 
 function compareMediaOrder(left: ListingMediaResponse, right: ListingMediaResponse) {
@@ -195,6 +246,675 @@ function getPrimaryListingImage(listing: ListingResponse) {
   };
 }
 
+function isSafariLikeListing(listing: ListingResponse): boolean {
+  if (listing.listing_type !== "safari" || !listing.safari_detail) {
+    return false;
+  }
+
+  const detail = listing.safari_detail;
+  const title = `${listing.title} ${listing.description ?? ""}`.toLowerCase();
+
+  return Boolean(
+    normalizeText(detail.national_park) ||
+      normalizeText(detail.safari_type) ||
+      normalizeArray(detail.wildlife_highlights).length > 0 ||
+      title.includes("safari") ||
+      title.includes("wildlife") ||
+      title.includes("park")
+  );
+}
+
+function resolvePresentationType(listing: ListingResponse): PresentationType {
+  if (listing.listing_type === "hotel") return "stay";
+  if (listing.listing_type === "transfer") return "transport";
+  if (listing.listing_type === "tour") return "experience";
+  return isSafariLikeListing(listing) ? "safari" : "experience";
+}
+
+export function shouldIncludeListingInBrowseTab(
+  listing: ListingResponse,
+  tab: BrowseTab
+): boolean {
+  const presentationType = resolvePresentationType(listing);
+
+  if (tab === "Stays") return presentationType === "stay";
+  if (tab === "Experiences") return presentationType === "experience";
+  if (tab === "Safaris") return presentationType === "safari";
+  if (tab === "Transport") return presentationType === "transport";
+  return false;
+}
+
+function createLocationFacts(listing: ListingResponse): ListingDetailFact[] {
+  const hotelDetail = listing.hotel_detail;
+
+  return [
+    createFact("Destination", listing.destination.name),
+    createFact("Destination type", toTitleCase(listing.destination.destination_type)),
+    createFact("City", hotelDetail?.city ?? null),
+    createFact("District", hotelDetail?.district ?? null),
+    createFact("Latitude", formatCoordinate(listing.latitude)),
+    createFact("Longitude", formatCoordinate(listing.longitude)),
+  ].filter((fact): fact is ListingDetailFact => fact !== null);
+}
+
+function createStaySections(listing: ListingResponse): UiListingSection[] {
+  if (!listing.hotel_detail) return [];
+  const detail = listing.hotel_detail;
+  const amenities = normalizeArray(detail.amenities);
+  const mealPlans = normalizeArray(detail.meal_plans);
+  const languages = normalizeArray(detail.languages_spoken);
+  const contacts = [
+    createFact("Phone", detail.contact_phone),
+    createFact("Email", detail.contact_email),
+    createFact("Website", detail.website),
+    createFact("Map link", detail.google_map_url),
+  ].filter((fact): fact is ListingDetailFact => fact !== null);
+
+  return [
+    {
+      title: "Property overview",
+      facts: [
+        createFact(
+          "Property type",
+          detail.property_type ? toTitleCase(detail.property_type) : null
+        ),
+        createFact(
+          "Star rating",
+          typeof detail.star_rating === "number" ? `${detail.star_rating}-star` : null
+        ),
+        createFact("Property name", detail.property_name),
+        createFact("Short location", detail.short_location),
+        createNumberFact("Rooms", detail.room_count),
+        createNumberFact("Max guest capacity", detail.max_guest_capacity),
+      ].filter((fact): fact is ListingDetailFact => fact !== null),
+      bulletGroups: [
+        { label: "Amenities", items: amenities.map((item) => toTitleCase(item)) },
+        { label: "Meal plans", items: mealPlans.map((item) => toTitleCase(item)) },
+        { label: "Languages", items: languages.map((item) => toTitleCase(item)) },
+      ].filter((group) => group.items.length > 0),
+      notes: [],
+    },
+    {
+      title: "Stay policies",
+      facts: [
+        createFact("Check-in", formatTime(detail.check_in_time)),
+        createFact("Check-out", formatTime(detail.check_out_time)),
+        createFact(
+          "Parking",
+          formatBooleanLabel(detail.parking_available, "Available", "Not available")
+        ),
+        createFact(
+          "Wi-Fi",
+          formatBooleanLabel(detail.wifi_available, "Available", "Not available")
+        ),
+        createFact(
+          "Pets",
+          formatBooleanLabel(detail.pets_allowed, "Allowed", "Not allowed")
+        ),
+      ].filter((fact): fact is ListingDetailFact => fact !== null),
+      bulletGroups: [],
+      notes: [
+        detail.child_policy,
+        detail.smoking_policy,
+        detail.cancellation_policy,
+        detail.extra_bed_policy,
+        detail.check_in_notes,
+        detail.check_out_notes,
+      ]
+        .map((value) => normalizeText(value))
+        .filter((value): value is string => value !== null),
+    },
+    {
+      title: "Contact & location",
+      facts: [
+        createFact("Address line 1", detail.address_line_1),
+        createFact("Address line 2", detail.address_line_2),
+        createFact("City", detail.city),
+        createFact("District", detail.district),
+        createFact("Postal code", detail.postal_code),
+        ...contacts,
+      ].filter((fact): fact is ListingDetailFact => fact !== null),
+      bulletGroups: [],
+      notes: [],
+    },
+  ].filter(
+    (section) =>
+      section.facts.length > 0 ||
+      section.bulletGroups.length > 0 ||
+      section.notes.length > 0
+  );
+}
+
+function createExperienceSections(listing: ListingResponse): UiListingSection[] {
+  const detail =
+    listing.listing_type === "tour"
+      ? listing.tour_detail
+      : listing.listing_type === "safari"
+        ? listing.safari_detail
+        : null;
+  if (!detail) return [];
+
+  const includes =
+    listing.listing_type === "tour"
+      ? normalizeArray(listing.tour_detail?.included_items)
+      : normalizeArray(listing.safari_detail?.included_items);
+  const excludes =
+    listing.listing_type === "tour"
+      ? normalizeArray(listing.tour_detail?.excluded_items)
+      : normalizeArray(listing.safari_detail?.excluded_items);
+  const languages =
+    listing.listing_type === "tour"
+      ? normalizeArray(listing.tour_detail?.languages)
+      : normalizeArray(listing.safari_detail?.languages);
+  const whatToBring =
+    listing.listing_type === "tour"
+      ? normalizeArray(listing.tour_detail?.what_to_bring)
+      : normalizeArray(listing.safari_detail?.what_to_bring);
+
+  return [
+    {
+      title: "Experience overview",
+      facts: [
+        createFact(
+          "Duration",
+          listing.listing_type === "tour"
+            ? formatDurationDays(listing.tour_detail?.duration_days)
+            : formatDurationMinutes(listing.safari_detail?.duration_minutes)
+        ),
+        createFact(
+          "Route",
+          listing.listing_type === "tour" ? listing.tour_detail?.route_summary : null
+        ),
+        createFact(
+          "Meeting point",
+          listing.listing_type === "tour" ? listing.tour_detail?.meeting_point : null
+        ),
+        createFact(
+          "Difficulty",
+          detail.difficulty_level ? toTitleCase(detail.difficulty_level) : null
+        ),
+      ].filter((fact): fact is ListingDetailFact => fact !== null),
+      bulletGroups: [
+        {
+          label: "Highlights",
+          items:
+            listing.listing_type === "tour"
+              ? normalizeArray(listing.tour_detail?.itinerary_highlights)
+              : normalizeArray(listing.safari_detail?.wildlife_highlights),
+        },
+        { label: "Languages", items: languages.map((item) => toTitleCase(item)) },
+      ].filter((group) => group.items.length > 0),
+      notes: [],
+    },
+    {
+      title: "Timing & logistics",
+      facts: [
+        createFact(
+          "Start time",
+          listing.listing_type === "tour"
+            ? formatTime(listing.tour_detail?.start_time)
+            : formatTime(listing.safari_detail?.start_time)
+        ),
+        createFact(
+          "End time",
+          listing.listing_type === "tour"
+            ? formatTime(listing.tour_detail?.end_time)
+            : formatTime(listing.safari_detail?.end_time)
+        ),
+        createFact(
+          "Group size",
+          listing.listing_type === "tour"
+            ? formatRangeLabel(
+                listing.tour_detail?.group_size_min,
+                listing.tour_detail?.group_size_max
+              )
+            : formatRangeLabel(
+                listing.safari_detail?.group_size_min,
+                listing.safari_detail?.group_size_max
+              )
+        ),
+        createFact(
+          "Private option",
+          listing.listing_type === "tour"
+            ? formatBooleanLabel(listing.tour_detail?.private_available, "Available")
+            : formatBooleanLabel(listing.safari_detail?.private_available, "Available")
+        ),
+        createFact(
+          "Pickup",
+          listing.listing_type === "tour"
+            ? formatBooleanLabel(
+                listing.tour_detail?.pickup_available,
+                "Available",
+                "Not available"
+              )
+            : formatBooleanLabel(
+                listing.safari_detail?.pickup_supported,
+                "Supported",
+                "Not supported"
+              )
+        ),
+        createFact(
+          "Drop-off",
+          listing.listing_type === "tour"
+            ? formatBooleanLabel(
+                listing.tour_detail?.dropoff_available,
+                "Available",
+                "Not available"
+              )
+            : null
+        ),
+      ].filter((fact): fact is ListingDetailFact => fact !== null),
+      bulletGroups: [],
+      notes: [
+        listing.listing_type === "tour" ? listing.tour_detail?.pickup_notes : null,
+        listing.listing_type === "tour" ? listing.tour_detail?.dropoff_notes : null,
+        listing.listing_type === "safari" ? listing.safari_detail?.pickup_notes : null,
+      ]
+        .map((value) => normalizeText(value))
+        .filter((value): value is string => value !== null),
+    },
+    {
+      title: "Traveler guidance",
+      facts: [
+        createFact(
+          "Child policy",
+          listing.listing_type === "tour" ? listing.tour_detail?.child_policy : null
+        ),
+        createFact(
+          "Accessibility",
+          listing.listing_type === "tour"
+            ? listing.tour_detail?.accessibility_info
+            : listing.safari_detail?.accessibility_info
+        ),
+        createFact(
+          "Age restriction",
+          listing.listing_type === "safari" ? listing.safari_detail?.age_restriction : null
+        ),
+        createFact(
+          "Best season",
+          listing.listing_type === "safari" ? listing.safari_detail?.best_season : null
+        ),
+      ].filter((fact): fact is ListingDetailFact => fact !== null),
+      bulletGroups: [
+        { label: "Includes", items: includes },
+        { label: "Not included", items: excludes },
+        { label: "What to bring", items: whatToBring },
+      ].filter((group) => group.items.length > 0),
+      notes: [
+        listing.listing_type === "tour"
+          ? listing.tour_detail?.cancellation_policy
+          : listing.safari_detail?.cancellation_policy,
+      ]
+        .map((value) => normalizeText(value))
+        .filter((value): value is string => value !== null),
+    },
+  ].filter(
+    (section) =>
+      section.facts.length > 0 ||
+      section.bulletGroups.length > 0 ||
+      section.notes.length > 0
+  );
+}
+
+function createSafariSections(listing: ListingResponse): UiListingSection[] {
+  if (!listing.safari_detail) return [];
+  const detail = listing.safari_detail;
+
+  return [
+    {
+      title: "Safari overview",
+      facts: [
+        createFact("National park", detail.national_park),
+        createFact(
+          "Safari type",
+          detail.safari_type ? toTitleCase(detail.safari_type) : null
+        ),
+        createFact("Duration", formatDurationMinutes(detail.duration_minutes)),
+        createFact(
+          "Difficulty",
+          detail.difficulty_level ? toTitleCase(detail.difficulty_level) : null
+        ),
+      ].filter((fact): fact is ListingDetailFact => fact !== null),
+      bulletGroups: [
+        {
+          label: "Wildlife highlights",
+          items: normalizeArray(detail.wildlife_highlights),
+        },
+        {
+          label: "Languages",
+          items: normalizeArray(detail.languages).map((item) => toTitleCase(item)),
+        },
+      ].filter((group) => group.items.length > 0),
+      notes: [],
+    },
+    {
+      title: "Timing & group details",
+      facts: [
+        createFact("Start time", formatTime(detail.start_time)),
+        createFact("End time", formatTime(detail.end_time)),
+        createFact("Group size", formatRangeLabel(detail.group_size_min, detail.group_size_max)),
+        createFact(
+          "Private option",
+          formatBooleanLabel(detail.private_available, "Available")
+        ),
+        createFact(
+          "Guide",
+          formatBooleanLabel(detail.guide_included, "Included", "Not included")
+        ),
+        createFact(
+          "Pickup",
+          formatBooleanLabel(detail.pickup_supported, "Supported", "Not supported")
+        ),
+      ].filter((fact): fact is ListingDetailFact => fact !== null),
+      bulletGroups: [],
+      notes: [detail.pickup_notes, detail.best_season]
+        .map((value) => normalizeText(value))
+        .filter((value): value is string => value !== null),
+    },
+    {
+      title: "Traveler guidance",
+      facts: [
+        createFact("Age restriction", detail.age_restriction),
+        createFact("Accessibility", detail.accessibility_info),
+        createFact("Cancellation", detail.cancellation_policy),
+      ].filter((fact): fact is ListingDetailFact => fact !== null),
+      bulletGroups: [
+        { label: "Includes", items: normalizeArray(detail.included_items) },
+        { label: "Not included", items: normalizeArray(detail.excluded_items) },
+        { label: "What to bring", items: normalizeArray(detail.what_to_bring) },
+      ].filter((group) => group.items.length > 0),
+      notes: [],
+    },
+  ].filter(
+    (section) =>
+      section.facts.length > 0 ||
+      section.bulletGroups.length > 0 ||
+      section.notes.length > 0
+  );
+}
+
+function createTransferSections(listing: ListingResponse): UiListingSection[] {
+  if (!listing.transfer_detail) return [];
+  const detail = listing.transfer_detail;
+
+  return [
+    {
+      title: "Route overview",
+      facts: [
+        createFact(
+          "Origin type",
+          detail.origin_type ? toTitleCase(detail.origin_type) : null
+        ),
+        createFact(
+          "Destination type",
+          detail.destination_type ? toTitleCase(detail.destination_type) : null
+        ),
+        createFact(
+          "Estimated duration",
+          formatDurationMinutes(detail.estimated_duration_minutes)
+        ),
+        createFact("Vehicle policy", detail.vehicle_policy),
+      ].filter((fact): fact is ListingDetailFact => fact !== null),
+      bulletGroups: [
+        {
+          label: "Vehicle types",
+          items: normalizeArray(detail.vehicle_types).map((item) => toTitleCase(item)),
+        },
+      ].filter((group) => group.items.length > 0),
+      notes: [detail.route_notes].filter((value): value is string => hasValue(value)),
+    },
+    {
+      title: "Service details",
+      facts: [
+        createNumberFact("Max passengers", detail.max_passengers),
+        createNumberFact("Max luggage", detail.max_luggage),
+        createFact(
+          "Air conditioned",
+          formatBooleanLabel(detail.air_conditioned, "Yes", "No")
+        ),
+        createFact(
+          "Meet and greet",
+          formatBooleanLabel(detail.meet_and_greet_included, "Included", "Not included")
+        ),
+        createFact(
+          "Child seats",
+          formatBooleanLabel(detail.child_seats_available, "Available", "Not available")
+        ),
+        createFact("Operating start", formatTime(detail.operating_start_time)),
+        createFact("Operating end", formatTime(detail.operating_end_time)),
+      ].filter((fact): fact is ListingDetailFact => fact !== null),
+      bulletGroups: [],
+      notes: [
+        detail.pickup_instructions,
+        detail.dropoff_instructions,
+        detail.waiting_time_policy,
+        detail.cancellation_policy,
+      ]
+        .map((value) => normalizeText(value))
+        .filter((value): value is string => value !== null),
+    },
+    {
+      title: "Included services",
+      facts: [],
+      bulletGroups: [
+        { label: "Includes", items: normalizeArray(detail.included_items) },
+        { label: "Not included", items: normalizeArray(detail.excluded_items) },
+      ].filter((group) => group.items.length > 0),
+      notes: [],
+    },
+  ].filter(
+    (section) =>
+      section.facts.length > 0 ||
+      section.bulletGroups.length > 0 ||
+      section.notes.length > 0
+  );
+}
+
+function createDetailSections(
+  listing: ListingResponse,
+  presentationType: PresentationType
+): UiListingSection[] {
+  if (presentationType === "stay") return createStaySections(listing);
+  if (presentationType === "safari") return createSafariSections(listing);
+  if (presentationType === "transport") return createTransferSections(listing);
+  return createExperienceSections(listing);
+}
+
+function createHighlights(
+  listing: ListingResponse,
+  presentationType: PresentationType
+): string[] {
+  if (presentationType === "stay" && listing.hotel_detail) {
+    return [
+      listing.hotel_detail.property_type
+        ? toTitleCase(listing.hotel_detail.property_type)
+        : null,
+      typeof listing.hotel_detail.star_rating === "number"
+        ? `${listing.hotel_detail.star_rating}-star stay`
+        : null,
+      formatJoin(normalizeArray(listing.hotel_detail.amenities).slice(0, 2).map(toTitleCase)),
+      formatTime(listing.hotel_detail.check_in_time)
+        ? `Check-in ${formatTime(listing.hotel_detail.check_in_time)}`
+        : null,
+    ].filter((item): item is string => item !== null);
+  }
+
+  if (presentationType === "experience" && listing.tour_detail) {
+    return [
+      formatDurationDays(listing.tour_detail.duration_days),
+      listing.tour_detail.route_summary,
+      listing.tour_detail.meeting_point,
+      formatRangeLabel(listing.tour_detail.group_size_min, listing.tour_detail.group_size_max),
+    ].filter((item): item is string => hasValue(item));
+  }
+
+  if (presentationType === "safari" && listing.safari_detail) {
+    return [
+      listing.safari_detail.national_park,
+      listing.safari_detail.safari_type
+        ? toTitleCase(listing.safari_detail.safari_type)
+        : null,
+      formatDurationMinutes(listing.safari_detail.duration_minutes),
+      normalizeArray(listing.safari_detail.wildlife_highlights)[0] ?? null,
+    ].filter((item): item is string => item !== null && item.trim().length > 0);
+  }
+
+  if (presentationType === "transport" && listing.transfer_detail) {
+    return [
+      listing.transfer_detail.origin_type
+        ? `${toTitleCase(listing.transfer_detail.origin_type)} pickup`
+        : null,
+      listing.transfer_detail.destination_type
+        ? `${toTitleCase(listing.transfer_detail.destination_type)} drop-off`
+        : null,
+      formatDurationMinutes(listing.transfer_detail.estimated_duration_minutes),
+      normalizeArray(listing.transfer_detail.vehicle_types)
+        .map((item) => toTitleCase(item))
+        .slice(0, 2)
+        .join(", ") || null,
+    ].filter((item): item is string => item !== null && item.trim().length > 0);
+  }
+
+  return [listing.destination.name];
+}
+
+function createPolicies(
+  listing: ListingResponse,
+  presentationType: PresentationType
+): string[] {
+  if (presentationType === "stay" && listing.hotel_detail) {
+    return [
+      listing.hotel_detail.cancellation_policy,
+      listing.hotel_detail.child_policy,
+      formatBooleanLabel(listing.hotel_detail.wifi_available, "Wi-Fi available"),
+      formatBooleanLabel(listing.hotel_detail.parking_available, "Parking available"),
+    ]
+      .map((value) => normalizeText(value))
+      .filter((value): value is string => value !== null);
+  }
+
+  if (presentationType === "experience" && listing.tour_detail) {
+    return [
+      listing.tour_detail.cancellation_policy,
+      formatBooleanLabel(listing.tour_detail.private_available, "Private option available"),
+      formatBooleanLabel(listing.tour_detail.pickup_available, "Pickup available"),
+      formatBooleanLabel(listing.tour_detail.dropoff_available, "Drop-off available"),
+    ]
+      .map((value) => normalizeText(value))
+      .filter((value): value is string => value !== null);
+  }
+
+  if (presentationType === "safari" && listing.safari_detail) {
+    return [
+      listing.safari_detail.cancellation_policy,
+      formatBooleanLabel(listing.safari_detail.guide_included, "Guide included"),
+      formatBooleanLabel(listing.safari_detail.pickup_supported, "Pickup supported"),
+      formatBooleanLabel(listing.safari_detail.private_available, "Private option available"),
+    ]
+      .map((value) => normalizeText(value))
+      .filter((value): value is string => value !== null);
+  }
+
+  if (presentationType === "transport" && listing.transfer_detail) {
+    return [
+      listing.transfer_detail.cancellation_policy,
+      listing.transfer_detail.waiting_time_policy,
+      formatBooleanLabel(
+        listing.transfer_detail.meet_and_greet_included,
+        "Meet and greet included"
+      ),
+      formatBooleanLabel(
+        listing.transfer_detail.child_seats_available,
+        "Child seats available"
+      ),
+    ]
+      .map((value) => normalizeText(value))
+      .filter((value): value is string => value !== null);
+  }
+
+  return [];
+}
+
+function createIncludes(
+  listing: ListingResponse,
+  presentationType: PresentationType
+): string[] {
+  if (presentationType === "stay" && listing.hotel_detail) {
+    return [
+      ...normalizeArray(listing.hotel_detail.amenities).map((item) => toTitleCase(item)),
+      ...normalizeArray(listing.hotel_detail.meal_plans).map((item) => toTitleCase(item)),
+    ];
+  }
+
+  if (presentationType === "experience" && listing.tour_detail) {
+    return normalizeArray(listing.tour_detail.included_items);
+  }
+
+  if (presentationType === "safari" && listing.safari_detail) {
+    return normalizeArray(listing.safari_detail.included_items);
+  }
+
+  if (presentationType === "transport" && listing.transfer_detail) {
+    return normalizeArray(listing.transfer_detail.included_items);
+  }
+
+  return [];
+}
+
+function createExcludes(
+  listing: ListingResponse,
+  presentationType: PresentationType
+): string[] {
+  if (presentationType === "experience" && listing.tour_detail) {
+    return normalizeArray(listing.tour_detail.excluded_items);
+  }
+
+  if (presentationType === "safari" && listing.safari_detail) {
+    return normalizeArray(listing.safari_detail.excluded_items);
+  }
+
+  if (presentationType === "transport" && listing.transfer_detail) {
+    return normalizeArray(listing.transfer_detail.excluded_items);
+  }
+
+  return [];
+}
+
+function resolveLocation(listing: ListingResponse, presentationType: PresentationType): string {
+  if (presentationType === "stay" && listing.hotel_detail) {
+    return (
+      normalizeText(listing.hotel_detail.short_location) ??
+      formatJoin(
+        [listing.hotel_detail.city, listing.hotel_detail.district]
+          .map((value) => normalizeText(value))
+          .filter((value): value is string => value !== null)
+      ) ??
+      listing.destination.name
+    );
+  }
+
+  return listing.destination.name;
+}
+
+function resolveGroupSize(
+  listing: ListingResponse,
+  presentationType: PresentationType
+): number | null {
+  if (presentationType === "stay") {
+    return listing.hotel_detail?.max_guest_capacity ?? null;
+  }
+  if (presentationType === "experience") {
+    return listing.tour_detail?.group_size_max ?? null;
+  }
+  if (presentationType === "safari") {
+    return listing.safari_detail?.group_size_max ?? null;
+  }
+  if (presentationType === "transport") {
+    return listing.transfer_detail?.max_passengers ?? null;
+  }
+  return null;
+}
+
 export function formatCurrency(value: number, currency: CurrencyCode): string {
   const normalized = Number.isInteger(value) ? value.toString() : value.toFixed(2);
   if (currency === "USD") return `$${normalized}`;
@@ -202,229 +922,28 @@ export function formatCurrency(value: number, currency: CurrencyCode): string {
 }
 
 export function listingToTripType(listing: ListingResponse): TripItem["type"] {
-  if (listing.listing_type === "hotel") return "stay";
-  if (listing.listing_type === "transfer") return "transport";
-  if (listing.listing_type === "safari") return "safari";
+  const presentationType = resolvePresentationType(listing);
+  if (presentationType === "stay") return "stay";
+  if (presentationType === "transport") return "transport";
+  if (presentationType === "safari") return "safari";
   return "experience";
-}
-
-function createLocationFacts(listing: ListingResponse): ListingDetailFact[] {
-  return [
-    createFact("Destination", listing.destination.name),
-    createFact("Type", toTitleCase(listing.destination.destination_type)),
-  ].filter((fact): fact is ListingDetailFact => fact !== null);
-}
-
-function createDetailFacts(listing: ListingResponse): ListingDetailFact[] {
-  if (listing.listing_type === "hotel" && listing.hotel_detail) {
-    return [
-      createFact(
-        "Property type",
-        hasValue(listing.hotel_detail.property_type)
-          ? toTitleCase(listing.hotel_detail.property_type)
-          : null
-      ),
-      createFact(
-        "Star rating",
-        typeof listing.hotel_detail.star_rating === "number"
-          ? `${listing.hotel_detail.star_rating}-star`
-          : null
-      ),
-      createFact("Check-in", formatTime(listing.hotel_detail.check_in_time)),
-      createFact("Check-out", formatTime(listing.hotel_detail.check_out_time)),
-      createFact("Child policy", listing.hotel_detail.child_policy),
-    ].filter((fact): fact is ListingDetailFact => fact !== null);
-  }
-
-  if (listing.listing_type === "tour" && listing.tour_detail) {
-    return [
-      createFact("Duration", formatDurationDays(listing.tour_detail.duration_days)),
-      createFact("Route", listing.tour_detail.route_summary),
-      createFact("Meeting point", listing.tour_detail.meeting_point),
-    ].filter((fact): fact is ListingDetailFact => fact !== null);
-  }
-
-  if (listing.listing_type === "safari" && listing.safari_detail) {
-    return [
-      createFact("National park", listing.safari_detail.national_park),
-      createFact(
-        "Safari type",
-        hasValue(listing.safari_detail.safari_type)
-          ? toTitleCase(listing.safari_detail.safari_type)
-          : null
-      ),
-      createFact("Duration", formatDurationMinutes(listing.safari_detail.duration_minutes)),
-      createFact(
-        "Guide",
-        formatBooleanLabel(
-          listing.safari_detail.guide_included,
-          "Included",
-          "Not included"
-        )
-      ),
-      createFact(
-        "Pickup",
-        formatBooleanLabel(
-          listing.safari_detail.pickup_supported,
-          "Supported",
-          "Not supported"
-        )
-      ),
-    ].filter((fact): fact is ListingDetailFact => fact !== null);
-  }
-
-  if (listing.listing_type === "transfer" && listing.transfer_detail) {
-    return [
-      createFact(
-        "Origin type",
-        hasValue(listing.transfer_detail.origin_type)
-          ? toTitleCase(listing.transfer_detail.origin_type)
-          : null
-      ),
-      createFact(
-        "Destination type",
-        hasValue(listing.transfer_detail.destination_type)
-          ? toTitleCase(listing.transfer_detail.destination_type)
-          : null
-      ),
-      createFact("Vehicle policy", listing.transfer_detail.vehicle_policy),
-    ].filter((fact): fact is ListingDetailFact => fact !== null);
-  }
-
-  return [];
-}
-
-function createHighlights(listing: ListingResponse): string[] {
-  if (listing.listing_type === "hotel" && listing.hotel_detail) {
-    return [
-      hasValue(listing.hotel_detail.property_type)
-        ? toTitleCase(listing.hotel_detail.property_type)
-        : null,
-      typeof listing.hotel_detail.star_rating === "number"
-        ? `${listing.hotel_detail.star_rating}-star stay`
-        : null,
-      formatTime(listing.hotel_detail.check_in_time)
-        ? `Check-in ${formatTime(listing.hotel_detail.check_in_time)}`
-        : null,
-      hasValue(listing.hotel_detail.child_policy) ? "Family-friendly policy" : null,
-    ].filter((item): item is string => item !== null);
-  }
-
-  if (listing.listing_type === "tour" && listing.tour_detail) {
-    return [
-      formatDurationDays(listing.tour_detail.duration_days),
-      listing.destination.name,
-      hasValue(listing.tour_detail.meeting_point) ? "Guided meeting point" : null,
-      hasValue(listing.tour_detail.route_summary) ? "Scenic route" : null,
-    ].filter((item): item is string => item !== null);
-  }
-
-  if (listing.listing_type === "safari" && listing.safari_detail) {
-    return [
-      listing.safari_detail.national_park,
-      hasValue(listing.safari_detail.safari_type)
-        ? toTitleCase(listing.safari_detail.safari_type)
-        : null,
-      formatDurationMinutes(listing.safari_detail.duration_minutes),
-      listing.safari_detail.pickup_supported ? "Pickup available" : null,
-    ].filter((item): item is string => item !== null);
-  }
-
-  if (listing.listing_type === "transfer" && listing.transfer_detail) {
-    return [
-      hasValue(listing.transfer_detail.origin_type)
-        ? `${toTitleCase(listing.transfer_detail.origin_type)} pickup`
-        : null,
-      hasValue(listing.transfer_detail.destination_type)
-        ? `${toTitleCase(listing.transfer_detail.destination_type)} drop-off`
-        : null,
-      hasValue(listing.transfer_detail.vehicle_policy) ? "Private vehicle options" : null,
-      listing.destination.name,
-    ].filter((item): item is string => item !== null);
-  }
-
-  return [listing.destination.name];
-}
-
-function createPolicies(listing: ListingResponse): string[] {
-  if (listing.listing_type === "hotel" && hasValue(listing.hotel_detail?.child_policy)) {
-    return [listing.hotel_detail.child_policy.trim()];
-  }
-
-  if (listing.listing_type === "tour" && hasValue(listing.tour_detail?.meeting_point)) {
-    return [`Meet at ${listing.tour_detail.meeting_point.trim()}`];
-  }
-
-  if (listing.listing_type === "safari" && listing.safari_detail) {
-    const pickupPolicy = listing.safari_detail.pickup_supported
-      ? "Pickup supported"
-      : "Pickup not supported";
-    return [pickupPolicy];
-  }
-
-  if (listing.listing_type === "transfer" && hasValue(listing.transfer_detail?.vehicle_policy)) {
-    return [listing.transfer_detail.vehicle_policy.trim()];
-  }
-
-  return [];
-}
-
-function createIncludes(listing: ListingResponse): string[] {
-  if (listing.listing_type === "hotel" && hasValue(listing.hotel_detail?.child_policy)) {
-    return [listing.hotel_detail.child_policy.trim()];
-  }
-
-  if (listing.listing_type === "tour" && listing.tour_detail) {
-    return [
-      formatDurationDays(listing.tour_detail.duration_days),
-      listing.tour_detail.route_summary,
-      listing.tour_detail.meeting_point,
-    ].filter((item): item is string => hasValue(item));
-  }
-
-  if (listing.listing_type === "safari" && listing.safari_detail) {
-    return [
-      listing.safari_detail.national_park,
-      formatDurationMinutes(listing.safari_detail.duration_minutes),
-      formatBooleanLabel(
-        listing.safari_detail.guide_included,
-        "Guide included",
-        "Guide not included"
-      ),
-      formatBooleanLabel(
-        listing.safari_detail.pickup_supported,
-        "Pickup supported",
-        "Pickup not supported"
-      ),
-    ].filter((item): item is string => item !== null);
-  }
-
-  if (listing.listing_type === "transfer" && listing.transfer_detail) {
-    return [
-      hasValue(listing.transfer_detail.origin_type)
-        ? `${toTitleCase(listing.transfer_detail.origin_type)} origin`
-        : null,
-      hasValue(listing.transfer_detail.destination_type)
-        ? `${toTitleCase(listing.transfer_detail.destination_type)} destination`
-        : null,
-      listing.transfer_detail.vehicle_policy,
-    ].filter((item): item is string => item !== null && item.trim().length > 0);
-  }
-
-  return [];
 }
 
 export function normalizeListing(listing: ListingResponse): UiListing {
   const tripType = listingToTripType(listing);
+  const presentationType = resolvePresentationType(listing);
   const media = getPrimaryListingImage(listing);
   const typeLabel =
-    tripType === "stay"
+    presentationType === "stay"
       ? "Stay"
-      : tripType === "transport"
+      : presentationType === "transport"
         ? "Transport"
-        : tripType === "safari"
+        : presentationType === "safari"
           ? "Safari"
           : "Experience";
+  const detailSections = createDetailSections(listing, presentationType);
+  const locationFacts = createLocationFacts(listing);
+  const detailFacts = detailSections.flatMap((section) => section.facts).slice(0, 6);
 
   return {
     id: listing.id,
@@ -433,8 +952,8 @@ export function normalizeListing(listing: ListingResponse): UiListing {
     tripType,
     typeLabel,
     title: listing.title,
-    location: listing.destination.name,
-    description: listing.description,
+    location: resolveLocation(listing, presentationType),
+    description: normalizeText(listing.description) ?? "",
     image: media.image,
     imageAlt: media.imageAlt,
     mediaGallery: media.mediaGallery,
@@ -442,14 +961,15 @@ export function normalizeListing(listing: ListingResponse): UiListing {
     baseCurrency: listing.base_currency,
     rating: null,
     reviewCount: null,
-    policies: createPolicies(listing),
-    highlights: createHighlights(listing).slice(0, 4),
+    policies: createPolicies(listing, presentationType),
+    highlights: createHighlights(listing, presentationType).slice(0, 4),
     recommendation: null,
-    includes: createIncludes(listing),
-    excludes: [],
-    locationFacts: createLocationFacts(listing),
-    detailFacts: createDetailFacts(listing),
-    groupSize: null,
+    includes: createIncludes(listing, presentationType),
+    excludes: createExcludes(listing, presentationType),
+    locationFacts,
+    detailFacts,
+    detailSections,
+    groupSize: resolveGroupSize(listing, presentationType),
     latitude: listing.latitude,
     longitude: listing.longitude,
   };

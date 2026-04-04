@@ -41,6 +41,32 @@ export interface HotelDetailResponse {
   check_in_time: string | null;
   check_out_time: string | null;
   child_policy: string | null;
+  property_name: string | null;
+  short_location: string | null;
+  address_line_1: string | null;
+  address_line_2: string | null;
+  city: string | null;
+  district: string | null;
+  postal_code: string | null;
+  contact_phone: string | null;
+  contact_email: string | null;
+  website: string | null;
+  google_map_url: string | null;
+  amenities: string[] | null;
+  languages_spoken: string[] | null;
+  room_count: number | null;
+  max_guest_capacity: number | null;
+  meal_plans: string[] | null;
+  parking_available: boolean | null;
+  wifi_available: boolean | null;
+  pets_allowed: boolean | null;
+  smoking_policy: string | null;
+  cancellation_policy: string | null;
+  extra_bed_policy: string | null;
+  check_in_notes: string | null;
+  check_out_notes: string | null;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface TourDetailResponse {
@@ -48,8 +74,26 @@ export interface TourDetailResponse {
   duration_days: number | null;
   route_summary: string | null;
   meeting_point: string | null;
-  created_at: string;
-  updated_at: string;
+  itinerary_highlights: string[] | null;
+  included_items: string[] | null;
+  excluded_items: string[] | null;
+  languages: string[] | null;
+  difficulty_level: string | null;
+  group_size_min: number | null;
+  group_size_max: number | null;
+  private_available: boolean | null;
+  pickup_available: boolean | null;
+  dropoff_available: boolean | null;
+  pickup_notes: string | null;
+  dropoff_notes: string | null;
+  start_time: string | null;
+  end_time: string | null;
+  cancellation_policy: string | null;
+  what_to_bring: string[] | null;
+  child_policy: string | null;
+  accessibility_info: string | null;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface SafariDetailResponse {
@@ -59,6 +103,24 @@ export interface SafariDetailResponse {
   duration_minutes: number | null;
   guide_included: boolean | null;
   pickup_supported: boolean | null;
+  start_time: string | null;
+  end_time: string | null;
+  included_items: string[] | null;
+  excluded_items: string[] | null;
+  languages: string[] | null;
+  difficulty_level: string | null;
+  age_restriction: string | null;
+  private_available: boolean | null;
+  group_size_min: number | null;
+  group_size_max: number | null;
+  pickup_notes: string | null;
+  what_to_bring: string[] | null;
+  cancellation_policy: string | null;
+  accessibility_info: string | null;
+  best_season: string | null;
+  wildlife_highlights: string[] | null;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface TransferDetailResponse {
@@ -66,6 +128,24 @@ export interface TransferDetailResponse {
   origin_type: string | null;
   destination_type: string | null;
   vehicle_policy: string | null;
+  vehicle_types: string[] | null;
+  max_passengers: number | null;
+  max_luggage: number | null;
+  air_conditioned: boolean | null;
+  meet_and_greet_included: boolean | null;
+  child_seats_available: boolean | null;
+  pickup_instructions: string | null;
+  dropoff_instructions: string | null;
+  operating_start_time: string | null;
+  operating_end_time: string | null;
+  estimated_duration_minutes: number | null;
+  route_notes: string | null;
+  included_items: string[] | null;
+  excluded_items: string[] | null;
+  cancellation_policy: string | null;
+  waiting_time_policy: string | null;
+  created_at?: string;
+  updated_at?: string;
 }
 
 export interface ListingMediaResponse {
@@ -84,13 +164,13 @@ export interface ListingResponse {
   listing_type: ListingType;
   destination_id: string;
   title: string;
-  description: string;
+  description: string | null;
   status: string;
   destination: ListingDestination;
   is_active: boolean;
   slug: string;
-  latitude: number;
-  longitude: number;
+  latitude: number | null;
+  longitude: number | null;
   base_currency: CurrencyCode;
   hotel_detail: HotelDetailResponse | null;
   tour_detail: TourDetailResponse | null;

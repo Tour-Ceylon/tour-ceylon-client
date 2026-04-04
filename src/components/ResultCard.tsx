@@ -8,6 +8,8 @@ import { ImageWithFallback } from "./figma/ImageWithFallback";
 
 interface ResultCardProps {
   item: TripItem;
+  typeLabel?: string;
+  description?: string;
   rating?: number | null;
   highlights?: string[];
   policies?: string[];
@@ -16,6 +18,8 @@ interface ResultCardProps {
 
 export function ResultCard({
   item,
+  typeLabel,
+  description,
   rating = null,
   highlights = [],
   policies = [],
@@ -51,7 +55,7 @@ export function ResultCard({
           className="absolute top-3 left-3 px-2 py-0.5 bg-white/90 rounded-full text-foreground/80"
           style={{ fontSize: "0.6875rem" }}
         >
-          {item.type.charAt(0).toUpperCase() + item.type.slice(1)}
+          {typeLabel ?? item.type.charAt(0).toUpperCase() + item.type.slice(1)}
         </span>
       </div>
 
@@ -69,6 +73,15 @@ export function ResultCard({
         <p className="text-muted-foreground mb-2" style={{ fontSize: "0.8125rem" }}>
           {item.location}
         </p>
+
+        {description && (
+          <p
+            className="mb-3 text-foreground/75"
+            style={{ fontSize: "0.8125rem", lineHeight: 1.6 }}
+          >
+            {description}
+          </p>
+        )}
 
         {highlights.length > 0 && (
           <div className="flex flex-wrap gap-1.5 mb-3">
