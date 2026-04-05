@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useUser } from "@clerk/nextjs";
 import { useTrip } from "@/context/TripContext";
 import { Stepper } from "@/components/Stepper";
 import { ArrowRight, ArrowLeft, CreditCard, ShieldCheck } from "lucide-react";
@@ -16,12 +17,12 @@ function toMinor(value: number): number {
 
 export function CheckoutPage() {
   const router = useRouter();
+  const { isSignedIn } = useUser();
   const {
     cart,
     clearCart,
     dates,
     travelers,
-    backendUserId,
     setBookingConfirmation,
   } = useTrip();
   const [step, setStep] = useState<"info" | "payment">("info");
@@ -53,10 +54,14 @@ export function CheckoutPage() {
   };
 
   const submitBookings = async () => {
-    if (!backendUserId) {
-      setSubmitError("Please sign in first. Backend user profile is not available.");
+    // Checkout submit is a protected action - require authentication
+    if (!isSignedIn) {
+      // Redirect to sign-in with redirect back to checkout
+      const checkoutUrl = window.location.pathname + window.location.search;
+      router.push(`/sign-in?redirectTo=${encodeURIComponent(checkoutUrl)}`);
       return;
     }
+
     if (cart.length === 0) {
       setSubmitError("Your cart is empty.");
       return;
@@ -75,7 +80,6 @@ export function CheckoutPage() {
           const listingId = item.listingId || item.id;
 
           return createBooking({
-            user_id: backendUserId,
             listing_id: listingId,
             travel_date: travelDate,
             travel_count: travelCount,

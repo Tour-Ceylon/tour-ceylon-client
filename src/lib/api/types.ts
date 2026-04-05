@@ -18,14 +18,6 @@ export interface UserResponse {
   updated_at: string;
 }
 
-export interface UserCreateRequest {
-  email: string;
-  full_name: string;
-  country: string;
-  role: UserRole;
-  is_active: boolean;
-}
-
 export interface ListingDestination {
   id: string;
   name: string;
@@ -153,7 +145,6 @@ export interface ListingAddOnResponse {
 }
 
 export interface BookingCreateRequest {
-  user_id: string;
   listing_id: string;
   travel_date: string;
   travel_count: number;

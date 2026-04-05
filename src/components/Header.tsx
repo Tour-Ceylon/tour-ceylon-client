@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
-  Heart, ShoppingCart, Globe, DollarSign, User, Compass,
+  Heart, ShoppingCart, Globe, DollarSign, User, Compass, LogOut,
 } from "lucide-react";
 import { useTrip } from "@/context/TripContext";
-import { useUser, UserButton } from '@clerk/nextjs';
+import { useUser, UserButton, useClerk } from '@clerk/nextjs';
 
 const navItems = [
   // { label: "Plan a Trip", path: "/" },
@@ -18,12 +18,21 @@ const navItems = [
   { label: "Guides", path: "/browse?tab=guides" },
 ];
 
-export function Header() {
+function HeaderContent() {
   const { shortlist, cart } = useTrip();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { isSignedIn, isLoaded } = useUser();
+  const clerk = useClerk();
   const activeTab = searchParams.get("tab");
+
+  const handleSignOut = async () => {
+    try {
+      await clerk.signOut();
+    } catch (error) {
+      console.error("Sign out error:", error);
+    }
+  };
 
   const isItemActive = (path: string) => {
     const [itemPath, itemQuery] = path.split("?");
@@ -96,7 +105,15 @@ export function Header() {
               </div>
             )}
             {isLoaded && isSignedIn && (
-              <div className="shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  onClick={handleSignOut}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border hover:bg-muted text-foreground/70 transition-colors whitespace-nowrap"
+                  style={{ fontSize: "0.75rem" }}
+                  title="Sign out for testing"
+                >
+                  <LogOut className="w-4 h-4" /> Sign out
+                </button>
                 <UserButton 
                   appearance={{
                     elements: {
@@ -179,3 +196,8 @@ export function Header() {
     </header>
   );
 }
+
+export function Header() {
+  return <HeaderContent />;
+}
+
