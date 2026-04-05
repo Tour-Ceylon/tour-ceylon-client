@@ -3,6 +3,7 @@ import "./globals.css";
 import { TripProvider } from "@/context/TripContext";
 import { ClerkProvider } from "@clerk/nextjs";
 import { AuthSync } from "@/components/AuthSync";
+import { ApiTokenProvider } from "@/components/ApiTokenProvider";
 
 export const metadata: Metadata = {
   title: "Travel Ready Tours - Plan Sri Lanka with Confidence",
@@ -20,6 +21,7 @@ export default function RootLayout({
       <html lang="en">
         <body>
           <TripProvider>
+            <ApiTokenProvider />
             <AuthSync />
             {children}
           </TripProvider>

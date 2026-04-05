@@ -13,11 +13,23 @@ export class ApiError extends Error {
   }
 }
 
-const DEFAULT_BASE_URL = "http://localhost:8000/api/v1";
+type ApiTokenProvider = () => Promise<string | null>;
+
+let apiTokenProvider: ApiTokenProvider | null = null;
+
+export function setApiAuthTokenProvider(provider: ApiTokenProvider | null) {
+  apiTokenProvider = provider;
+}
 
 function getApiBaseUrl() {
-  const base = process.env.NEXT_PUBLIC_API_BASE_URL || DEFAULT_BASE_URL;
-  return base.replace(/\/$/, "");
+  const rawBase = process.env.NEXT_PUBLIC_API_BASE_URL;
+
+  if (!rawBase) {
+    throw new ApiError(500, "Missing NEXT_PUBLIC_API_BASE_URL. Configure the client API base URL.");
+  }
+
+  const trimmed = rawBase.replace(/\/$/, "");
+  return trimmed.endsWith("/api/v1") ? trimmed : `${trimmed}/api/v1`;
 }
 
 function normalizeDetail(payload: unknown): ApiErrorDetail {
@@ -59,24 +71,64 @@ function normalizeDetail(payload: unknown): ApiErrorDetail {
 
 export interface ApiRequestOptions extends RequestInit {
   skipJson?: boolean;
+  requiresAuth?: boolean;
 }
 
 export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {}
 ): Promise<T> {
-  const { skipJson = false, headers, ...init } = options;
+  const { skipJson = false, requiresAuth = false, headers, ...init } = options;
   const url = `${getApiBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`;
+
+  const requestHeaders = new Headers({
+    "Content-Type": "application/json",
+  });
+
+  if (headers) {
+    new Headers(headers).forEach((value, key) => {
+      requestHeaders.set(key, value);
+    });
+  }
+
+  if (requiresAuth) {
+    if (!apiTokenProvider) {
+      throw new ApiError(401, "Authenticated request failed: token provider is not configured.");
+    }
+
+    const token = await apiTokenProvider();
+    if (!token) {
+      throw new ApiError(401, "Authenticated request failed: unable to obtain Clerk token.");
+    }
+
+    requestHeaders.set("Authorization", `Bearer ${token}`);
+  }
 
   const response = await fetch(url, {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...headers,
-    },
+    headers: requestHeaders,
   });
 
   if (!response.ok) {
+    // Handle 401 Unauthorized - only force redirect when this request required auth.
+    if (response.status === 401) {
+      if (requiresAuth && typeof window !== "undefined") {
+        const currentPath = window.location.pathname + window.location.search;
+
+        if (!window.location.pathname.startsWith("/sign-in")) {
+          const signInUrl = `/sign-in?redirectTo=${encodeURIComponent(currentPath)}`;
+          window.location.href = signInUrl;
+        }
+      }
+
+      throw new ApiError(
+        401,
+        requiresAuth
+          ? "Session expired. Redirecting to sign-in..."
+          : "Unauthorized request. Please sign in and try again."
+      );
+    }
+
     let payload: unknown = null;
     try {
       payload = await response.json();
