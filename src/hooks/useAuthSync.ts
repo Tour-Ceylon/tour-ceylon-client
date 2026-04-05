@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useUser } from "@clerk/nextjs";
-import { createUser, getUserByEmail } from "@/lib/api/services";
+import { apiRequest, ApiError } from "@/lib/api/client";
 import type { UserResponse } from "@/lib/api/types";
 
 interface UseAuthSyncResult {
@@ -11,14 +11,14 @@ interface UseAuthSyncResult {
 }
 
 export function useAuthSync(): UseAuthSyncResult {
-  const { isSignedIn, isLoaded, user: clerkUser } = useUser();
+  const { isSignedIn, isLoaded } = useUser();
 
   const [backendUser, setBackendUser] = useState<UserResponse | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const syncUser = async () => {
-    if (!isSignedIn || !clerkUser?.primaryEmailAddress?.emailAddress) {
+    if (!isSignedIn) {
       setBackendUser(null);
       return;
     }
@@ -27,27 +27,19 @@ export function useAuthSync(): UseAuthSyncResult {
     setError(null);
 
     try {
-      const email = clerkUser.primaryEmailAddress.emailAddress;
-      const fullName = clerkUser.fullName || clerkUser.username || "Traveler";
-
-      const existing = await getUserByEmail(email);
-      if (existing) {
-        setBackendUser(existing);
-        return;
-      }
-
-      const created = await createUser({
-        email,
-        full_name: fullName,
-        country: "Sri Lanka",
-        role: "tourist",
-        is_active: true,
+      const syncedUser = await apiRequest<UserResponse>("/users/sync", {
+        method: "POST",
+        requiresAuth: true,
       });
 
-      setBackendUser(created);
+      const currentUser = await apiRequest<UserResponse>("/users/me", {
+        requiresAuth: true,
+      });
+      
+      setBackendUser(currentUser ?? syncedUser);
     } catch (err) {
       const errorMessage =
-        err instanceof Error ? err.message : "Failed to sync user profile";
+        err instanceof ApiError ? err.message : "Failed to sync user profile";
       setError(errorMessage);
       setBackendUser(null);
     } finally {
@@ -65,7 +57,7 @@ export function useAuthSync(): UseAuthSyncResult {
     }
 
     void syncUser();
-  }, [isLoaded, isSignedIn, clerkUser?.id]);
+  }, [isLoaded, isSignedIn]);
 
   return {
     backendUser,

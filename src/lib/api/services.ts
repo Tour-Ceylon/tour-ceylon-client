@@ -1,4 +1,4 @@
-import { apiRequest, ApiError } from "@/lib/api/client";
+import { apiRequest } from "@/lib/api/client";
 import type {
   BookingCreateRequest,
   BookingResponse,
@@ -10,27 +10,7 @@ import type {
   PackageResponse,
   ReviewMetricResponse,
   RoomResponse,
-  UserCreateRequest,
-  UserResponse,
 } from "@/lib/api/types";
-
-export async function getUserByEmail(email: string): Promise<UserResponse | null> {
-  try {
-    return await apiRequest<UserResponse>(`/users/email/${encodeURIComponent(email)}`);
-  } catch (error) {
-    if (error instanceof ApiError && error.status === 404) {
-      return null;
-    }
-    throw error;
-  }
-}
-
-export async function createUser(payload: UserCreateRequest): Promise<UserResponse> {
-  return apiRequest<UserResponse>("/users/", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-}
 
 export async function searchListings(
   payload: ListingSearchRequest
@@ -72,6 +52,7 @@ export async function createBooking(
 ): Promise<BookingResponse> {
   return apiRequest<BookingResponse>("/bookings/", {
     method: "POST",
+    requiresAuth: true,
     body: JSON.stringify(payload),
   });
 }
