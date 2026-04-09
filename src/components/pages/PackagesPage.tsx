@@ -129,7 +129,7 @@ export function PackagesPage() {
                 <div className="relative aspect-[16/10] overflow-hidden bg-muted">
                   <ImageWithFallback
                     src={pkg.image}
-                    alt={pkg.name}
+                    alt={pkg.imageAlt}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />

@@ -15,7 +15,7 @@ import {
 import { ApiError } from "@/lib/api/client";
 import { getClientPackageById } from "@/lib/api/services";
 import type { PackageResponse } from "@/lib/api/types";
-import { formatCategoryLabel } from "@/lib/mappers/packages";
+import { formatCategoryLabel, normalizePackage } from "@/lib/mappers/packages";
 
 export function PackageDetailPage() {
   const params = useParams();
@@ -77,6 +77,7 @@ export function PackageDetailPage() {
   }
 
   const totalPrice = pkg.basePrice;
+  const normalizedPackage = normalizePackage(pkg);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
@@ -89,7 +90,11 @@ export function PackageDetailPage() {
       </button>
 
       <div className="relative aspect-[21/9] rounded-2xl overflow-hidden bg-muted mb-8">
-        <ImageWithFallback src={pkg.image} alt={pkg.name} className="w-full h-full object-cover" />
+        <ImageWithFallback
+          src={normalizedPackage.image}
+          alt={normalizedPackage.imageAlt}
+          className="w-full h-full object-cover"
+        />
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
         <div className="absolute bottom-6 left-6 right-6">
           <span

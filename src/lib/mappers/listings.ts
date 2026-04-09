@@ -1,7 +1,7 @@
 import type { TripItem } from "@/context/TripContext";
 import type {
   CurrencyCode,
-  ListingMediaResponse,
+  MediaGalleryItem,
   ListingResponse,
   ListingType,
 } from "@/lib/api/types";
@@ -200,42 +200,54 @@ function formatCoordinate(value: number | null | undefined): string | null {
   return value.toFixed(4);
 }
 
-function compareMediaOrder(left: ListingMediaResponse, right: ListingMediaResponse) {
+function compareMediaOrder(left: MediaGalleryItem, right: MediaGalleryItem) {
   const leftSortOrder = left.sort_order ?? Number.MAX_SAFE_INTEGER;
   const rightSortOrder = right.sort_order ?? Number.MAX_SAFE_INTEGER;
 
-  if (leftSortOrder !== rightSortOrder) {
-    return leftSortOrder - rightSortOrder;
-  }
-
-  return left.created_at.localeCompare(right.created_at);
+  return leftSortOrder - rightSortOrder;
 }
 
 function normalizeListingMedia(listing: ListingResponse): UiListingMediaItem[] {
-  return [...(listing.media ?? [])]
-    .filter(
-      (item) => item.media_type?.toLowerCase() === "image" && hasValue(item.url)
-    )
+  return [...(listing.gallery ?? [])]
+    .filter((item) => hasValue(item.url))
     .sort(compareMediaOrder)
     .map((item) => ({
       id: item.id,
       url: item.url,
       alt: hasValue(item.alt_text) ? item.alt_text.trim() : listing.title,
       sortOrder: item.sort_order ?? Number.MAX_SAFE_INTEGER,
-      isCover: item.is_cover,
-      mediaType: item.media_type,
+      isCover: item.is_primary,
+      mediaType: "image",
     }));
 }
 
 function getPrimaryListingImage(listing: ListingResponse) {
   const gallery = normalizeListingMedia(listing);
-  const coverImage = gallery.find((item) => item.isCover) ?? gallery[0] ?? null;
+  const coverFromSummary =
+    listing.cover_image && hasValue(listing.cover_image.url)
+      ? {
+          id: listing.cover_image.id,
+          url: listing.cover_image.url,
+          alt: hasValue(listing.cover_image.alt_text)
+            ? listing.cover_image.alt_text.trim()
+            : listing.title,
+          sortOrder: -1,
+          isCover: true,
+          mediaType: "image",
+        }
+      : null;
+  const coverImage = coverFromSummary ?? gallery.find((item) => item.isCover) ?? gallery[0] ?? null;
 
   if (coverImage) {
     return {
       image: coverImage.url,
       imageAlt: coverImage.alt,
-      mediaGallery: gallery,
+      mediaGallery:
+        gallery.length > 0
+          ? gallery
+          : coverFromSummary
+            ? [coverFromSummary]
+            : [],
     };
   }
 

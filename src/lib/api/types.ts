@@ -140,15 +140,21 @@ export interface TransferDetailResponse {
   updated_at?: string;
 }
 
-export interface ListingMediaResponse {
+export interface MediaSummary {
+  id: string;
+  url: string;
+  alt_text: string | null;
+}
+
+export interface MediaGalleryItem {
   id: string;
   url: string;
   alt_text: string | null;
   sort_order: number | null;
-  is_cover: boolean;
-  media_type: string;
-  created_at: string;
-  updated_at: string;
+  is_primary: boolean;
+  width: number | null;
+  height: number | null;
+  format: string | null;
 }
 
 export interface ListingResponse {
@@ -168,7 +174,8 @@ export interface ListingResponse {
   tour_detail: TourDetailResponse | null;
   safari_detail: SafariDetailResponse | null;
   transfer_detail: TransferDetailResponse | null;
-  media: ListingMediaResponse[];
+  cover_image: MediaSummary | null;
+  gallery: MediaGalleryItem[];
   created_at: string;
   updated_at: string;
 }
@@ -258,10 +265,12 @@ export interface PackageResponse {
   duration: number;
   route: string;
   basePrice: number;
-  image: string;
+  image?: string | null;
   category: string;
   includes: string[];
   itinerary: PackageItineraryDay[];
   addOns: string[];
   isActive: boolean;
+  cover_image: MediaSummary | null;
+  gallery: MediaGalleryItem[];
 }
