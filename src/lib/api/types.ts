@@ -1,6 +1,14 @@
 export type UserRole = "admin" | "tourist" | "support";
 export type ListingType = "hotel" | "tour" | "safari" | "transfer";
-export type CurrencyCode = "LKR" | "USD" | "EUR" | "GBP";
+export type CurrencyCode = "LKR" | "USD" | "EUR" | "GBP" | "AUD" | "INR" | "CNY";
+export type BookingUnit =
+  | "per_person"
+  | "per_group"
+  | "per_vehicle"
+  | "per_room"
+  | "per_day"
+  | "per_seat"
+  | "per_package";
 export type BookingStatus =
   | "pending_payment"
   | "confirmed"
@@ -157,6 +165,22 @@ export interface MediaGalleryItem {
   format: string | null;
 }
 
+export interface ListingVariantPricingResponse {
+  amount: number;
+  currency: CurrencyCode;
+  priority: number;
+}
+
+export interface ListingVariantResponse {
+  id: string;
+  name: string;
+  booking_unit: BookingUnit;
+  capacity_min: number | null;
+  capacity_max: number | null;
+  is_default: boolean;
+  pricing: ListingVariantPricingResponse | null;
+}
+
 export interface ListingResponse {
   id: string;
   listing_type: ListingType;
@@ -174,6 +198,7 @@ export interface ListingResponse {
   tour_detail: TourDetailResponse | null;
   safari_detail: SafariDetailResponse | null;
   transfer_detail: TransferDetailResponse | null;
+  variants: ListingVariantResponse[];
   cover_image: MediaSummary | null;
   gallery: MediaGalleryItem[];
   created_at: string;

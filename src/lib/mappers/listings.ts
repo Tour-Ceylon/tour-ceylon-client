@@ -1,9 +1,10 @@
 import type { TripItem } from "@/context/TripContext";
 import type {
   CurrencyCode,
-  MediaGalleryItem,
   ListingResponse,
   ListingType,
+  ListingVariantResponse,
+  MediaGalleryItem,
 } from "@/lib/api/types";
 
 export interface ListingDetailFact {
@@ -941,6 +942,29 @@ export function listingToTripType(listing: ListingResponse): TripItem["type"] {
   return "experience";
 }
 
+function getDefaultVariant(listing: ListingResponse): ListingVariantResponse | null {
+  const variants = Array.isArray(listing.variants) ? listing.variants : [];
+  return variants.find((variant) => variant.is_default) ?? variants[0] ?? null;
+}
+
+function resolveListingPriceInfo(listing: ListingResponse): {
+  price: number;
+  currency: CurrencyCode;
+} {
+  const defaultVariant = getDefaultVariant(listing);
+  if (defaultVariant?.pricing) {
+    return {
+      price: defaultVariant.pricing.amount,
+      currency: defaultVariant.pricing.currency ?? listing.base_currency,
+    };
+  }
+
+  return {
+    price: 0,
+    currency: listing.base_currency,
+  };
+}
+
 export function normalizeListing(listing: ListingResponse): UiListing {
   const tripType = listingToTripType(listing);
   const presentationType = resolvePresentationType(listing);
@@ -956,6 +980,7 @@ export function normalizeListing(listing: ListingResponse): UiListing {
   const detailSections = createDetailSections(listing, presentationType);
   const locationFacts = createLocationFacts(listing);
   const detailFacts = detailSections.flatMap((section) => section.facts).slice(0, 6);
+  const priceInfo = resolveListingPriceInfo(listing);
 
   return {
     id: listing.id,
@@ -969,8 +994,8 @@ export function normalizeListing(listing: ListingResponse): UiListing {
     image: media.image,
     imageAlt: media.imageAlt,
     mediaGallery: media.mediaGallery,
-    price: 0,
-    baseCurrency: listing.base_currency,
+    price: priceInfo.price,
+    baseCurrency: priceInfo.currency,
     rating: null,
     reviewCount: null,
     policies: createPolicies(listing, presentationType),
