@@ -2,10 +2,12 @@ export type UserRole = "admin" | "tourist" | "support";
 export type ListingType = "hotel" | "tour" | "safari" | "transfer";
 export type CurrencyCode = "LKR" | "USD" | "EUR" | "GBP";
 export type BookingStatus =
-  | "pending_payment"
+  | "pending"
   | "confirmed"
   | "cancelled"
-  | "completed";
+  | "completed"
+  | "expired"
+  | "refunded";
 
 export interface UserResponse {
   id: string;

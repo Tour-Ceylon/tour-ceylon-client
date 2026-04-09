@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useUser } from "@clerk/nextjs";
 import { useTrip } from "@/context/TripContext";
 import { Stepper } from "@/components/Stepper";
 import { ArrowRight, ArrowLeft, CreditCard, ShieldCheck } from "lucide-react";
@@ -10,6 +9,7 @@ import { ExpiryPicker } from "@/components/ExpiryPicker";
 import { createBooking } from "@/lib/api/services";
 import { formatCurrency } from "@/lib/mappers/listings";
 import type { BookingResponse } from "@/lib/api/types";
+import { useProtectedAction } from "@/hooks/useProtectedAction";
 
 function toMinor(value: number): number {
   return Math.round(value * 100);
@@ -17,7 +17,6 @@ function toMinor(value: number): number {
 
 export function CheckoutPage() {
   const router = useRouter();
-  const { isSignedIn } = useUser();
   const {
     cart,
     clearCart,
@@ -54,14 +53,6 @@ export function CheckoutPage() {
   };
 
   const submitBookings = async () => {
-    // Checkout submit is a protected action - require authentication
-    if (!isSignedIn) {
-      // Redirect to sign-in with redirect back to checkout
-      const checkoutUrl = window.location.pathname + window.location.search;
-      router.push(`/sign-in?redirectTo=${encodeURIComponent(checkoutUrl)}`);
-      return;
-    }
-
     if (cart.length === 0) {
       setSubmitError("Your cart is empty.");
       return;
@@ -85,7 +76,7 @@ export function CheckoutPage() {
             travel_count: travelCount,
             unit_price_minor: unitPriceMinor,
             total_price_minor: totalPriceMinor,
-            status: "pending_payment",
+            status: "pending",
           });
         })
       );
@@ -115,6 +106,8 @@ export function CheckoutPage() {
       setIsSubmitting(false);
     }
   };
+
+  const submitProtectedBookings = useProtectedAction(submitBookings);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
@@ -315,7 +308,7 @@ export function CheckoutPage() {
                 <ArrowLeft className="w-4 h-4" /> Back
               </button>
               <button
-                onClick={submitBookings}
+                onClick={() => void submitProtectedBookings()}
                 disabled={!agreed || isSubmitting}
                 className={`flex-1 py-3.5 rounded-xl flex items-center justify-center gap-2 transition-colors ${
                   agreed && !isSubmitting

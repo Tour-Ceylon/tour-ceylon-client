@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect } from "react";
-import { useAuth } from "@clerk/nextjs";
-import { setApiAuthTokenProvider } from "@/lib/api/client";
+import { useAuth, useClerk } from "@clerk/nextjs";
+import {
+  setApiAuthTokenProvider,
+  setApiUnauthorizedHandler,
+} from "@/lib/api/client";
 
 export function ApiTokenProvider() {
   const { getToken } = useAuth();
+  const clerk = useClerk();
 
   useEffect(() => {
     setApiAuthTokenProvider(async () => {
@@ -25,8 +29,23 @@ export function ApiTokenProvider() {
       }
     });
 
-    return () => setApiAuthTokenProvider(null);
-  }, [getToken]);
+    setApiUnauthorizedHandler(() => {
+      if (typeof window === "undefined") {
+        return;
+      }
+
+      const currentPath = `${window.location.pathname}${window.location.search}`;
+      clerk.openSignIn({
+        fallbackRedirectUrl: currentPath,
+        forceRedirectUrl: currentPath,
+      });
+    });
+
+    return () => {
+      setApiAuthTokenProvider(null);
+      setApiUnauthorizedHandler(null);
+    };
+  }, [clerk, getToken]);
 
   return null;
 }

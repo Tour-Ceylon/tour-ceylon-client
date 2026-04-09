@@ -14,11 +14,17 @@ export class ApiError extends Error {
 }
 
 type ApiTokenProvider = () => Promise<string | null>;
+type ApiUnauthorizedHandler = () => void;
 
 let apiTokenProvider: ApiTokenProvider | null = null;
+let apiUnauthorizedHandler: ApiUnauthorizedHandler | null = null;
 
 export function setApiAuthTokenProvider(provider: ApiTokenProvider | null) {
   apiTokenProvider = provider;
+}
+
+export function setApiUnauthorizedHandler(handler: ApiUnauthorizedHandler | null) {
+  apiUnauthorizedHandler = handler;
 }
 
 function getApiBaseUrl() {
@@ -93,11 +99,13 @@ export async function apiRequest<T>(
 
   if (requiresAuth) {
     if (!apiTokenProvider) {
+      apiUnauthorizedHandler?.();
       throw new ApiError(401, "Authenticated request failed: token provider is not configured.");
     }
 
     const token = await apiTokenProvider();
     if (!token) {
+      apiUnauthorizedHandler?.();
       throw new ApiError(401, "Authenticated request failed: unable to obtain Clerk token.");
     }
 
@@ -110,21 +118,15 @@ export async function apiRequest<T>(
   });
 
   if (!response.ok) {
-    // Handle 401 Unauthorized - only force redirect when this request required auth.
     if (response.status === 401) {
-      if (requiresAuth && typeof window !== "undefined") {
-        const currentPath = window.location.pathname + window.location.search;
-
-        if (!window.location.pathname.startsWith("/sign-in")) {
-          const signInUrl = `/sign-in?redirectTo=${encodeURIComponent(currentPath)}`;
-          window.location.href = signInUrl;
-        }
+      if (requiresAuth) {
+        apiUnauthorizedHandler?.();
       }
 
       throw new ApiError(
         401,
         requiresAuth
-          ? "Session expired. Redirecting to sign-in..."
+          ? "Session expired. Please sign in and try again."
           : "Unauthorized request. Please sign in and try again."
       );
     }

@@ -50,7 +50,7 @@ export async function getListingAddOnsByListing(
 export async function createBooking(
   payload: BookingCreateRequest
 ): Promise<BookingResponse> {
-  return apiRequest<BookingResponse>("/bookings/", {
+  return apiRequest<BookingResponse>("/bookings/checkout", {
     method: "POST",
     requiresAuth: true,
     body: JSON.stringify(payload),
