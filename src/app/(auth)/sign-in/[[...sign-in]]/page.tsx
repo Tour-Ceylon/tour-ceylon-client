@@ -1,9 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, useMemo, useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
+import { FormEvent, useMemo, useState, useEffect, useRef } from "react";
 import { useAuth, useClerk, useSignIn } from "@clerk/nextjs";
+import { useTrip } from "@/context/TripContext";
+import { getAuthSyncErrorMessage, syncAuthenticatedUserWithRetry } from "@/lib/auth/auth-completion";
+import { finalizeClientSignIn } from "@/lib/auth/clerk-flow";
 
 function getSafeRedirectTarget(rawTarget: string | null): string {
   if (!rawTarget) {
@@ -19,12 +22,30 @@ function getSafeRedirectTarget(rawTarget: string | null): string {
   return trimmed;
 }
 
+function getClerkErrorText(error: unknown): string {
+  const clerkError = error as { errors?: Array<{ longMessage?: string; message?: string }> };
+  const first = clerkError.errors?.[0];
+  return first?.longMessage || first?.message || "";
+}
+
+function isBotProtectionChallengeMessage(message: string): boolean {
+  const value = message.toLowerCase();
+  return (
+    value.includes("captcha") ||
+    value.includes("turnstile") ||
+    value.includes("cloudflare") ||
+    value.includes("bot") ||
+    value.includes("challenge")
+  );
+}
+
 export default function SignInPage() {
   const { isLoaded, isSignedIn } = useAuth();
   const clerk = useClerk();
   const { signIn } = useSignIn();
-  const router = useRouter();
+  const { setBackendUserId } = useTrip();
   const searchParams = useSearchParams();
+  const hasForcedRedirect = useRef(false);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,6 +53,13 @@ export default function SignInPage() {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isRedirecting, setIsRedirecting] = useState(false);
+
+  const completeAuthentication = async (destination: string) => {
+    setErrorMessage("Finalizing session...");
+    const syncedUser = await syncAuthenticatedUserWithRetry();
+    setBackendUserId(syncedUser.id);
+    window.location.replace(destination);
+  };
 
   const redirectTo = useMemo(() => {
     const requestedTarget =
@@ -45,18 +73,20 @@ export default function SignInPage() {
 
   // Redirect already signed-in users
   useEffect(() => {
-    if (isLoaded && isSignedIn && !isRedirecting) {
+    const hasActiveSession = Boolean(isSignedIn || clerk.session || clerk.user);
+    if (isLoaded && hasActiveSession && !isRedirecting && !hasForcedRedirect.current) {
+      hasForcedRedirect.current = true;
       setIsRedirecting(true);
-      router.replace(redirectTo);
+      window.location.replace(redirectTo);
     }
-  }, [isLoaded, isSignedIn, isRedirecting, redirectTo, router]);
+  }, [clerk.session, clerk.user, isLoaded, isSignedIn, isRedirecting, redirectTo]);
 
-  // Early return for redirecting users to prevent further rendering
-  if (isLoaded && isSignedIn) {
+  // Suppress rendering while navigating away (covers both just-signed-in and already-signed-in cases)
+  if (isLoaded && (isSignedIn || Boolean(clerk.session) || Boolean(clerk.user))) {
     return (
       <div className="min-h-screen bg-slate-100 flex items-center justify-center">
         <div className="text-center">
-          <p className="text-slate-600">You are already signed in. Redirecting...</p>
+          <p className="text-slate-600">Redirecting...</p>
         </div>
       </div>
     );
@@ -79,14 +109,24 @@ export default function SignInPage() {
       });
 
       if (error) {
-        const first = (error as { errors?: Array<{ longMessage?: string; message?: string }> }).errors?.[0];
-        setErrorMessage(first?.longMessage || first?.message || "Unable to sign in with Google. Please try again.");
+        const message = getClerkErrorText(error);
+        const firstMessage = message.toLowerCase();
+        if (firstMessage.includes("cancel") || firstMessage.includes("denied")) {
+          setErrorMessage("Google authentication cancelled.");
+        } else if (isBotProtectionChallengeMessage(firstMessage)) {
+          setErrorMessage("Bot protection challenge failed. Refresh and try again, or use email sign-up.");
+        } else {
+          setErrorMessage(message || "Unable to sign in with Google. Please try again.");
+        }
         setIsGoogleLoading(false);
       }
     } catch (error: unknown) {
-      const clerkError = error as { errors?: Array<{ longMessage?: string; message?: string }> };
-      const first = clerkError.errors?.[0];
-      setErrorMessage(first?.longMessage || first?.message || "Unable to sign in with Google. Please try again.");
+      const message = getClerkErrorText(error);
+      if (isBotProtectionChallengeMessage(message)) {
+        setErrorMessage("Bot protection challenge failed. Refresh and try again, or use email sign-up.");
+      } else {
+        setErrorMessage(message || "Unable to sign in with Google. Please try again.");
+      }
       setIsGoogleLoading(false);
     }
   };
@@ -125,8 +165,16 @@ export default function SignInPage() {
       }
 
       if (signIn.status === "complete" && signIn.createdSessionId) {
-        await clerk.setActive({ session: signIn.createdSessionId });
-        router.replace(redirectTo);
+        let finalizedDestination = redirectTo;
+        await finalizeClientSignIn({
+          fallbackTo: redirectTo,
+          routerReplace: (to) => {
+            finalizedDestination = getSafeRedirectTarget(to);
+          },
+          signIn,
+          taskBasePath: "/sign-in",
+        });
+        await completeAuthentication(finalizedDestination);
         return;
       }
 
@@ -140,7 +188,12 @@ export default function SignInPage() {
       } else if (firstCode === "form_password_incorrect") {
         setErrorMessage("The password you entered is incorrect.");
       } else {
-        setErrorMessage("Unable to sign in. Please check your details and try again.");
+        const syncErrorMessage = getAuthSyncErrorMessage(error);
+        setErrorMessage(
+          syncErrorMessage === "Unable to finalize your session right now. Please try again."
+            ? "Unable to sign in. Please check your details and try again."
+            : syncErrorMessage,
+        );
       }
     } finally {
       setIsSubmitting(false);

@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { useTrip } from "@/context/TripContext";
 import { useUser, UserButton, useClerk } from '@clerk/nextjs';
+import { useAuthModal } from "@/components/auth/AuthModalProvider";
 
 const navItems = [
   // { label: "Plan a Trip", path: "/" },
@@ -24,6 +25,7 @@ function HeaderContent() {
   const searchParams = useSearchParams();
   const { isSignedIn, isLoaded } = useUser();
   const clerk = useClerk();
+  const { openAuthModal } = useAuthModal();
   const activeTab = searchParams.get("tab");
 
   const handleSignOut = async () => {
@@ -88,20 +90,22 @@ function HeaderContent() {
 
             {isLoaded && !isSignedIn && (
               <div className="flex items-center gap-2 flex-wrap justify-end">
-                <Link 
-                  href="/sign-in"
+                <button
+                  type="button"
+                  onClick={() => openAuthModal({ mode: "sign-in" })}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border hover:bg-muted text-foreground/70 no-underline transition-colors whitespace-nowrap"
                   style={{ fontSize: "0.75rem" }}
                 >
                   <User className="w-4 h-4" /> Sign in
-                </Link>
-                <Link 
-                  href="/sign-up"
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal({ mode: "sign-up" })}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 no-underline transition-colors whitespace-nowrap"
                   style={{ fontSize: "0.75rem" }}
                 >
                   Sign up
-                </Link>
+                </button>
               </div>
             )}
             {isLoaded && isSignedIn && (
@@ -158,20 +162,22 @@ function HeaderContent() {
 
             {isLoaded && !isSignedIn && (
               <div className="ml-auto flex items-center gap-2 shrink-0 md:hidden">
-                <Link
-                  href="/sign-in"
+                <button
+                  type="button"
+                  onClick={() => openAuthModal({ mode: "sign-in" })}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border hover:bg-muted text-foreground/70 no-underline transition-colors whitespace-nowrap"
                   style={{ fontSize: "0.75rem" }}
                 >
                   <User className="w-4 h-4" /> Sign in
-                </Link>
-                <Link
-                  href="/sign-up"
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal({ mode: "sign-up" })}
                   className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 no-underline transition-colors whitespace-nowrap"
                   style={{ fontSize: "0.75rem" }}
                 >
                   Sign up
-                </Link>
+                </button>
               </div>
             )}
 

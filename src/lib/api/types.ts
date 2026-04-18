@@ -299,3 +299,23 @@ export interface PackageResponse {
   cover_image: MediaSummary | null;
   gallery: MediaGalleryItem[];
 }
+
+// Manual Auth Types
+export interface VerifyUsernameRequest {
+  email: string;
+}
+
+export interface SendVerificationRequest {
+  email: string;
+}
+
+export interface VerifyCodeRequest {
+  email: string;
+  code: string;
+}
+
+export interface AuthResponse {
+  success: boolean;
+  message: string;
+  user_exists?: boolean;
+}
