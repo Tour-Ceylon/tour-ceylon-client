@@ -103,11 +103,16 @@ export function ResultCard({
 
         <div className="flex items-center justify-between pt-3 border-t border-border">
           <div>
+            {item.type === "stay" && (
+              <p className="text-muted-foreground" style={{ fontSize: "0.6875rem" }}>
+                From
+              </p>
+            )}
             <span className="text-primary" style={{ fontSize: "1.125rem", fontWeight: 600 }}>
               {formatCurrency(item.price, item.baseCurrency)}
             </span>
             <span className="text-muted-foreground ml-1" style={{ fontSize: "0.75rem" }}>
-              / {item.type === "stay" ? "night" : "person"}
+              / {item.type === "stay" ? "room" : "person"}
             </span>
           </div>
           <button
