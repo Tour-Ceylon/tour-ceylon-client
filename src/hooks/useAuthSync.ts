@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useUser } from "@clerk/nextjs";
 import { apiRequest, ApiError } from "@/lib/api/client";
+import { syncAuthenticatedUserWithRetry } from "@/lib/auth/auth-completion";
 import type { UserResponse } from "@/lib/api/types";
 
 interface UseAuthSyncResult {
@@ -27,10 +28,7 @@ export function useAuthSync(): UseAuthSyncResult {
     setError(null);
 
     try {
-      const syncedUser = await apiRequest<UserResponse>("/users/sync", {
-        method: "POST",
-        requiresAuth: true,
-      });
+      const syncedUser = await syncAuthenticatedUserWithRetry();
 
       const currentUser = await apiRequest<UserResponse>("/users/me", {
         requiresAuth: true,

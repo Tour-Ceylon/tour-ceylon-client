@@ -7,11 +7,22 @@ import { Stepper } from "@/components/Stepper";
 import { PolicyChips } from "@/components/PolicyChips";
 import { Trash2, Edit, CalendarDays, ArrowRight, ShoppingCart } from "lucide-react";
 import { useState } from "react";
+import { useAuth } from "@clerk/nextjs";
+import { dispatchOpenAuthModal } from "@/components/auth/AuthModalProvider";
 
 export function TripCartPage() {
   const router = useRouter();
   const { cart, removeFromCart } = useTrip();
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const { isSignedIn } = useAuth();
+
+  const handleContinueToCheckout = () => {
+    if (!isSignedIn) {
+      dispatchOpenAuthModal({ mode: "sign-in", redirectTo: "/checkout" });
+      return;
+    }
+    router.push("/checkout");
+  };
 
   const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
   const hasMixedCurrencies = cartCurrencies.length > 1;
@@ -163,7 +174,7 @@ export function TripCartPage() {
               </div>
 
               <button
-                onClick={() => router.push("/checkout")}
+                onClick={handleContinueToCheckout}
                 className="w-full py-3.5 rounded-xl bg-primary text-primary-foreground flex items-center justify-center gap-2"
                 style={{ fontWeight: 500 }}
               >

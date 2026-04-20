@@ -1,5 +1,7 @@
 export type ApiErrorDetail = string | string[];
 
+import { dispatchOpenAuthModal } from "@/components/auth/AuthModalProvider";
+
 export class ApiError extends Error {
   status: number;
   detail: ApiErrorDetail;
@@ -114,17 +116,13 @@ export async function apiRequest<T>(
     if (response.status === 401) {
       if (requiresAuth && typeof window !== "undefined") {
         const currentPath = window.location.pathname + window.location.search;
-
-        if (!window.location.pathname.startsWith("/sign-in")) {
-          const signInUrl = `/sign-in?redirectTo=${encodeURIComponent(currentPath)}`;
-          window.location.href = signInUrl;
-        }
+        dispatchOpenAuthModal({ mode: "sign-in", redirectTo: currentPath });
       }
 
       throw new ApiError(
         401,
         requiresAuth
-          ? "Session expired. Redirecting to sign-in..."
+          ? "Session expired. Please sign in to continue."
           : "Unauthorized request. Please sign in and try again."
       );
     }
@@ -147,6 +145,10 @@ export async function apiRequest<T>(
     return undefined as T;
   }
 
-  const data = (await response.json()) as T;
-  return data;
+  const rawBody = await response.text();
+  if (!rawBody.trim()) {
+    return undefined as T;
+  }
+
+  return JSON.parse(rawBody) as T;
 }

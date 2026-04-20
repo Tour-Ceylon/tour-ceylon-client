@@ -1,35 +1,54 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { useAuth, useClerk } from "@clerk/nextjs";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useAuth, useSignUp } from "@clerk/nextjs";
+import { useTrip } from "@/context/TripContext";
+import { getAuthSyncErrorMessage, syncAuthenticatedUserWithRetry } from "@/lib/auth/auth-completion";
+import { finalizeClientSignUp, getSafeRedirectTarget } from "@/lib/auth/clerk-flow";
 
-function getSafeRedirectTarget(rawTarget: string | null): string {
-  if (!rawTarget) {
-    return "/";
-  }
-
-  const trimmed = rawTarget.trim();
-
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("://")) {
-    return "/";
-  }
-
-  return trimmed;
+function buildUsernameCandidate({
+  email,
+  firstName,
+  lastName,
+}: {
+  email?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+}): string {
+  const emailLocal = (email ?? "").split("@")[0] ?? "";
+  const composed = `${firstName ?? ""}${lastName ?? ""}${emailLocal}`.toLowerCase();
+  const sanitized = composed.replace(/[^a-z0-9_]/g, "");
+  const base = sanitized.length >= 3 ? sanitized : `user${sanitized}`;
+  const suffix = Date.now().toString(36).slice(-5);
+  return `${base.slice(0, 20)}_${suffix}`;
 }
 
 function VerifyEmailContent() {
   const router = useRouter();
   const { isLoaded, isSignedIn } = useAuth();
-  const clerk = useClerk();
-  const signUp = clerk.client?.signUp;
-  const searchParams = useSearchParams();
+  const { signUp } = useSignUp();
+  const { setBackendUserId } = useTrip();
 
   const [code, setCode] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const redirectUrl = getSafeRedirectTarget(searchParams.get("redirectTo") || searchParams.get("redirect_url"));
+  const completeAuthentication = async (destination: string) => {
+    setError("Finalizing session...");
+    const syncedUser = await syncAuthenticatedUserWithRetry();
+    setBackendUserId(syncedUser.id);
+    router.replace(destination);
+  };
+
+  const redirectUrl = useMemo(() => {
+    if (typeof window === "undefined") {
+      return "/";
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    return getSafeRedirectTarget(params.get("redirectTo") || params.get("redirect_url"));
+  }, []);
 
   useEffect(() => {
     if (isLoaded && isSignedIn) {
@@ -62,17 +81,68 @@ function VerifyEmailContent() {
     setError(null);
 
     try {
-      const completeSignUp = await signUp.attemptEmailAddressVerification({
+      const completeSignUp = await signUp.verifications.verifyEmailCode({
         code,
       });
-
-      if (completeSignUp.status === "complete" && completeSignUp.createdSessionId) {
-        await clerk.setActive({ session: completeSignUp.createdSessionId });
-        router.replace(redirectUrl);
+      if (completeSignUp.error) {
+        if (
+          completeSignUp.error.code === "form_code_incorrect" ||
+          completeSignUp.error.code === "form_code_expired"
+        ) {
+          setError("Invalid or expired code.");
+        } else {
+          setError(completeSignUp.error.message || "Verification failed. Please check your code and try again.");
+        }
+        return;
       }
+
+      if (signUp.status !== "complete") {
+        const needsUsername = signUp.missingFields?.includes("username") ?? false;
+        if (needsUsername) {
+          const updatePayload: Record<string, unknown> = {
+            legalAccepted: true,
+            username: buildUsernameCandidate({
+              email: signUp.emailAddress,
+              firstName: signUp.firstName,
+              lastName: signUp.lastName,
+            }),
+          };
+          const updateResult = await signUp.update(updatePayload as any);
+
+          if (updateResult.error) {
+            setError(updateResult.error.message || "Unable to complete sign-up after verification. Please try again.");
+            return;
+          }
+        }
+      }
+
+      if (signUp.status === "complete") {
+        let finalizedDestination = redirectUrl;
+        await finalizeClientSignUp({
+          fallbackTo: redirectUrl,
+          routerReplace: (to) => {
+            finalizedDestination = getSafeRedirectTarget(to);
+          },
+          signUp,
+          taskBasePath: "/sign-up",
+        });
+        await completeAuthentication(finalizedDestination);
+        return;
+      }
+
+      setError("Verification succeeded, but Clerk did not complete the sign-up session. Please return to sign up and try again.");
     } catch (err: any) {
-      const message = err?.errors?.[0]?.message || "Verification failed. Please check your code and try again.";
-      setError(message);
+      const firstCode = err?.errors?.[0]?.code;
+      if (firstCode === "form_code_incorrect" || firstCode === "form_code_expired") {
+        setError("Invalid or expired code.");
+      } else {
+        const syncErrorMessage = getAuthSyncErrorMessage(err);
+        setError(
+          syncErrorMessage === "Unable to finalize your session right now. Please try again."
+            ? err?.errors?.[0]?.message || "Verification failed. Please check your code and try again."
+            : syncErrorMessage,
+        );
+      }
     } finally {
       setIsVerifying(false);
     }
@@ -160,9 +230,5 @@ function VerifyEmailContent() {
 }
 
 export default function VerifyEmailPage() {
-  return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-100" />}>
-      <VerifyEmailContent />
-    </Suspense>
-  );
+  return <VerifyEmailContent />;
 }
