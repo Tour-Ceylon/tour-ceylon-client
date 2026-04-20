@@ -171,6 +171,12 @@ export interface ListingVariantPricingResponse {
   priority: number;
 }
 
+export interface ListingFromPriceResponse extends ListingVariantPricingResponse {
+  variant_id: string;
+  variant_name: string;
+  booking_unit: BookingUnit;
+}
+
 export interface ListingVariantResponse {
   id: string;
   name: string;
@@ -199,6 +205,7 @@ export interface ListingResponse {
   safari_detail: SafariDetailResponse | null;
   transfer_detail: TransferDetailResponse | null;
   variants: ListingVariantResponse[];
+  from_price: ListingFromPriceResponse | null;
   cover_image: MediaSummary | null;
   gallery: MediaGalleryItem[];
   created_at: string;
@@ -235,14 +242,6 @@ export interface ReviewMetricResponse {
   listing_id: string;
   label: string;
   score: number;
-}
-
-export interface RoomResponse {
-  id: string;
-  listing_id: string;
-  name: string;
-  price_per_night: number;
-  available: boolean;
 }
 
 export interface ListingAddOnResponse {

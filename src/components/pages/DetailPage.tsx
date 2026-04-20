@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useParams } from "next/navigation";
+import { Badge } from "@/components/ui/badge";
 import { CancellationPolicyCard } from "@/components/CancellationPolicyCard";
 import { GroupSizeCard } from "@/components/GroupSizeCard";
 import { ListingAddOnsSection } from "@/components/ListingAddOnsSection";
@@ -24,19 +25,18 @@ import {
   getListingAddOnsByListing,
   getListingById,
   getReviewMetricsByListing,
-  getRoomsByListing,
 } from "@/lib/api/services";
 import type {
   GuestReviewResponse,
   ListingAddOnResponse,
   ListingResponse,
   ReviewMetricResponse,
-  RoomResponse,
 } from "@/lib/api/types";
 import {
   formatCurrency,
   formatListingTypeLabel,
-  getListingPrice,
+  getHotelRoomOptions,
+  getSelectedVariant,
   listingDetailFacts,
   listingHighlights,
   listingLocationFacts,
@@ -54,9 +54,9 @@ export function DetailPage() {
   const [listing, setListing] = useState<ListingResponse | null>(null);
   const [reviews, setReviews] = useState<GuestReviewResponse[]>([]);
   const [metrics, setMetrics] = useState<ReviewMetricResponse[]>([]);
-  const [rooms, setRooms] = useState<RoomResponse[]>([]);
   const [addOns, setAddOns] = useState<ListingAddOnResponse[]>([]);
   const [selectedMediaId, setSelectedMediaId] = useState<string | null>(null);
+  const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -71,19 +71,15 @@ export function DetailPage() {
         const baseListing = await getListingById(id);
         setListing(baseListing);
 
-        const [reviewsResult, metricsResult, roomsResult, addOnsResult] =
+        const [reviewsResult, metricsResult, addOnsResult] =
           await Promise.allSettled([
             getGuestReviewsByListing(id),
             getReviewMetricsByListing(id),
-            baseListing.listing_type === "hotel"
-              ? getRoomsByListing(id)
-              : Promise.resolve([]),
             getListingAddOnsByListing(id),
           ]);
 
         setReviews(reviewsResult.status === "fulfilled" ? reviewsResult.value : []);
         setMetrics(metricsResult.status === "fulfilled" ? metricsResult.value : []);
-        setRooms(roomsResult.status === "fulfilled" ? roomsResult.value : []);
         setAddOns(addOnsResult.status === "fulfilled" ? addOnsResult.value : []);
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load listing");
@@ -97,12 +93,21 @@ export function DetailPage() {
   }, [id]);
 
   const tripItem = useMemo(
-    () => (listing ? listingToTripItem(listing) : null),
-    [listing]
+    () =>
+      listing ? listingToTripItem(listing, getSelectedVariant(listing, selectedVariantId)) : null,
+    [listing, selectedVariantId]
   );
   const normalizedListing = useMemo(
     () => (listing ? normalizeListing(listing) : null),
     [listing]
+  );
+  const hotelRoomOptions = useMemo(
+    () => (listing?.listing_type === "hotel" ? getHotelRoomOptions(listing) : []),
+    [listing]
+  );
+  const selectedVariant = useMemo(
+    () => (listing ? getSelectedVariant(listing, selectedVariantId) : null),
+    [listing, selectedVariantId]
   );
   const detailFacts = useMemo(
     () => (listing ? listingDetailFacts(listing) : []),
@@ -150,7 +155,9 @@ export function DetailPage() {
     [activeAddOns]
   );
   const roomAddOnGroups = useMemo(() => {
-    const roomLookup = new Map(rooms.map((room) => [room.id, room.name]));
+    const roomLookup = new Map(
+      hotelRoomOptions.map((roomOption) => [roomOption.id, roomOption.name])
+    );
 
     return activeAddOns
       .filter((addOn) => addOn.room_id)
@@ -171,7 +178,7 @@ export function DetailPage() {
         },
         []
       );
-  }, [activeAddOns, rooms]);
+  }, [activeAddOns, hotelRoomOptions]);
 
   const inCart = tripItem ? cart.some((item) => item.id === tripItem.id) : false;
   const isSaved = tripItem
@@ -186,6 +193,17 @@ export function DetailPage() {
 
     setSelectedMediaId(normalizedListing.mediaGallery[0]?.id ?? null);
   }, [normalizedListing]);
+
+  useEffect(() => {
+    if (!listing || listing.listing_type !== "hotel") {
+      setSelectedVariantId(null);
+      return;
+    }
+
+    const preferredVariant =
+      getSelectedVariant(listing, selectedVariantId) ?? getSelectedVariant(listing);
+    setSelectedVariantId(preferredVariant?.id ?? null);
+  }, [listing, selectedVariantId]);
 
   if (isLoading) {
     return (
@@ -467,25 +485,56 @@ export function DetailPage() {
             )}
           </div>
 
-          {rooms.length > 0 && (
+          {listing.listing_type === "hotel" && hotelRoomOptions.length > 0 && (
             <div className="bg-white rounded-2xl border border-border p-6">
               <h2 className="mb-4" style={{ fontSize: "1.125rem", fontWeight: 500 }}>
-                Available rooms
+                Room options
               </h2>
               <div className="space-y-3">
-                {rooms.map((room) => (
-                  <div key={room.id} className="border border-border rounded-xl p-4 flex items-center justify-between gap-3">
-                    <div>
-                      <p style={{ fontSize: "0.9375rem", fontWeight: 500 }}>{room.name}</p>
-                      <p className="text-muted-foreground" style={{ fontSize: "0.8125rem" }}>
-                        {room.available ? "Available" : "Unavailable"}
-                      </p>
-                    </div>
-                    <p className="text-primary" style={{ fontSize: "0.9375rem", fontWeight: 600 }}>
-                      {formatCurrency(room.price_per_night, listing.base_currency)}/night
-                    </p>
-                  </div>
-                ))}
+                {hotelRoomOptions.map((room) => {
+                  const isSelected = room.id === selectedVariantId;
+
+                  return (
+                    <button
+                      key={room.id}
+                      type="button"
+                      onClick={() => setSelectedVariantId(room.id)}
+                      className={`w-full border rounded-xl p-4 text-left transition-colors ${
+                        isSelected
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:border-primary/40"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p style={{ fontSize: "0.9375rem", fontWeight: 500 }}>{room.name}</p>
+                            {room.isRecommended && <Badge variant="secondary">Recommended</Badge>}
+                            {isSelected && <Badge variant="outline">Selected</Badge>}
+                          </div>
+                          <div
+                            className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground"
+                            style={{ fontSize: "0.8125rem" }}
+                          >
+                            {room.occupancyLabel && <span>{room.occupancyLabel}</span>}
+                            <span>{room.bookingLabel}</span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p
+                            className="text-primary"
+                            style={{ fontSize: "0.9375rem", fontWeight: 600 }}
+                          >
+                            {formatCurrency(room.price, room.currency)}
+                          </p>
+                          <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
+                            per room
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -547,11 +596,30 @@ export function DetailPage() {
           <div className="sticky top-24 bg-white rounded-2xl border border-border p-6 space-y-4">
             <div>
               <span className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
-                Price
+                {listing.listing_type === "hotel" ? "From" : "Price"}
               </span>
               <p className="text-primary" style={{ fontSize: "1.5rem", fontWeight: 600 }}>
-                {formatCurrency(getListingPrice(listing), normalizedListing.baseCurrency)}
+                {formatCurrency(
+                  selectedVariant?.pricing?.amount ??
+                    listing.from_price?.amount ??
+                    normalizedListing.price,
+                  selectedVariant?.pricing?.currency ??
+                    listing.from_price?.currency ??
+                    normalizedListing.baseCurrency
+                )}
               </p>
+              {listing.listing_type === "hotel" && (
+                <div className="mt-1 space-y-1">
+                  {selectedVariant && (
+                    <p className="text-foreground" style={{ fontSize: "0.8125rem", fontWeight: 500 }}>
+                      {selectedVariant.name}
+                    </p>
+                  )}
+                  <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
+                    per room
+                  </p>
+                </div>
+              )}
             </div>
 
             

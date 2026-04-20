@@ -1,5 +1,6 @@
 import type { TripItem } from "@/context/TripContext";
 import type {
+  BookingUnit,
   CurrencyCode,
   ListingResponse,
   ListingType,
@@ -55,6 +56,16 @@ export interface UiListing {
   groupSize: number | null;
   latitude: number | null;
   longitude: number | null;
+}
+
+export interface UiHotelRoomOption {
+  id: string;
+  name: string;
+  occupancyLabel: string | null;
+  bookingLabel: string;
+  price: number;
+  currency: CurrencyCode;
+  isRecommended: boolean;
 }
 
 export const BROWSE_TABS = [
@@ -190,6 +201,16 @@ function formatRangeLabel(min: number | null | undefined, max: number | null | u
   if (typeof max === "number") return `Up to ${max} guests`;
   if (typeof min === "number") return `From ${min} guests`;
   return null;
+}
+
+function formatBookingUnitLabel(bookingUnit: BookingUnit): string {
+  if (bookingUnit === "per_room") return "Per room";
+  if (bookingUnit === "per_person") return "Per person";
+  if (bookingUnit === "per_group") return "Per group";
+  if (bookingUnit === "per_vehicle") return "Per vehicle";
+  if (bookingUnit === "per_day") return "Per day";
+  if (bookingUnit === "per_seat") return "Per seat";
+  return "Per package";
 }
 
 function formatJoin(values: string[], separator = ", "): string | null {
@@ -944,13 +965,26 @@ export function listingToTripType(listing: ListingResponse): TripItem["type"] {
 
 function getDefaultVariant(listing: ListingResponse): ListingVariantResponse | null {
   const variants = Array.isArray(listing.variants) ? listing.variants : [];
-  return variants.find((variant) => variant.is_default) ?? variants[0] ?? null;
+  return (
+    variants.find((variant) => variant.is_default && variant.pricing) ??
+    variants.find((variant) => variant.pricing) ??
+    variants.find((variant) => variant.is_default) ??
+    variants[0] ??
+    null
+  );
 }
 
 function resolveListingPriceInfo(listing: ListingResponse): {
   price: number;
   currency: CurrencyCode;
 } {
+  if (listing.from_price) {
+    return {
+      price: listing.from_price.amount,
+      currency: listing.from_price.currency ?? listing.base_currency,
+    };
+  }
+
   const defaultVariant = getDefaultVariant(listing);
   if (defaultVariant?.pricing) {
     return {
@@ -963,6 +997,38 @@ function resolveListingPriceInfo(listing: ListingResponse): {
     price: 0,
     currency: listing.base_currency,
   };
+}
+
+export function getHotelRoomOptions(listing: ListingResponse): UiHotelRoomOption[] {
+  const variants = Array.isArray(listing.variants) ? listing.variants : [];
+
+  return variants
+    .filter((variant) => variant.pricing)
+    .sort((left, right) => {
+      if (left.is_default !== right.is_default) return left.is_default ? -1 : 1;
+      return (left.pricing?.amount ?? Number.MAX_SAFE_INTEGER) - (right.pricing?.amount ?? Number.MAX_SAFE_INTEGER);
+    })
+    .map((variant) => ({
+      id: variant.id,
+      name: variant.name,
+      occupancyLabel: formatRangeLabel(variant.capacity_min, variant.capacity_max),
+      bookingLabel: formatBookingUnitLabel(variant.booking_unit),
+      price: variant.pricing?.amount ?? 0,
+      currency: variant.pricing?.currency ?? listing.base_currency,
+      isRecommended: variant.is_default,
+    }));
+}
+
+export function getSelectedVariant(
+  listing: ListingResponse,
+  variantId?: string | null
+): ListingVariantResponse | null {
+  const variants = Array.isArray(listing.variants) ? listing.variants : [];
+  if (variantId) {
+    const selected = variants.find((variant) => variant.id === variantId);
+    if (selected?.pricing) return selected;
+  }
+  return getDefaultVariant(listing);
 }
 
 export function normalizeListing(listing: ListingResponse): UiListing {
@@ -1012,8 +1078,20 @@ export function normalizeListing(listing: ListingResponse): UiListing {
   };
 }
 
-export function listingToTripItem(listing: ListingResponse): TripItem {
+export function listingToTripItem(
+  listing: ListingResponse,
+  variant?: ListingVariantResponse | null
+): TripItem {
   const normalized = normalizeListing(listing);
+  const selectedVariant = variant ?? getSelectedVariant(listing);
+  const selectedPrice =
+    selectedVariant?.pricing?.amount ??
+    listing.from_price?.amount ??
+    normalized.price;
+  const selectedCurrency =
+    selectedVariant?.pricing?.currency ??
+    listing.from_price?.currency ??
+    normalized.baseCurrency;
 
   return {
     id: normalized.id,
@@ -1021,11 +1099,14 @@ export function listingToTripItem(listing: ListingResponse): TripItem {
     type: normalized.tripType,
     title: normalized.title,
     location: normalized.location,
-    price: normalized.price,
+    price: selectedPrice,
     image: normalized.image,
     cancellation: normalized.policies[0],
-    baseCurrency: normalized.baseCurrency,
-    unitPriceMinor: toMinor(normalized.price),
+    baseCurrency: selectedCurrency,
+    variantId: selectedVariant?.id,
+    variantName: selectedVariant?.name,
+    bookingUnit: selectedVariant?.booking_unit,
+    unitPriceMinor: toMinor(selectedPrice),
   };
 }
 

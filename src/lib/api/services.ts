@@ -1,4 +1,4 @@
-import { apiRequest } from "@/lib/api/client";
+import { ApiError, apiRequest } from "@/lib/api/client";
 import type {
   AuthResponse,
   BookingCreateRequest,
@@ -26,7 +26,14 @@ export async function searchListings(
 }
 
 export async function getListingById(listingId: string): Promise<ListingResponse> {
-  return apiRequest<ListingResponse>(`/listings/${listingId}`);
+  try {
+    return await apiRequest<ListingResponse>(`/listings/${listingId}`);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) {
+      return apiRequest<ListingResponse>(`/listings/id/${listingId}`);
+    }
+    throw error;
+  }
 }
 
 export async function getGuestReviewsByListing(
@@ -39,10 +46,6 @@ export async function getReviewMetricsByListing(
   listingId: string
 ): Promise<ReviewMetricResponse[]> {
   return apiRequest<ReviewMetricResponse[]>(`/review-metrics/listing/${listingId}`);
-}
-
-export async function getRoomsByListing(listingId: string): Promise<RoomResponse[]> {
-  return apiRequest<RoomResponse[]>(`/rooms/listing/${listingId}`);
 }
 
 export async function getListingAddOnsByListing(
