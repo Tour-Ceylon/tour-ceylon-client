@@ -10,6 +10,7 @@ import { ExpiryPicker } from "@/components/ExpiryPicker";
 import { createBooking } from "@/lib/api/services";
 import { formatCurrency } from "@/lib/mappers/listings";
 import type { BookingResponse } from "@/lib/api/types";
+import { useAuthModal } from "@/components/auth/AuthModalProvider";
 
 function toMinor(value: number): number {
   return Math.round(value * 100);
@@ -18,6 +19,7 @@ function toMinor(value: number): number {
 export function CheckoutPage() {
   const router = useRouter();
   const { isSignedIn } = useUser();
+  const { openAuthModal } = useAuthModal();
   const {
     cart,
     clearCart,
@@ -56,9 +58,10 @@ export function CheckoutPage() {
   const submitBookings = async () => {
     // Checkout submit is a protected action - require authentication
     if (!isSignedIn) {
-      // Redirect to sign-in with redirect back to checkout
-      const checkoutUrl = window.location.pathname + window.location.search;
-      router.push(`/sign-in?redirectTo=${encodeURIComponent(checkoutUrl)}`);
+      openAuthModal({
+        mode: "sign-in",
+        redirectTo: window.location.pathname + window.location.search,
+      });
       return;
     }
 

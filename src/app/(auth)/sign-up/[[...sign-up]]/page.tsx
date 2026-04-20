@@ -3,21 +3,10 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { useAuth, useClerk } from "@clerk/nextjs";
-
-function getSafeRedirectTarget(rawTarget: string | null): string {
-  if (!rawTarget) {
-    return "/";
-  }
-
-  const trimmed = rawTarget.trim();
-
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("://")) {
-    return "/";
-  }
-
-  return trimmed;
-}
+import { useAuth, useSignUp } from "@clerk/nextjs";
+import { useTrip } from "@/context/TripContext";
+import { getAuthSyncErrorMessage, syncAuthenticatedUserWithRetry } from "@/lib/auth/auth-completion";
+import { finalizeClientSignUp, getSafeRedirectTarget } from "@/lib/auth/clerk-flow";
 
 function getFirstClerkErrorCode(error: unknown): string | undefined {
   if (!error || typeof error !== "object") {
@@ -63,13 +52,44 @@ function formatClerkErrorMessage(error: unknown, fallback: string): string {
   return fallback;
 }
 
+function isBotProtectionChallengeMessage(message: string): boolean {
+  const value = message.toLowerCase();
+  return (
+    value.includes("captcha") ||
+    value.includes("turnstile") ||
+    value.includes("cloudflare") ||
+    value.includes("bot") ||
+    value.includes("challenge")
+  );
+}
+
+function buildUsernameCandidate({
+  email,
+  firstName,
+  lastName,
+}: {
+  email?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+}): string {
+  const emailLocal = (email ?? "").split("@")[0] ?? "";
+  const composed = `${firstName ?? ""}${lastName ?? ""}${emailLocal}`.toLowerCase();
+  const sanitized = composed.replace(/[^a-z0-9_]/g, "");
+  const base = sanitized.length >= 3 ? sanitized : `user${sanitized}`;
+  const suffix = Date.now().toString(36).slice(-5);
+  return `${base.slice(0, 20)}_${suffix}`;
+}
+
 export default function SignUpPage() {
   const { isLoaded, isSignedIn } = useAuth();
-  const clerk = useClerk();
+  const { signUp } = useSignUp();
+  const { setBackendUserId } = useTrip();
   const router = useRouter();
   const searchParams = useSearchParams();
 
   const [email, setEmail] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -78,6 +98,13 @@ export default function SignUpPage() {
   const [isCaptchaReady, setIsCaptchaReady] = useState(false);
   const [isRedirecting, setIsRedirecting] = useState(false);
   const captchaHostRef = useRef<HTMLDivElement | null>(null);
+
+  const completeAuthentication = async (destination: string) => {
+    setMessage("Finalizing session...");
+    const syncedUser = await syncAuthenticatedUserWithRetry();
+    setBackendUserId(syncedUser.id);
+    router.replace(destination);
+  };
 
   const redirectTo = useMemo(() => {
     const requestedTarget =
@@ -89,9 +116,6 @@ export default function SignUpPage() {
     return getSafeRedirectTarget(requestedTarget);
   }, [searchParams]);
 
-  // Get signUp in a stable way
-  const signUp = clerk?.client?.signUp;
-
   // Redirect already signed-in users
   useEffect(() => {
     if (isLoaded && isSignedIn && !isRedirecting) {
@@ -100,12 +124,12 @@ export default function SignUpPage() {
     }
   }, [isLoaded, isSignedIn, isRedirecting, redirectTo, router]);
 
-  // Early return for redirecting users to prevent further rendering
+  // Suppress rendering while navigating away
   if (isLoaded && isSignedIn) {
     return (
       <div className="min-h-screen bg-slate-100 flex items-center justify-center">
         <div className="text-center">
-          <p className="text-slate-600">You are already signed in. Redirecting...</p>
+          <p className="text-slate-600">Redirecting...</p>
         </div>
       </div>
     );
@@ -154,27 +178,33 @@ export default function SignUpPage() {
     setMessage(null);
 
     try {
-      const { error } = await (signUp as unknown as {
-        sso: (input: {
-          strategy: "oauth_google";
-          redirectCallbackUrl: string;
-          redirectUrl: string;
-        }) => Promise<{ error?: { errors?: Array<{ longMessage?: string; message?: string }> } }>;
-      }).sso({
+      const result = await signUp.sso({
         strategy: "oauth_google",
         redirectCallbackUrl: `${window.location.origin}/sso-callback`,
         redirectUrl: redirectTo,
       });
 
-      if (error) {
-        const first = error.errors?.[0];
-        setMessage(first?.longMessage || first?.message || "Unable to sign up with Google. Please try again.");
+      if (result.error) {
+        const rawErrorMessage = formatClerkErrorMessage(result.error, "");
+        const firstMessage = rawErrorMessage.toLowerCase();
+        if (firstMessage.includes("cancel") || firstMessage.includes("denied")) {
+          setMessage("Google authentication cancelled.");
+        } else if (isBotProtectionChallengeMessage(firstMessage)) {
+          setMessage("Bot protection challenge failed. Refresh and try again, or use email sign-up.");
+        } else {
+          setMessage(formatClerkErrorMessage(result.error, "Unable to continue with Google right now. Please try again."));
+        }
         setIsGoogleLoading(false);
       }
     } catch (error: unknown) {
       const clerkError = error as { errors?: Array<{ longMessage?: string; message?: string }> };
       const first = clerkError.errors?.[0];
-      setMessage(first?.longMessage || first?.message || "Unable to sign up with Google. Please try again.");
+      const firstMessage = (first?.longMessage || first?.message || "").toLowerCase();
+      if (isBotProtectionChallengeMessage(firstMessage)) {
+        setMessage("Bot protection challenge failed. Refresh and try again, or use email sign-up.");
+      } else {
+        setMessage(first?.longMessage || first?.message || "Unable to sign up with Google. Please try again.");
+      }
       setIsGoogleLoading(false);
     }
   };
@@ -212,13 +242,15 @@ export default function SignUpPage() {
         flow: "email_password",
         email,
       });
-      const createResult = await signUp.create({
+      const createResult = await signUp.password({
         emailAddress: email,
+        firstName: firstName.trim() || undefined,
+        lastName: lastName.trim() || undefined,
         password,
       });
       console.info("[auth][sign-up] email sign-up create completed", {
         flow: "email_password",
-        status: createResult.status,
+        status: signUp.status,
       });
       const createCode = getFirstClerkErrorCode(createResult);
 
@@ -247,30 +279,36 @@ export default function SignUpPage() {
         return;
       }
 
-      if (createResult.status === "complete" && createResult.createdSessionId) {
-        await clerk.setActive({ session: createResult.createdSessionId });
-        router.replace(redirectTo);
+      const verificationResult = await signUp.verifications.sendEmailCode();
+      const verificationCode = getFirstClerkErrorCode(verificationResult);
+
+      if (verificationCode === "captcha_invalid") {
+        setMessage("Captcha validation failed. Please try again.");
         return;
       }
 
-      if (createResult.status !== "complete") {
-        const verificationResult = await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
-        const verificationCode = getFirstClerkErrorCode(verificationResult);
-
-        if (verificationCode === "captcha_invalid") {
-          setMessage("Captcha validation failed. Please try again.");
+      if (verificationCode) {
+        if (signUp.status === "complete") {
+          let finalizedDestination = redirectTo;
+          await finalizeClientSignUp({
+            fallbackTo: redirectTo,
+            routerReplace: (to) => {
+              finalizedDestination = getSafeRedirectTarget(to);
+            },
+            signUp,
+            taskBasePath: "/sign-up",
+          });
+          await completeAuthentication(finalizedDestination);
           return;
         }
 
-        if (verificationCode) {
-          setMessage("We could not send a verification code right now. Please try again.");
-          return;
-        }
-
-        const nextStep = `/sign-up/verify-email?redirect_url=${encodeURIComponent(redirectTo)}`;
-        router.replace(nextStep);
+        setMessage("We could not send a verification code right now. Please try again.");
         return;
       }
+
+      const nextStep = `/sign-up/verify-email?redirect_url=${encodeURIComponent(redirectTo)}`;
+      router.replace(nextStep);
+      return;
 
       setMessage("Sign-up could not be completed. Please try again.");
     } catch (error: unknown) {
@@ -286,7 +324,12 @@ export default function SignUpPage() {
       } else if (firstCode === "captcha_invalid") {
         setMessage("Captcha validation failed. Please try again.");
       } else {
-        setMessage(formatClerkErrorMessage(error, "Unable to sign up. Please review your details and try again."));
+        const syncErrorMessage = getAuthSyncErrorMessage(error);
+        setMessage(
+          syncErrorMessage === "Unable to finalize your session right now. Please try again."
+            ? formatClerkErrorMessage(error, "Unable to sign up. Please review your details and try again.")
+            : syncErrorMessage,
+        );
       }
     } finally {
       setIsSubmitting(false);
@@ -351,6 +394,43 @@ export default function SignUpPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-5">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label htmlFor="firstName" className="text-sm font-medium text-slate-700">
+                    First name
+                  </label>
+                  <input
+                    id="firstName"
+                    name="firstName"
+                    type="text"
+                    autoComplete="given-name"
+                    required
+                    value={firstName}
+                    onChange={(event) => setFirstName(event.target.value)}
+                    className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-900 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-200"
+                    placeholder="First name"
+                    disabled={isSubmitting}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <label htmlFor="lastName" className="text-sm font-medium text-slate-700">
+                    Last name
+                  </label>
+                  <input
+                    id="lastName"
+                    name="lastName"
+                    type="text"
+                    autoComplete="family-name"
+                    value={lastName}
+                    onChange={(event) => setLastName(event.target.value)}
+                    className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-900 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-200"
+                    placeholder="Last name"
+                    disabled={isSubmitting}
+                  />
+                </div>
+              </div>
+
               <div className="space-y-2">
                 <label htmlFor="email" className="text-sm font-medium text-slate-700">
                   Email address

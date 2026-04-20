@@ -10,18 +10,13 @@ export function ApiTokenProvider() {
   useEffect(() => {
     setApiAuthTokenProvider(async () => {
       try {
-        const templateToken = await getToken({ template: "travel_tours" });
-        if (templateToken) {
-          return templateToken;
-        }
-
-        return await getToken();
-      } catch {
-        try {
-          return await getToken();
-        } catch {
-          return null;
-        }
+        // Get the default token without specifying a template name
+        // This avoids the 404 error for the missing "travel_tours" template
+        const token = await getToken();
+        return token;
+      } catch (error) {
+        console.warn("Failed to get auth token:", error);
+        return null;
       }
     });
 

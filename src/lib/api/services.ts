@@ -1,5 +1,6 @@
 import { ApiError, apiRequest } from "@/lib/api/client";
 import type {
+  AuthResponse,
   BookingCreateRequest,
   BookingResponse,
   GuestReviewResponse,
@@ -9,6 +10,10 @@ import type {
   ListingsPaginatedResponse,
   PackageResponse,
   ReviewMetricResponse,
+  RoomResponse,
+  SendVerificationRequest,
+  VerifyCodeRequest,
+  VerifyUsernameRequest,
 } from "@/lib/api/types";
 
 export async function searchListings(
@@ -67,4 +72,32 @@ export async function getClientPackageById(
   packageId: string
 ): Promise<PackageResponse> {
   return apiRequest<PackageResponse>(`/packages/${packageId}`);
+}
+
+// Manual Auth Services
+export async function verifyUsername(
+  payload: VerifyUsernameRequest
+): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>("/auth/verify-username", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function sendVerificationCode(
+  payload: SendVerificationRequest
+): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>("/auth/send-verification", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function verifyCode(
+  payload: VerifyCodeRequest
+): Promise<AuthResponse> {
+  return apiRequest<AuthResponse>("/auth/verify-code", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
 }

@@ -4,6 +4,7 @@ import { TripProvider } from "@/context/TripContext";
 import { ClerkProvider } from "@clerk/nextjs";
 import { AuthSync } from "@/components/AuthSync";
 import { ApiTokenProvider } from "@/components/ApiTokenProvider";
+import { AuthModalProvider } from "@/components/auth/AuthModalProvider";
 
 export const metadata: Metadata = {
   title: "Travel Ready Tours - Plan Sri Lanka with Confidence",
@@ -17,13 +18,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <ClerkProvider>
+    <ClerkProvider
+      signInFallbackRedirectUrl="/"
+      signUpFallbackRedirectUrl="/"
+    >
       <html lang="en">
         <body>
           <TripProvider>
-            <ApiTokenProvider />
-            <AuthSync />
-            {children}
+            <AuthModalProvider>
+              <ApiTokenProvider />
+              <AuthSync />
+              {children}
+            </AuthModalProvider>
           </TripProvider>
         </body>
       </html>
