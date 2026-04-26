@@ -62,14 +62,20 @@ async function handleRequest(req: NextRequest, props: { params: Promise<{ path: 
     responseHeaders.delete("content-encoding");
     responseHeaders.delete("transfer-encoding");
 
-    const responseData = await response.arrayBuffer();
-    return new NextResponse(responseData, {
+    // Stream the response directly to avoid buffering large payloads
+    return new NextResponse(response.body, {
       status: response.status,
       headers: responseHeaders,
     });
   } catch (error) {
     console.error("[Proxy Error]:", error);
-    return NextResponse.json({ detail: "Proxy error occurred" }, { status: 502 });
+    return NextResponse.json(
+      { 
+        detail: "Proxy error occurred", 
+        message: error instanceof Error ? error.message : String(error) 
+      }, 
+      { status: 502 }
+    );
   }
 }
 
