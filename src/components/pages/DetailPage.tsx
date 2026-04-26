@@ -38,6 +38,7 @@ import {
   getHotelRoomOptions,
   getSafariOptions,
   getTransferOptions,
+  getExperienceOptions,
   getSelectedVariant,
   listingDetailFacts,
   listingHighlights,
@@ -113,6 +114,10 @@ export function DetailPage() {
   );
   const transferOptions = useMemo(
     () => (listing?.listing_type === "transfer" ? getTransferOptions(listing) : []),
+    [listing]
+  );
+  const experienceOptions = useMemo(
+    () => (listing?.listing_type === "experience" ? getExperienceOptions(listing) : []),
     [listing]
   );
   const selectedVariant = useMemo(
@@ -228,6 +233,15 @@ export function DetailPage() {
       if (transferVariants.length > 0) {
         const preferredVariant =
           transferVariants.find((transfer) => transfer.id === selectedVariantId) ?? transferVariants[0];
+        setSelectedVariantId(preferredVariant.id);
+      } else {
+        setSelectedVariantId(null);
+      }
+    } else if (listing.listing_type === "experience") {
+      const experienceVariants = getExperienceOptions(listing);
+      if (experienceVariants.length > 0) {
+        const preferredVariant =
+          experienceVariants.find((experience) => experience.id === selectedVariantId) ?? experienceVariants[0];
         setSelectedVariantId(preferredVariant.id);
       } else {
         setSelectedVariantId(null);
@@ -682,6 +696,61 @@ export function DetailPage() {
             </div>
           )}
 
+          {/* experience variant options */}
+          {listing.listing_type === "experience" && experienceOptions.length > 0 && (
+            <div className="bg-white rounded-2xl border border-border p-6">
+              <h2 className="mb-4" style={{ fontSize: "1.125rem", fontWeight: 500 }}>
+                Experience options
+              </h2>
+              <div className="space-y-3">
+                {experienceOptions.map((experience) => {
+                  const isSelected = experience.id === selectedVariantId;
+
+                  return (
+                    <button
+                      key={experience.id}
+                      type="button"
+                      onClick={() => setSelectedVariantId(experience.id)}
+                      className={`w-full border rounded-xl p-4 text-left transition-colors ${
+                        isSelected
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:border-primary/40"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p style={{ fontSize: "0.9375rem", fontWeight: 500 }}>{experience.name}</p>
+                            {experience.isRecommended && <Badge variant="secondary">Recommended</Badge>}
+                            {isSelected && <Badge variant="outline">Selected</Badge>}
+                          </div>
+                          <div
+                            className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground"
+                            style={{ fontSize: "0.8125rem" }}
+                          >
+                            {experience.occupancyLabel && <span>{experience.occupancyLabel}</span>}
+                            <span>{experience.bookingLabel}</span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p
+                            className="text-primary"
+                            style={{ fontSize: "0.9375rem", fontWeight: 600 }}
+                          >
+                            {formatCurrency(experience.price, experience.currency)}
+                          </p>
+                          <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
+                            {experience.bookingLabel.toLowerCase()}
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {(generalAddOns.length > 0 || roomAddOnGroups.length > 0) && (
             <ListingAddOnsSection
               generalAddOns={generalAddOns}
@@ -786,6 +855,19 @@ export function DetailPage() {
                   )}
                   <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
                     per person
+                  </p>
+                </div>
+              )}
+              {listing.listing_type === "experience" && (
+                <div className="mt-1 space-y-1">
+                  {selectedVariant && (
+                    <p className="text-foreground" style={{ fontSize: "0.8125rem", fontWeight: 500 }}>
+                      {selectedVariant.name}
+                    </p>
+                  )}
+                  <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
+                    {selectedVariant?.booking_unit === "per_group" ? "per group" : 
+                     selectedVariant?.booking_unit === "per_person" ? "per person" : "per package"}
                   </p>
                 </div>
               )}

@@ -1,5 +1,5 @@
 export type UserRole = "admin" | "tourist" | "support";
-export type ListingType = "hotel" | "tour" | "safari" | "transfer";
+export type ListingType = "hotel" | "tour" | "safari" | "transfer" | "experience";
 export type CurrencyCode = "LKR" | "USD" | "EUR" | "GBP" | "AUD" | "INR" | "CNY";
 export type BookingUnit =
   | "per_person"
@@ -148,6 +148,32 @@ export interface TransferDetailResponse {
   updated_at?: string;
 }
 
+export interface ActivityDetailResponse {
+  id: string;
+  activity_type: string | null;
+  duration_minutes: number | null;
+  meeting_point: string | null;
+  start_time: string | null;
+  end_time: string | null;
+  included_items: string[] | null;
+  excluded_items: string[] | null;
+  languages: string[] | null;
+  difficulty_level: string | null;
+  age_restriction: string | null;
+  private_available: boolean | null;
+  group_size_min: number | null;
+  group_size_max: number | null;
+  pickup_supported: boolean | null;
+  pickup_notes: string | null;
+  what_to_bring: string[] | null;
+  cancellation_policy: string | null;
+  accessibility_info: string | null;
+  highlights: string[] | null;
+  availability_notes: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface MediaSummary {
   id: string;
   url: string;
@@ -204,6 +230,7 @@ export interface ListingResponse {
   tour_detail: TourDetailResponse | null;
   safari_detail: SafariDetailResponse | null;
   transfer_detail: TransferDetailResponse | null;
+  activity_detail: ActivityDetailResponse | null;
   variants: ListingVariantResponse[];
   from_price: ListingFromPriceResponse | null;
   cover_image: MediaSummary | null;
