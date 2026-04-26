@@ -10,7 +10,6 @@ import type {
   ListingsPaginatedResponse,
   PackageResponse,
   ReviewMetricResponse,
-  RoomResponse,
   SendVerificationRequest,
   VerifyCodeRequest,
   VerifyUsernameRequest,

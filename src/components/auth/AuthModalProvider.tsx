@@ -194,8 +194,8 @@ function AuthModal({
   redirectTo: string;
 }) {
   const { isLoaded, isSignedIn } = useAuth();
-  const { signIn, setActive: setSignInActive } = useSignIn();
-  const { signUp, setActive: setSignUpActive } = useSignUp();
+  const { signIn } = useSignIn();
+  const { signUp } = useSignUp();
   const { setBackendUserId } = useTrip();
 
   const [signInEmail, setSignInEmail] = useState("");
@@ -384,9 +384,8 @@ function AuthModal({
     setSignInLoading(true);
 
     try {
-      const result = await signIn.create({
-        strategy: "password",
-        identifier: signInEmail,
+      const result = await signIn.password({
+        emailAddress: signInEmail,
         password: signInPassword,
       });
       const firstCode = getFirstClerkErrorCode(result);
@@ -406,8 +405,8 @@ function AuthModal({
         return;
       }
 
-      if (result.status === "complete" && result.createdSessionId) {
-        await setSignInActive({ session: result.createdSessionId });
+      if (signIn.status === "complete") {
+        await signIn.finalize();
         await completeAuthentication(safeRedirectTo, "sign-in");
         return;
       }
@@ -482,12 +481,11 @@ function AuthModal({
     setSignUpLoading(true);
 
     try {
-      const createResult = await signUp.create({
+      const createResult = await signUp.password({
         emailAddress: signUpEmail,
         firstName: signUpFirstName.trim() || undefined,
         lastName: signUpLastName.trim() || undefined,
         password: signUpPassword,
-        legalAccepted: true,
       });
       const createCode = getFirstClerkErrorCode(createResult);
 
@@ -549,11 +547,11 @@ function AuthModal({
     setSignUpMessage(null);
 
     try {
-      let current = await signUp.verifications.verifyEmailCode({
+      const verificationResult = await signUp.verifications.verifyEmailCode({
         code: verificationCode,
       });
 
-      const verificationCodeError = getFirstClerkErrorCode(current);
+      const verificationCodeError = getFirstClerkErrorCode(verificationResult);
       if (verificationCodeError) {
         if (
           verificationCodeError === "form_code_incorrect" ||
@@ -561,39 +559,38 @@ function AuthModal({
         ) {
           setSignUpMessage("Invalid or expired code.");
         } else {
-          setSignUpMessage(getFirstClerkErrorMessage(current, "Verification failed. Please check your code and try again."));
+          setSignUpMessage(getFirstClerkErrorMessage(verificationResult, "Verification failed. Please check your code and try again."));
         }
         return;
       }
 
-      if (current.status !== "complete") {
-        const needsUsername = current.missingFields?.includes("username") ?? false;
-        current = await signUp.update({
-          legalAccepted: true,
+      if (signUp.status !== "complete") {
+        const needsUsername = signUp.missingFields?.includes("username") ?? false;
+        await signUp.update({
           ...(needsUsername
             ? {
                 username: buildUsernameCandidate({
-                  email: current.emailAddress,
-                  firstName: current.firstName,
-                  lastName: current.lastName,
+                  email: signUp.emailAddress,
+                  firstName: signUp.firstName,
+                  lastName: signUp.lastName,
                 }),
               }
             : {}),
         });
-        const updateError = getFirstClerkErrorCode(current);
+        const updateError = getFirstClerkErrorCode(signUp);
         if (updateError) {
-          setSignUpMessage(getFirstClerkErrorMessage(current, "Unable to complete sign-up after verification."));
+          setSignUpMessage(getFirstClerkErrorMessage(signUp, "Unable to complete sign-up after verification."));
           return;
         }
       }
 
-      if (current.status === "complete" && current.createdSessionId) {
-        await setSignUpActive({ session: current.createdSessionId });
+      if (signUp.status === "complete") {
+        await signUp.finalize();
         await completeAuthentication(safeRedirectTo, "sign-up");
         return;
       }
 
-      setSignUpMessage(`${getIncompleteSignUpMessage(current)} Please try signing in instead if this persists.`);
+      setSignUpMessage(`${getIncompleteSignUpMessage(signUp)} Please try signing in instead if this persists.`);
     } catch (error: unknown) {
       setSignUpMessage(getFirstClerkErrorMessage(error, "Verification failed. Please check your code and try again."));
     } finally {
@@ -612,7 +609,8 @@ function AuthModal({
         setManualVerifyMessage("Authentication is loading. Please try again.");
         return;
       }
-      await signIn.create({ strategy: "email_code", identifier: manualVerifyEmail });
+      await signIn.create({ identifier: manualVerifyEmail });
+      await signIn.emailCode.sendCode();
       setManualVerifyStep("verify-otp");
       setManualVerifyMessage("Verification code sent to your email.");
     } catch (error: unknown) {
@@ -656,8 +654,8 @@ function AuthModal({
         return;
       }
       await signIn.emailCode.verifyCode({ code: manualVerifyCode });
-      if (signIn.status === "complete" && signIn.createdSessionId) {
-        await setSignInActive({ session: signIn.createdSessionId });
+      if (signIn.status === "complete") {
+        await signIn.finalize();
         await completeAuthentication(safeRedirectTo, "sign-in");
       } else {
         setManualVerifyMessage("Verification succeeded but session could not start. Please try signing in with your password.");

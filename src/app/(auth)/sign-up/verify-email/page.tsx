@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth, useSignUp } from "@clerk/nextjs";
+import { useAuth, useSignUp, useClerk } from "@clerk/nextjs";
 import { useTrip } from "@/context/TripContext";
 import { getAuthSyncErrorMessage, syncAuthenticatedUserWithRetry } from "@/lib/auth/auth-completion";
 import { finalizeClientSignUp, getSafeRedirectTarget } from "@/lib/auth/clerk-flow";
@@ -28,6 +28,7 @@ function VerifyEmailContent() {
   const router = useRouter();
   const { isLoaded, isSignedIn } = useAuth();
   const { signUp } = useSignUp();
+  const { setActive } = useClerk();
   const { setBackendUserId } = useTrip();
 
   const [code, setCode] = useState("");
@@ -84,35 +85,18 @@ function VerifyEmailContent() {
       const completeSignUp = await signUp.verifications.verifyEmailCode({
         code,
       });
-      if (completeSignUp.error) {
-        if (
-          completeSignUp.error.code === "form_code_incorrect" ||
-          completeSignUp.error.code === "form_code_expired"
-        ) {
-          setError("Invalid or expired code.");
-        } else {
-          setError(completeSignUp.error.message || "Verification failed. Please check your code and try again.");
-        }
-        return;
-      }
 
       if (signUp.status !== "complete") {
         const needsUsername = signUp.missingFields?.includes("username") ?? false;
         if (needsUsername) {
           const updatePayload: Record<string, unknown> = {
-            legalAccepted: true,
             username: buildUsernameCandidate({
               email: signUp.emailAddress,
               firstName: signUp.firstName,
               lastName: signUp.lastName,
             }),
           };
-          const updateResult = await signUp.update(updatePayload as any);
-
-          if (updateResult.error) {
-            setError(updateResult.error.message || "Unable to complete sign-up after verification. Please try again.");
-            return;
-          }
+          await signUp.update(updatePayload as any);
         }
       }
 
@@ -124,7 +108,6 @@ function VerifyEmailContent() {
             finalizedDestination = getSafeRedirectTarget(to);
           },
           signUp,
-          taskBasePath: "/sign-up",
         });
         await completeAuthentication(finalizedDestination);
         return;
@@ -229,6 +212,12 @@ function VerifyEmailContent() {
   );
 }
 
+import { Suspense } from "react";
+
 export default function VerifyEmailPage() {
-  return <VerifyEmailContent />;
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <VerifyEmailContent />
+    </Suspense>
+  );
 }

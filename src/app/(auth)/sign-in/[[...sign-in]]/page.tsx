@@ -39,7 +39,9 @@ function isBotProtectionChallengeMessage(message: string): boolean {
   );
 }
 
-export default function SignInPage() {
+import { Suspense } from "react";
+
+function SignInContent() {
   const { isLoaded, isSignedIn } = useAuth();
   const clerk = useClerk();
   const { signIn } = useSignIn();
@@ -144,7 +146,7 @@ export default function SignInPage() {
 
     try {
       const result = await signIn.password({
-        identifier: email,
+        emailAddress: email,
         password,
       });
       const firstCode = result.error?.code;
@@ -164,7 +166,7 @@ export default function SignInPage() {
         return;
       }
 
-      if (signIn.status === "complete" && signIn.createdSessionId) {
+      if (signIn.status === "complete") {
         let finalizedDestination = redirectTo;
         await finalizeClientSignIn({
           fallbackTo: redirectTo,
@@ -172,7 +174,6 @@ export default function SignInPage() {
             finalizedDestination = getSafeRedirectTarget(to);
           },
           signIn,
-          taskBasePath: "/sign-in",
         });
         await completeAuthentication(finalizedDestination);
         return;
@@ -349,5 +350,13 @@ id="password"
         </p>
       </div>
     </div>
+  );
+}
+
+export default function SignInPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <SignInContent />
+    </Suspense>
   );
 }
