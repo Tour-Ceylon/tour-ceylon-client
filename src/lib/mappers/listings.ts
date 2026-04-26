@@ -68,6 +68,26 @@ export interface UiHotelRoomOption {
   isRecommended: boolean;
 }
 
+export interface UiSafariOption {
+  id: string;
+  name: string;
+  occupancyLabel: string | null;
+  bookingLabel: string;
+  price: number;
+  currency: CurrencyCode;
+  isRecommended: boolean;
+}
+
+export interface UiTransferOption {
+  id: string;
+  name: string;
+  occupancyLabel: string | null;
+  bookingLabel: string;
+  price: number;
+  currency: CurrencyCode;
+  isRecommended: boolean;
+}
+
 export const BROWSE_TABS = [
   "Stays",
   "Experiences",
@@ -1000,6 +1020,46 @@ function resolveListingPriceInfo(listing: ListingResponse): {
 }
 
 export function getHotelRoomOptions(listing: ListingResponse): UiHotelRoomOption[] {
+  const variants = Array.isArray(listing.variants) ? listing.variants : [];
+
+  return variants
+    .filter((variant) => variant.pricing)
+    .sort((left, right) => {
+      if (left.is_default !== right.is_default) return left.is_default ? -1 : 1;
+      return (left.pricing?.amount ?? Number.MAX_SAFE_INTEGER) - (right.pricing?.amount ?? Number.MAX_SAFE_INTEGER);
+    })
+    .map((variant) => ({
+      id: variant.id,
+      name: variant.name,
+      occupancyLabel: formatRangeLabel(variant.capacity_min, variant.capacity_max),
+      bookingLabel: formatBookingUnitLabel(variant.booking_unit),
+      price: variant.pricing?.amount ?? 0,
+      currency: variant.pricing?.currency ?? listing.base_currency,
+      isRecommended: variant.is_default,
+    }));
+}
+
+export function getSafariOptions(listing: ListingResponse): UiSafariOption[] {
+  const variants = Array.isArray(listing.variants) ? listing.variants : [];
+
+  return variants
+    .filter((variant) => variant.pricing)
+    .sort((left, right) => {
+      if (left.is_default !== right.is_default) return left.is_default ? -1 : 1;
+      return (left.pricing?.amount ?? Number.MAX_SAFE_INTEGER) - (right.pricing?.amount ?? Number.MAX_SAFE_INTEGER);
+    })
+    .map((variant) => ({
+      id: variant.id,
+      name: variant.name,
+      occupancyLabel: formatRangeLabel(variant.capacity_min, variant.capacity_max),
+      bookingLabel: formatBookingUnitLabel(variant.booking_unit),
+      price: variant.pricing?.amount ?? 0,
+      currency: variant.pricing?.currency ?? listing.base_currency,
+      isRecommended: variant.is_default,
+    }));
+}
+
+export function getTransferOptions(listing: ListingResponse): UiTransferOption[] {
   const variants = Array.isArray(listing.variants) ? listing.variants : [];
 
   return variants
