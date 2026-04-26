@@ -68,6 +68,36 @@ export interface UiHotelRoomOption {
   isRecommended: boolean;
 }
 
+export interface UiSafariOption {
+  id: string;
+  name: string;
+  occupancyLabel: string | null;
+  bookingLabel: string;
+  price: number;
+  currency: CurrencyCode;
+  isRecommended: boolean;
+}
+
+export interface UiTransferOption {
+  id: string;
+  name: string;
+  occupancyLabel: string | null;
+  bookingLabel: string;
+  price: number;
+  currency: CurrencyCode;
+  isRecommended: boolean;
+}
+
+export interface UiExperienceOption {
+  id: string;
+  name: string;
+  occupancyLabel: string | null;
+  bookingLabel: string;
+  price: number;
+  currency: CurrencyCode;
+  isRecommended: boolean;
+}
+
 export const BROWSE_TABS = [
   "Stays",
   "Experiences",
@@ -85,7 +115,7 @@ type PresentationType = "stay" | "experience" | "safari" | "transport";
 
 export function browseTabToListingType(tab: BrowseTab): ListingType | null {
   if (tab === "Stays") return "hotel";
-  if (tab === "Experiences") return "tour";
+  if (tab === "Experiences") return "experience";
   if (tab === "Safaris") return "safari";
   if (tab === "Transport") return "transfer";
   return null;
@@ -301,6 +331,7 @@ function isSafariLikeListing(listing: ListingResponse): boolean {
 function resolvePresentationType(listing: ListingResponse): PresentationType {
   if (listing.listing_type === "hotel") return "stay";
   if (listing.listing_type === "transfer") return "transport";
+  if (listing.listing_type === "experience") return "experience";
   if (listing.listing_type === "tour") return "experience";
   return isSafariLikeListing(listing) ? "safari" : "experience";
 }
@@ -420,6 +451,82 @@ function createStaySections(listing: ListingResponse): UiListingSection[] {
 }
 
 function createExperienceSections(listing: ListingResponse): UiListingSection[] {
+  // Handle new experience type with activity_detail
+  if (listing.listing_type === "experience" && listing.activity_detail) {
+    const detail = listing.activity_detail;
+    const includes = normalizeArray(detail.included_items);
+    const excludes = normalizeArray(detail.excluded_items);
+    const languages = normalizeArray(detail.languages);
+    const whatToBring = normalizeArray(detail.what_to_bring);
+    const highlights = normalizeArray(detail.highlights);
+
+    return [
+      {
+        title: "Activity overview",
+        facts: [
+          createFact(
+            "Activity type",
+            detail.activity_type ? toTitleCase(detail.activity_type) : null
+          ),
+          createFact("Duration", formatDurationMinutes(detail.duration_minutes)),
+          createFact("Meeting point", detail.meeting_point),
+          createFact(
+            "Difficulty",
+            detail.difficulty_level ? toTitleCase(detail.difficulty_level) : null
+          ),
+        ].filter((fact): fact is ListingDetailFact => fact !== null),
+        bulletGroups: [
+          { label: "Highlights", items: highlights },
+          { label: "Languages", items: languages.map((item) => toTitleCase(item)) },
+        ].filter((group) => group.items.length > 0),
+        notes: [detail.availability_notes]
+          .map((value) => normalizeText(value))
+          .filter((value): value is string => value !== null),
+      },
+      {
+        title: "Timing & logistics",
+        facts: [
+          createFact("Start time", formatTime(detail.start_time)),
+          createFact("End time", formatTime(detail.end_time)),
+          createFact("Group size", formatRangeLabel(detail.group_size_min, detail.group_size_max)),
+          createFact(
+            "Private option",
+            formatBooleanLabel(detail.private_available, "Available")
+          ),
+          createFact(
+            "Pickup",
+            formatBooleanLabel(detail.pickup_supported, "Supported", "Not supported")
+          ),
+        ].filter((fact): fact is ListingDetailFact => fact !== null),
+        bulletGroups: [],
+        notes: [detail.pickup_notes]
+          .map((value) => normalizeText(value))
+          .filter((value): value is string => value !== null),
+      },
+      {
+        title: "Traveler guidance",
+        facts: [
+          createFact("Age restriction", detail.age_restriction),
+          createFact("Accessibility", detail.accessibility_info),
+        ].filter((fact): fact is ListingDetailFact => fact !== null),
+        bulletGroups: [
+          { label: "Includes", items: includes },
+          { label: "Not included", items: excludes },
+          { label: "What to bring", items: whatToBring },
+        ].filter((group) => group.items.length > 0),
+        notes: [detail.cancellation_policy]
+          .map((value) => normalizeText(value))
+          .filter((value): value is string => value !== null),
+      },
+    ].filter(
+      (section) =>
+        section.facts.length > 0 ||
+        section.bulletGroups.length > 0 ||
+        section.notes.length > 0
+    );
+  }
+
+  // Handle legacy tour and safari types
   const detail =
     listing.listing_type === "tour"
       ? listing.tour_detail
@@ -773,13 +880,28 @@ function createHighlights(
     ].filter((item): item is string => item !== null);
   }
 
-  if (presentationType === "experience" && listing.tour_detail) {
-    return [
-      formatDurationDays(listing.tour_detail.duration_days),
-      listing.tour_detail.route_summary,
-      listing.tour_detail.meeting_point,
-      formatRangeLabel(listing.tour_detail.group_size_min, listing.tour_detail.group_size_max),
-    ].filter((item): item is string => hasValue(item));
+  if (presentationType === "experience") {
+    // Handle new experience type with activity_detail
+    if (listing.listing_type === "experience" && listing.activity_detail) {
+      const detail = listing.activity_detail;
+      return [
+        detail.activity_type ? toTitleCase(detail.activity_type) : null,
+        formatDurationMinutes(detail.duration_minutes),
+        detail.meeting_point,
+        formatRangeLabel(detail.group_size_min, detail.group_size_max),
+        normalizeArray(detail.highlights)[0] ?? null,
+      ].filter((item): item is string => item !== null && item.trim().length > 0);
+    }
+    
+    // Handle legacy tour listings
+    if (listing.tour_detail) {
+      return [
+        formatDurationDays(listing.tour_detail.duration_days),
+        listing.tour_detail.route_summary,
+        listing.tour_detail.meeting_point,
+        formatRangeLabel(listing.tour_detail.group_size_min, listing.tour_detail.group_size_max),
+      ].filter((item): item is string => hasValue(item));
+    }
   }
 
   if (presentationType === "safari" && listing.safari_detail) {
@@ -827,15 +949,31 @@ function createPolicies(
       .filter((value): value is string => value !== null);
   }
 
-  if (presentationType === "experience" && listing.tour_detail) {
-    return [
-      listing.tour_detail.cancellation_policy,
-      formatBooleanLabel(listing.tour_detail.private_available, "Private option available"),
-      formatBooleanLabel(listing.tour_detail.pickup_available, "Pickup available"),
-      formatBooleanLabel(listing.tour_detail.dropoff_available, "Drop-off available"),
-    ]
-      .map((value) => normalizeText(value))
-      .filter((value): value is string => value !== null);
+  if (presentationType === "experience") {
+    // Handle new experience type with activity_detail
+    if (listing.listing_type === "experience" && listing.activity_detail) {
+      const detail = listing.activity_detail;
+      return [
+        detail.cancellation_policy,
+        formatBooleanLabel(detail.private_available, "Private option available"),
+        formatBooleanLabel(detail.pickup_supported, "Pickup supported"),
+        detail.age_restriction,
+      ]
+        .map((value) => normalizeText(value))
+        .filter((value): value is string => value !== null);
+    }
+
+    // Handle legacy tour listings
+    if (listing.tour_detail) {
+      return [
+        listing.tour_detail.cancellation_policy,
+        formatBooleanLabel(listing.tour_detail.private_available, "Private option available"),
+        formatBooleanLabel(listing.tour_detail.pickup_available, "Pickup available"),
+        formatBooleanLabel(listing.tour_detail.dropoff_available, "Drop-off available"),
+      ]
+        .map((value) => normalizeText(value))
+        .filter((value): value is string => value !== null);
+    }
   }
 
   if (presentationType === "safari" && listing.safari_detail) {
@@ -880,8 +1018,16 @@ function createIncludes(
     ];
   }
 
-  if (presentationType === "experience" && listing.tour_detail) {
-    return normalizeArray(listing.tour_detail.included_items);
+  if (presentationType === "experience") {
+    // Handle new experience type with activity_detail
+    if (listing.listing_type === "experience" && listing.activity_detail) {
+      return normalizeArray(listing.activity_detail.included_items);
+    }
+    
+    // Handle legacy tour listings
+    if (listing.tour_detail) {
+      return normalizeArray(listing.tour_detail.included_items);
+    }
   }
 
   if (presentationType === "safari" && listing.safari_detail) {
@@ -899,8 +1045,16 @@ function createExcludes(
   listing: ListingResponse,
   presentationType: PresentationType
 ): string[] {
-  if (presentationType === "experience" && listing.tour_detail) {
-    return normalizeArray(listing.tour_detail.excluded_items);
+  if (presentationType === "experience") {
+    // Handle new experience type with activity_detail
+    if (listing.listing_type === "experience" && listing.activity_detail) {
+      return normalizeArray(listing.activity_detail.excluded_items);
+    }
+    
+    // Handle legacy tour listings
+    if (listing.tour_detail) {
+      return normalizeArray(listing.tour_detail.excluded_items);
+    }
   }
 
   if (presentationType === "safari" && listing.safari_detail) {
@@ -938,6 +1092,11 @@ function resolveGroupSize(
     return listing.hotel_detail?.max_guest_capacity ?? null;
   }
   if (presentationType === "experience") {
+    // Handle new experience type with activity_detail
+    if (listing.listing_type === "experience" && listing.activity_detail) {
+      return listing.activity_detail.group_size_max ?? null;
+    }
+    // Handle legacy tour listings
     return listing.tour_detail?.group_size_max ?? null;
   }
   if (presentationType === "safari") {
@@ -1000,6 +1159,66 @@ function resolveListingPriceInfo(listing: ListingResponse): {
 }
 
 export function getHotelRoomOptions(listing: ListingResponse): UiHotelRoomOption[] {
+  const variants = Array.isArray(listing.variants) ? listing.variants : [];
+
+  return variants
+    .filter((variant) => variant.pricing)
+    .sort((left, right) => {
+      if (left.is_default !== right.is_default) return left.is_default ? -1 : 1;
+      return (left.pricing?.amount ?? Number.MAX_SAFE_INTEGER) - (right.pricing?.amount ?? Number.MAX_SAFE_INTEGER);
+    })
+    .map((variant) => ({
+      id: variant.id,
+      name: variant.name,
+      occupancyLabel: formatRangeLabel(variant.capacity_min, variant.capacity_max),
+      bookingLabel: formatBookingUnitLabel(variant.booking_unit),
+      price: variant.pricing?.amount ?? 0,
+      currency: variant.pricing?.currency ?? listing.base_currency,
+      isRecommended: variant.is_default,
+    }));
+}
+
+export function getSafariOptions(listing: ListingResponse): UiSafariOption[] {
+  const variants = Array.isArray(listing.variants) ? listing.variants : [];
+
+  return variants
+    .filter((variant) => variant.pricing)
+    .sort((left, right) => {
+      if (left.is_default !== right.is_default) return left.is_default ? -1 : 1;
+      return (left.pricing?.amount ?? Number.MAX_SAFE_INTEGER) - (right.pricing?.amount ?? Number.MAX_SAFE_INTEGER);
+    })
+    .map((variant) => ({
+      id: variant.id,
+      name: variant.name,
+      occupancyLabel: formatRangeLabel(variant.capacity_min, variant.capacity_max),
+      bookingLabel: formatBookingUnitLabel(variant.booking_unit),
+      price: variant.pricing?.amount ?? 0,
+      currency: variant.pricing?.currency ?? listing.base_currency,
+      isRecommended: variant.is_default,
+    }));
+}
+
+export function getTransferOptions(listing: ListingResponse): UiTransferOption[] {
+  const variants = Array.isArray(listing.variants) ? listing.variants : [];
+
+  return variants
+    .filter((variant) => variant.pricing)
+    .sort((left, right) => {
+      if (left.is_default !== right.is_default) return left.is_default ? -1 : 1;
+      return (left.pricing?.amount ?? Number.MAX_SAFE_INTEGER) - (right.pricing?.amount ?? Number.MAX_SAFE_INTEGER);
+    })
+    .map((variant) => ({
+      id: variant.id,
+      name: variant.name,
+      occupancyLabel: formatRangeLabel(variant.capacity_min, variant.capacity_max),
+      bookingLabel: formatBookingUnitLabel(variant.booking_unit),
+      price: variant.pricing?.amount ?? 0,
+      currency: variant.pricing?.currency ?? listing.base_currency,
+      isRecommended: variant.is_default,
+    }));
+}
+
+export function getExperienceOptions(listing: ListingResponse): UiExperienceOption[] {
   const variants = Array.isArray(listing.variants) ? listing.variants : [];
 
   return variants

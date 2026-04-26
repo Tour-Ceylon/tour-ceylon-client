@@ -36,6 +36,9 @@ import {
   formatCurrency,
   formatListingTypeLabel,
   getHotelRoomOptions,
+  getSafariOptions,
+  getTransferOptions,
+  getExperienceOptions,
   getSelectedVariant,
   listingDetailFacts,
   listingHighlights,
@@ -103,6 +106,18 @@ export function DetailPage() {
   );
   const hotelRoomOptions = useMemo(
     () => (listing?.listing_type === "hotel" ? getHotelRoomOptions(listing) : []),
+    [listing]
+  );
+  const safariOptions = useMemo(
+    () => (listing?.listing_type === "safari" ? getSafariOptions(listing) : []),
+    [listing]
+  );
+  const transferOptions = useMemo(
+    () => (listing?.listing_type === "transfer" ? getTransferOptions(listing) : []),
+    [listing]
+  );
+  const experienceOptions = useMemo(
+    () => (listing?.listing_type === "experience" ? getExperienceOptions(listing) : []),
     [listing]
   );
   const selectedVariant = useMemo(
@@ -195,14 +210,45 @@ export function DetailPage() {
   }, [normalizedListing]);
 
   useEffect(() => {
-    if (!listing || listing.listing_type !== "hotel") {
+    if (!listing) {
       setSelectedVariantId(null);
       return;
     }
 
-    const preferredVariant =
-      getSelectedVariant(listing, selectedVariantId) ?? getSelectedVariant(listing);
-    setSelectedVariantId(preferredVariant?.id ?? null);
+    if (listing.listing_type === "hotel") {
+      const preferredVariant =
+        getSelectedVariant(listing, selectedVariantId) ?? getSelectedVariant(listing);
+      setSelectedVariantId(preferredVariant?.id ?? null);
+    } else if (listing.listing_type === "safari") {
+      const safariVariants = getSafariOptions(listing);
+      if (safariVariants.length > 0) {
+        const preferredVariant =
+          safariVariants.find((safari) => safari.id === selectedVariantId) ?? safariVariants[0];
+        setSelectedVariantId(preferredVariant.id);
+      } else {
+        setSelectedVariantId(null);
+      }
+    } else if (listing.listing_type === "transfer") {
+      const transferVariants = getTransferOptions(listing);
+      if (transferVariants.length > 0) {
+        const preferredVariant =
+          transferVariants.find((transfer) => transfer.id === selectedVariantId) ?? transferVariants[0];
+        setSelectedVariantId(preferredVariant.id);
+      } else {
+        setSelectedVariantId(null);
+      }
+    } else if (listing.listing_type === "experience") {
+      const experienceVariants = getExperienceOptions(listing);
+      if (experienceVariants.length > 0) {
+        const preferredVariant =
+          experienceVariants.find((experience) => experience.id === selectedVariantId) ?? experienceVariants[0];
+        setSelectedVariantId(preferredVariant.id);
+      } else {
+        setSelectedVariantId(null);
+      }
+    } else {
+      setSelectedVariantId(null);
+    }
   }, [listing, selectedVariantId]);
 
   if (isLoading) {
@@ -485,6 +531,7 @@ export function DetailPage() {
             )}
           </div>
 
+          {/* hotel variant options */}
           {listing.listing_type === "hotel" && hotelRoomOptions.length > 0 && (
             <div className="bg-white rounded-2xl border border-border p-6">
               <h2 className="mb-4" style={{ fontSize: "1.125rem", fontWeight: 500 }}>
@@ -529,6 +576,171 @@ export function DetailPage() {
                           </p>
                           <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
                             per room
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* safari variant options */}
+          {listing.listing_type === "safari" && safariOptions.length > 0 && (
+            <div className="bg-white rounded-2xl border border-border p-6">
+              <h2 className="mb-4" style={{ fontSize: "1.125rem", fontWeight: 500 }}>
+                Safari options
+              </h2>
+              <div className="space-y-3">
+                {safariOptions.map((safari) => {
+                  const isSelected = safari.id === selectedVariantId;
+
+                  return (
+                    <button
+                      key={safari.id}
+                      type="button"
+                      onClick={() => setSelectedVariantId(safari.id)}
+                      className={`w-full border rounded-xl p-4 text-left transition-colors ${
+                        isSelected
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:border-primary/40"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p style={{ fontSize: "0.9375rem", fontWeight: 500 }}>{safari.name}</p>
+                            {safari.isRecommended && <Badge variant="secondary">Recommended</Badge>}
+                            {isSelected && <Badge variant="outline">Selected</Badge>}
+                          </div>
+                          <div
+                            className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground"
+                            style={{ fontSize: "0.8125rem" }}
+                          >
+                            {safari.occupancyLabel && <span>{safari.occupancyLabel}</span>}
+                            <span>{safari.bookingLabel}</span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p
+                            className="text-primary"
+                            style={{ fontSize: "0.9375rem", fontWeight: 600 }}
+                          >
+                            {formatCurrency(safari.price, safari.currency)}
+                          </p>
+                          <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
+                            per person
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* transfer variant options */}
+          {listing.listing_type === "transfer" && transferOptions.length > 0 && (
+            <div className="bg-white rounded-2xl border border-border p-6">
+              <h2 className="mb-4" style={{ fontSize: "1.125rem", fontWeight: 500 }}>
+                Transfer options
+              </h2>
+              <div className="space-y-3">
+                {transferOptions.map((transfer) => {
+                  const isSelected = transfer.id === selectedVariantId;
+
+                  return (
+                    <button
+                      key={transfer.id}
+                      type="button"
+                      onClick={() => setSelectedVariantId(transfer.id)}
+                      className={`w-full border rounded-xl p-4 text-left transition-colors ${
+                        isSelected
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:border-primary/40"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p style={{ fontSize: "0.9375rem", fontWeight: 500 }}>{transfer.name}</p>
+                            {transfer.isRecommended && <Badge variant="secondary">Recommended</Badge>}
+                            {isSelected && <Badge variant="outline">Selected</Badge>}
+                          </div>
+                          <div
+                            className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground"
+                            style={{ fontSize: "0.8125rem" }}
+                          >
+                            {transfer.occupancyLabel && <span>{transfer.occupancyLabel}</span>}
+                            <span>{transfer.bookingLabel}</span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p
+                            className="text-primary"
+                            style={{ fontSize: "0.9375rem", fontWeight: 600 }}
+                          >
+                            {formatCurrency(transfer.price, transfer.currency)}
+                          </p>
+                          <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
+                            per person
+                          </p>
+                        </div>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* experience variant options */}
+          {listing.listing_type === "experience" && experienceOptions.length > 0 && (
+            <div className="bg-white rounded-2xl border border-border p-6">
+              <h2 className="mb-4" style={{ fontSize: "1.125rem", fontWeight: 500 }}>
+                Experience options
+              </h2>
+              <div className="space-y-3">
+                {experienceOptions.map((experience) => {
+                  const isSelected = experience.id === selectedVariantId;
+
+                  return (
+                    <button
+                      key={experience.id}
+                      type="button"
+                      onClick={() => setSelectedVariantId(experience.id)}
+                      className={`w-full border rounded-xl p-4 text-left transition-colors ${
+                        isSelected
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover:border-primary/40"
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p style={{ fontSize: "0.9375rem", fontWeight: 500 }}>{experience.name}</p>
+                            {experience.isRecommended && <Badge variant="secondary">Recommended</Badge>}
+                            {isSelected && <Badge variant="outline">Selected</Badge>}
+                          </div>
+                          <div
+                            className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground"
+                            style={{ fontSize: "0.8125rem" }}
+                          >
+                            {experience.occupancyLabel && <span>{experience.occupancyLabel}</span>}
+                            <span>{experience.bookingLabel}</span>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p
+                            className="text-primary"
+                            style={{ fontSize: "0.9375rem", fontWeight: 600 }}
+                          >
+                            {formatCurrency(experience.price, experience.currency)}
+                          </p>
+                          <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
+                            {experience.bookingLabel.toLowerCase()}
                           </p>
                         </div>
                       </div>
@@ -595,6 +807,7 @@ export function DetailPage() {
           )}
           <div className="sticky top-24 bg-white rounded-2xl border border-border p-6 space-y-4">
             <div>
+              {/* variant price */}
               <span className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
                 {listing.listing_type === "hotel" ? "From" : "Price"}
               </span>
@@ -608,6 +821,7 @@ export function DetailPage() {
                     normalizedListing.baseCurrency
                 )}
               </p>
+              {/* variant details */}
               {listing.listing_type === "hotel" && (
                 <div className="mt-1 space-y-1">
                   {selectedVariant && (
@@ -617,6 +831,43 @@ export function DetailPage() {
                   )}
                   <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
                     per room
+                  </p>
+                </div>
+              )}
+              {listing.listing_type === "safari" && (
+                <div className="mt-1 space-y-1">
+                  {selectedVariant && (
+                    <p className="text-foreground" style={{ fontSize: "0.8125rem", fontWeight: 500 }}>
+                      {selectedVariant.name}
+                    </p>
+                  )}
+                  <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
+                    per person
+                  </p>
+                </div>
+              )}
+              {listing.listing_type === "transfer" && (
+                <div className="mt-1 space-y-1">
+                  {selectedVariant && (
+                    <p className="text-foreground" style={{ fontSize: "0.8125rem", fontWeight: 500 }}>
+                      {selectedVariant.name}
+                    </p>
+                  )}
+                  <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
+                    per person
+                  </p>
+                </div>
+              )}
+              {listing.listing_type === "experience" && (
+                <div className="mt-1 space-y-1">
+                  {selectedVariant && (
+                    <p className="text-foreground" style={{ fontSize: "0.8125rem", fontWeight: 500 }}>
+                      {selectedVariant.name}
+                    </p>
+                  )}
+                  <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
+                    {selectedVariant?.booking_unit === "per_group" ? "per group" : 
+                     selectedVariant?.booking_unit === "per_person" ? "per person" : "per package"}
                   </p>
                 </div>
               )}

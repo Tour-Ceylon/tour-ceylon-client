@@ -87,7 +87,7 @@ export function BrowsePage() {
 
         const listingTypes: ListingResponse["listing_type"][] =
           activeTab === "Experiences"
-            ? ["tour", "safari"]
+            ? ["experience"]
             : activeTab === "Safaris"
               ? ["safari"]
               : activeTab === "Stays"

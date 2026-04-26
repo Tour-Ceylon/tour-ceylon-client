@@ -16,7 +16,7 @@ const navItems = [
   { label: "Experiences", path: "/browse?tab=experiences" },
   { label: "Safaris", path: "/browse?tab=safaris" },
   { label: "Transport", path: "/browse?tab=transport" },
-  { label: "Guides", path: "/browse?tab=guides" },
+  // { label: "Guides", path: "/browse?tab=guides" }, hide guides for now since we don't have any listings
 ];
 
 function HeaderContent() {
