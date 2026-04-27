@@ -8,6 +8,8 @@ async function handleRequest(req: NextRequest, props: { params: Promise<{ path: 
   const params = await props.params;
   const pathParts = params.path || [];
   const path = pathParts.join("/");
+  const originalUrl = req.nextUrl.pathname;
+  const hasTrailingSlash = originalUrl.endsWith("/");
   const searchParams = req.nextUrl.searchParams.toString();
   
   const getTargetUrl = (withSlash: boolean) => {
@@ -46,13 +48,13 @@ async function handleRequest(req: NextRequest, props: { params: Promise<{ path: 
   };
 
   try {
-    // Try the first request (as requested by frontend)
-    let response = await executeFetch(getTargetUrl(path.endsWith("/")));
+    // Try the first request (matching the original slash state)
+    let response = await executeFetch(getTargetUrl(hasTrailingSlash));
 
-    // If it fails with 404, 502, or 405, try the alternative slash version
-    if (response.status === 404 || response.status === 502 || response.status === 405) {
-      console.log(`[Proxy] Retrying with alternative slash...`);
-      const retryResponse = await executeFetch(getTargetUrl(!path.endsWith("/")));
+    // If it fails with 404, 502, 405, or if we got a 307 redirect (to avoid extra hops), try the alternative
+    if (response.status === 404 || response.status === 502 || response.status === 405 || response.status === 307) {
+      console.log(`[Proxy] Retrying with alternative slash (Status: ${response.status})...`);
+      const retryResponse = await executeFetch(getTargetUrl(!hasTrailingSlash));
       if (retryResponse.ok) {
         response = retryResponse;
       }
