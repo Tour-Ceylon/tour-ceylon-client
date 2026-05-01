@@ -345,3 +345,27 @@ export interface AuthResponse {
   message: string;
   user_exists?: boolean;
 }
+
+
+
+//Whishlist Types
+// Wishlist Types
+export type WishlistItemType = "package" | "listing";
+
+export interface WishlistToggleRequest {
+  item_id: string;
+  item_type: WishlistItemType;
+}
+
+export interface WishlistToggleResponse {
+  status: "added" | "removed";
+}
+
+export interface WishlistStatusResponse {
+  is_wishlisted: boolean;
+}
+
+export interface FullWishlistResponse {
+  packages: PackageResponse[];
+  listings: ListingResponse[];
+}

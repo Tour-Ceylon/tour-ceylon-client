@@ -48,11 +48,15 @@ import {
   normalizeListing,
 } from "@/lib/mappers/listings";
 
+import { useWishlist } from "@/context/WishlistContext";
+
+
 export function DetailPage() {
   const params = useParams();
   const id = params?.id as string;
   const router = useRouter();
-  const { addToCart, cart, addToShortlist, shortlist } = useTrip();
+  const { addToCart, cart } = useTrip();
+  const { isWishlisted, toggleWishlistItem } = useWishlist();
 
   const [listing, setListing] = useState<ListingResponse | null>(null);
   const [reviews, setReviews] = useState<GuestReviewResponse[]>([]);
@@ -196,9 +200,10 @@ export function DetailPage() {
   }, [activeAddOns, hotelRoomOptions]);
 
   const inCart = tripItem ? cart.some((item) => item.id === tripItem.id) : false;
-  const isSaved = tripItem
-    ? shortlist.some((item) => item.id === tripItem.id)
-    : false;
+
+  const wishlistType = "listing";
+  const isSaved = tripItem ? isWishlisted(tripItem.id, wishlistType) : false;
+
 
   useEffect(() => {
     if (!normalizedListing) {
@@ -889,16 +894,18 @@ export function DetailPage() {
             </button>
 
             <button
-              onClick={() => addToShortlist(tripItem)}
-              disabled={isSaved}
+              onClick={() => {
+                if (!tripItem) return;
+                void toggleWishlistItem(tripItem.id, wishlistType);
+              }}
               className={`w-full py-3 rounded-xl border flex items-center justify-center gap-2 ${
                 isSaved
                   ? "border-primary text-primary"
                   : "border-border hover:bg-muted"
               }`}
             >
-              <Heart className="w-4 h-4" />
-              {isSaved ? "Saved" : "Save to shortlist"}
+              <Heart className="w-4 h-4" fill={isSaved ? "currentColor" : "none"} />
+              {isSaved ? "Saved" : "Save to wishlist"}
             </button>
             
             {(normalizedListing.includes.length > 0 || listingExcludes.length > 0) && (

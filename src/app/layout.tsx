@@ -5,6 +5,7 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { AuthSync } from "@/components/AuthSync";
 import { ApiTokenProvider } from "@/components/ApiTokenProvider";
 import { AuthModalProvider } from "@/components/auth/AuthModalProvider";
+import { WishlistProvider } from "@/context/WishlistContext";
 
 export const metadata: Metadata = {
   title: "Travel Ready Tours - Plan Sri Lanka with Confidence",
@@ -26,9 +27,11 @@ export default function RootLayout({
         <body>
           <TripProvider>
             <AuthModalProvider>
-              <ApiTokenProvider />
-              <AuthSync />
-              {children}
+              <WishlistProvider>
+                <ApiTokenProvider />
+                <AuthSync />
+                {children}
+              </WishlistProvider>
             </AuthModalProvider>
           </TripProvider>
         </body>

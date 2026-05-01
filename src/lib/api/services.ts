@@ -10,7 +10,10 @@ import type {
   ListingsPaginatedResponse,
   PackageResponse,
   ReviewMetricResponse,
-  RoomResponse,
+  FullWishlistResponse,
+  WishlistItemType,
+  WishlistStatusResponse,
+  WishlistToggleResponse,
   SendVerificationRequest,
   VerifyCodeRequest,
   VerifyUsernameRequest,
@@ -99,5 +102,43 @@ export async function verifyCode(
   return apiRequest<AuthResponse>("/auth/verify-code", {
     method: "POST",
     body: JSON.stringify(payload),
+  });
+}
+
+
+//wishlist services
+export async function getWishlist(): Promise<FullWishlistResponse> {
+  return apiRequest<FullWishlistResponse>("/wishlist", {
+    method: "GET",
+    requiresAuth: true,
+  });
+}
+
+export async function getWishlistStatus(
+  itemId: string,
+  itemType: WishlistItemType
+): Promise<WishlistStatusResponse> {
+  const params = new URLSearchParams({
+    item_id: itemId,
+    item_type: itemType,
+  });
+
+  return apiRequest<WishlistStatusResponse>(`/wishlist/status?${params.toString()}`, {
+    method: "GET",
+    requiresAuth: true,
+  });
+}
+
+export async function toggleWishlist(
+  itemId: string,
+  itemType: WishlistItemType
+): Promise<WishlistToggleResponse> {
+  return apiRequest<WishlistToggleResponse>("/wishlist/toggle", {
+    method: "POST",
+    requiresAuth: true,
+    body: JSON.stringify({
+      item_id: itemId,
+      item_type: itemType,
+    }),
   });
 }

@@ -5,6 +5,8 @@ import { TripItem, useTrip } from "@/context/TripContext";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { PolicyChips } from "./PolicyChips";
 import { ImageWithFallback } from "./figma/ImageWithFallback";
+import { useWishlist } from "@/context/WishlistContext";
+import { mapFrontendTypeToWishlistType } from "@/lib/wishlist";
 
 interface ResultCardProps {
   item: TripItem;
@@ -25,9 +27,15 @@ export function ResultCard({
   policies = [],
   onClick,
 }: ResultCardProps) {
-  const { addToShortlist, shortlist, addToCart, cart } = useTrip();
-  const isSaved = shortlist.some((s) => s.id === item.id);
+  // const { addToShortlist, shortlist, addToCart, cart } = useTrip();
+  // const isSaved = shortlist.some((s) => s.id === item.id);
+  
+  const { addToCart, cart } = useTrip();
+  const { isWishlisted, toggleWishlistItem } = useWishlist();
   const inCart = cart.some((c) => c.id === item.id);
+
+  const wishlistType = mapFrontendTypeToWishlistType(item.type);
+  const isSaved = isWishlisted(item.id, wishlistType);
 
   return (
     <div
@@ -43,10 +51,12 @@ export function ResultCard({
         <button
           onClick={(e) => {
             e.stopPropagation();
-            addToShortlist(item);
+            void toggleWishlistItem(item.id, wishlistType);
           }}
           className={`absolute top-3 right-3 p-2 rounded-full transition-colors ${
-            isSaved ? "bg-primary text-primary-foreground" : "bg-white/90 text-foreground/60 hover:text-primary"
+            isSaved
+              ? "bg-primary text-primary-foreground"
+              : "bg-white/90 text-foreground/60 hover:text-primary"
           }`}
         >
           <Heart className="w-4 h-4" fill={isSaved ? "currentColor" : "none"} />
