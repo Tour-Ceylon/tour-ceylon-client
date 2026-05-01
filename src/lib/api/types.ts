@@ -345,3 +345,33 @@ export interface AuthResponse {
   message: string;
   user_exists?: boolean;
 }
+
+// Booking Inquiry Types
+export interface BookingInquiryRequest {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  nationality?: string;
+  emergencyContact?: string;
+  numberOfTravelers: number;
+  specialRequests?: string;
+  cartItems: Array<{
+    listingId: string;
+    title: string;
+    travelDate?: string;
+    travelCount: number;
+    price: number;
+    baseCurrency: string;
+  }>;
+  subtotal: number;
+  total: number;
+  currency: string;
+}
+
+export interface BookingInquiryResponse {
+  id: string;
+  reference: string;
+  createdAt: string;
+  status: "pending_contact";
+}
