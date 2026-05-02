@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { useAuth, useSignUp } from "@clerk/nextjs";
+import { useAuth, useSignUp, useClerk } from "@clerk/nextjs";
 import { useTrip } from "@/context/TripContext";
 import { getAuthSyncErrorMessage, syncAuthenticatedUserWithRetry } from "@/lib/auth/auth-completion";
 import { finalizeClientSignUp, getSafeRedirectTarget } from "@/lib/auth/clerk-flow";
@@ -80,9 +80,12 @@ function buildUsernameCandidate({
   return `${base.slice(0, 20)}_${suffix}`;
 }
 
-export default function SignUpPage() {
+import { Suspense } from "react";
+
+function SignUpContent() {
   const { isLoaded, isSignedIn } = useAuth();
   const { signUp } = useSignUp();
+  const { setActive } = useClerk();
   const { setBackendUserId } = useTrip();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -296,7 +299,6 @@ export default function SignUpPage() {
               finalizedDestination = getSafeRedirectTarget(to);
             },
             signUp,
-            taskBasePath: "/sign-up",
           });
           await completeAuthentication(finalizedDestination);
           return;
@@ -310,7 +312,6 @@ export default function SignUpPage() {
       router.replace(nextStep);
       return;
 
-      setMessage("Sign-up could not be completed. Please try again.");
     } catch (error: unknown) {
       console.error("[auth][sign-up] email sign-up create failed", error);
       const firstCode = getFirstClerkErrorCode(error);
@@ -544,5 +545,13 @@ export default function SignUpPage() {
         </p>
       </div>
     </div>
+  );
+}
+
+export default function SignUpPage() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <SignUpContent />
+    </Suspense>
   );
 }

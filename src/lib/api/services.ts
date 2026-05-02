@@ -10,7 +10,6 @@ import type {
   ListingsPaginatedResponse,
   PackageResponse,
   ReviewMetricResponse,
-  RoomResponse,
   SendVerificationRequest,
   VerifyCodeRequest,
   VerifyUsernameRequest,
@@ -19,7 +18,7 @@ import type {
 export async function searchListings(
   payload: ListingSearchRequest
 ): Promise<ListingsPaginatedResponse> {
-  return apiRequest<ListingsPaginatedResponse>("/listings/search", {
+  return apiRequest<ListingsPaginatedResponse>("/listings/search/", {
     method: "POST",
     body: JSON.stringify(payload),
   });
@@ -27,10 +26,10 @@ export async function searchListings(
 
 export async function getListingById(listingId: string): Promise<ListingResponse> {
   try {
-    return await apiRequest<ListingResponse>(`/listings/${listingId}`);
+    return await apiRequest<ListingResponse>(`/listings/${listingId}/`);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
-      return apiRequest<ListingResponse>(`/listings/id/${listingId}`);
+      return apiRequest<ListingResponse>(`/listings/id/${listingId}/`);
     }
     throw error;
   }
@@ -39,19 +38,19 @@ export async function getListingById(listingId: string): Promise<ListingResponse
 export async function getGuestReviewsByListing(
   listingId: string
 ): Promise<GuestReviewResponse[]> {
-  return apiRequest<GuestReviewResponse[]>(`/guest-reviews/listing/${listingId}`);
+  return apiRequest<GuestReviewResponse[]>(`/guest-reviews/listing/${listingId}/`);
 }
 
 export async function getReviewMetricsByListing(
   listingId: string
 ): Promise<ReviewMetricResponse[]> {
-  return apiRequest<ReviewMetricResponse[]>(`/review-metrics/listing/${listingId}`);
+  return apiRequest<ReviewMetricResponse[]>(`/review-metrics/listing/${listingId}/`);
 }
 
 export async function getListingAddOnsByListing(
   listingId: string
 ): Promise<ListingAddOnResponse[]> {
-  return apiRequest<ListingAddOnResponse[]>(`/listing-addons/listing/${listingId}`);
+  return apiRequest<ListingAddOnResponse[]>(`/listing-addons/listing/${listingId}/`);
 }
 
 export async function createBooking(
@@ -71,14 +70,14 @@ export async function getClientPackages(): Promise<PackageResponse[]> {
 export async function getClientPackageById(
   packageId: string
 ): Promise<PackageResponse> {
-  return apiRequest<PackageResponse>(`/packages/${packageId}`);
+  return apiRequest<PackageResponse>(`/packages/${packageId}/`);
 }
 
 // Manual Auth Services
 export async function verifyUsername(
   payload: VerifyUsernameRequest
 ): Promise<AuthResponse> {
-  return apiRequest<AuthResponse>("/auth/verify-username", {
+  return apiRequest<AuthResponse>("/auth/verify-username/", {
     method: "POST",
     body: JSON.stringify(payload),
   });
@@ -87,7 +86,7 @@ export async function verifyUsername(
 export async function sendVerificationCode(
   payload: SendVerificationRequest
 ): Promise<AuthResponse> {
-  return apiRequest<AuthResponse>("/auth/send-verification", {
+  return apiRequest<AuthResponse>("/auth/send-verification/", {
     method: "POST",
     body: JSON.stringify(payload),
   });
@@ -96,7 +95,7 @@ export async function sendVerificationCode(
 export async function verifyCode(
   payload: VerifyCodeRequest
 ): Promise<AuthResponse> {
-  return apiRequest<AuthResponse>("/auth/verify-code", {
+  return apiRequest<AuthResponse>("/auth/verify-code/", {
     method: "POST",
     body: JSON.stringify(payload),
   });

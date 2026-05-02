@@ -24,14 +24,7 @@ export function setApiAuthTokenProvider(provider: ApiTokenProvider | null) {
 }
 
 function getApiBaseUrl() {
-  const rawBase = process.env.NEXT_PUBLIC_API_BASE_URL;
-
-  if (!rawBase) {
-    throw new ApiError(500, "Missing NEXT_PUBLIC_API_BASE_URL. Configure the client API base URL.");
-  }
-
-  const trimmed = rawBase.replace(/\/$/, "");
-  return trimmed.endsWith("/api/v1") ? trimmed : `${trimmed}/api/v1`;
+  return "/api/v1";
 }
 
 function normalizeDetail(payload: unknown): ApiErrorDetail {
