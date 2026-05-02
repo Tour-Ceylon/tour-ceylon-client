@@ -28,16 +28,16 @@ export function ConfirmationPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 md:py-16">
       <div className="text-center mb-10">
-        <div className="w-16 h-16 rounded-full bg-green-100 flex items-center justify-center mx-auto mb-4">
-          <CheckCircle className="w-8 h-8 text-green-600" />
+        <div className="w-16 h-16 rounded-full bg-blue-100 flex items-center justify-center mx-auto mb-4">
+          <CheckCircle className="w-8 h-8 text-blue-600" />
         </div>
-        <h1 style={{ fontSize: "1.75rem", fontWeight: 600 }}>Booking confirmed</h1>
+        <h1 style={{ fontSize: "1.75rem", fontWeight: 600 }}>Booking request received</h1>
         <p className="text-muted-foreground mt-2" style={{ fontSize: "0.9375rem" }}>
-          Backend bookings were created with status pending payment.
+          Your booking request has been received. Our team will contact you shortly to confirm availability and next steps.
         </p>
         <div className="inline-block mt-4 px-4 py-2 bg-muted rounded-xl">
           <span className="text-muted-foreground" style={{ fontSize: "0.8125rem" }}>
-            Booking reference:{" "}
+            Inquiry reference:{" "}
           </span>
           <span className="text-foreground" style={{ fontSize: "0.9375rem", fontWeight: 600 }}>
             {bookingConfirmation.reference}

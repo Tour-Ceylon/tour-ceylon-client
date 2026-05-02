@@ -2,24 +2,15 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useUser } from "@clerk/nextjs";
 import { useTrip } from "@/context/TripContext";
 import { Stepper } from "@/components/Stepper";
-import { ArrowRight, ArrowLeft, CreditCard, ShieldCheck } from "lucide-react";
-import { ExpiryPicker } from "@/components/ExpiryPicker";
-import { createBooking } from "@/lib/api/services";
+import { ArrowRight, ArrowLeft, ShieldCheck } from "lucide-react";
+import { createBookingInquiry } from "@/lib/api/services";
 import { formatCurrency } from "@/lib/mappers/listings";
-import type { BookingResponse } from "@/lib/api/types";
-import { useAuthModal } from "@/components/auth/AuthModalProvider";
-
-function toMinor(value: number): number {
-  return Math.round(value * 100);
-}
+import type { BookingInquiryResponse } from "@/lib/api/types";
 
 export function CheckoutPage() {
   const router = useRouter();
-  const { isSignedIn } = useUser();
-  const { openAuthModal } = useAuthModal();
   const {
     cart,
     clearCart,
@@ -27,8 +18,6 @@ export function CheckoutPage() {
     travelers,
     setBookingConfirmation,
   } = useTrip();
-  const [step, setStep] = useState<"info" | "payment">("info");
-  const [expiry, setExpiry] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -45,28 +34,24 @@ export function CheckoutPage() {
     email: "",
     phone: "",
     nationality: "",
-    passport: "",
-    emergency: "",
+    emergencyContact: "",
+    numberOfTravelers: travelers || 1,
+    specialRequests: "",
   });
-  const [agreed, setAgreed] = useState(false);
-  const [payMethod, setPayMethod] = useState("card");
 
-  const handleChange = (field: string, value: string) => {
+  const handleChange = (field: string, value: string | number) => {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const submitBookings = async () => {
-    // Checkout submit is a protected action - require authentication
-    if (!isSignedIn) {
-      openAuthModal({
-        mode: "sign-in",
-        redirectTo: window.location.pathname + window.location.search,
-      });
+  const submitBookingInquiry = async () => {
+    if (cart.length === 0) {
+      setSubmitError("Your cart is empty.");
       return;
     }
 
-    if (cart.length === 0) {
-      setSubmitError("Your cart is empty.");
+    // Basic form validation
+    if (!form.firstName || !form.lastName || !form.email || !form.phone) {
+      setSubmitError("Please fill in all required fields.");
       return;
     }
 
@@ -74,46 +59,47 @@ export function CheckoutPage() {
     setSubmitError(null);
 
     try {
-      const createdBookings = await Promise.all(
-        cart.map((item) => {
-          const travelDate = item.travelDate || `${dates.start}T09:00:00`;
-          const travelCount = item.travelCount || travelers;
-          const unitPriceMinor = item.unitPriceMinor ?? toMinor(item.price);
-          const totalPriceMinor = unitPriceMinor * travelCount;
-          const listingId = item.listingId || item.id;
+      const cartItems = cart.map((item) => ({
+        listingId: item.listingId || item.id,
+        title: item.title,
+        travelDate: item.travelDate || `${dates.start}T09:00:00`,
+        travelCount: item.travelCount || travelers || 1,
+        price: item.price,
+        baseCurrency: item.baseCurrency,
+      }));
 
-          return createBooking({
-            listing_id: listingId,
-            travel_date: travelDate,
-            travel_count: travelCount,
-            unit_price_minor: unitPriceMinor,
-            total_price_minor: totalPriceMinor,
-            status: "pending_payment",
-          });
-        })
-      );
+      const inquiryResponse = await createBookingInquiry({
+        firstName: form.firstName,
+        lastName: form.lastName,
+        email: form.email,
+        phone: form.phone,
+        nationality: form.nationality || undefined,
+        emergencyContact: form.emergencyContact || undefined,
+        numberOfTravelers: form.numberOfTravelers,
+        specialRequests: form.specialRequests || undefined,
+        cartItems,
+        subtotal,
+        total,
+        currency: summaryCurrency || "USD",
+      });
 
-      const reference = `LV-${createdBookings[0].id.slice(0, 8).toUpperCase()}`;
       setBookingConfirmation({
-        reference,
-        createdAt: new Date().toISOString(),
-        items: createdBookings.map((booking: BookingResponse) => {
-          const cartItem = cart.find((item) => (item.listingId || item.id) === booking.listing_id);
-          return {
-            bookingId: booking.id,
-            listingId: booking.listing_id,
-            title: cartItem?.title || booking.listing_id,
-            status: booking.status,
-            totalPriceMinor: booking.total_price_minor,
-            travelDate: booking.travel_date,
-          };
-        }),
+        reference: inquiryResponse.reference,
+        createdAt: inquiryResponse.createdAt,
+        items: cartItems.map((item) => ({
+          bookingId: inquiryResponse.id,
+          listingId: item.listingId,
+          title: item.title,
+          status: "pending_payment",
+          totalPriceMinor: Math.round(item.price * item.travelCount * 100),
+          travelDate: item.travelDate,
+        })),
       });
 
       clearCart();
       router.push("/confirmation");
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Failed to create booking");
+      setSubmitError(err instanceof Error ? err.message : "Failed to submit booking inquiry");
     } finally {
       setIsSubmitting(false);
     }
@@ -121,218 +107,185 @@ export function CheckoutPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
-      <Stepper current={step === "info" ? 1 : 2} />
+      <Stepper current={1} />
 
       <div className="max-w-2xl mx-auto mt-8">
-        {step === "info" ? (
-          <>
-            <h1 className="mb-2" style={{ fontSize: "1.5rem", fontWeight: 600 }}>
-              Traveler information
-            </h1>
-            <p className="text-muted-foreground mb-8" style={{ fontSize: "0.9375rem" }}>
-              Please provide your details for the booking
-            </p>
+        <h1 className="mb-2" style={{ fontSize: "1.5rem", fontWeight: 600 }}>
+          Traveler Information
+        </h1>
+        <p className="text-muted-foreground mb-8" style={{ fontSize: "0.9375rem" }}>
+          Please provide your details for the booking request
+        </p>
 
-            <div className="bg-white rounded-2xl border border-border p-6 space-y-5">
-              <div className="grid sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
-                    First name
-                  </label>
-                  <input
-                    type="text"
-                    value={form.firstName}
-                    onChange={(e) => handleChange("firstName", e.target.value)}
-                    placeholder="As on passport"
-                    className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
-                  />
-                </div>
-                <div>
-                  <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
-                    Last name
-                  </label>
-                  <input
-                    type="text"
-                    value={form.lastName}
-                    onChange={(e) => handleChange("lastName", e.target.value)}
-                    placeholder="As on passport"
-                    className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
-                  Email address
-                </label>
-                <input
-                  type="email"
-                  value={form.email}
-                  onChange={(e) => handleChange("email", e.target.value)}
-                  placeholder="you@example.com"
-                  className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
-                />
-              </div>
-            </div>
-
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => router.push("/cart")}
-                className="flex-1 py-3 rounded-xl border border-border hover:bg-muted flex items-center justify-center gap-2"
-              >
-                <ArrowLeft className="w-4 h-4" /> Back to cart
-              </button>
-              <button
-                onClick={() => setStep("payment")}
-                className="flex-1 py-3 rounded-xl bg-primary text-primary-foreground flex items-center justify-center gap-2"
-              >
-                Continue to payment <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          </>
-        ) : (
-          <>
-            <h1 className="mb-2" style={{ fontSize: "1.5rem", fontWeight: 600 }}>
-              Payment
-            </h1>
-            <p className="text-muted-foreground mb-8" style={{ fontSize: "0.9375rem" }}>
-              Payment UI is frontend-only for now. Confirming will create real backend bookings.
-            </p>
-
-            <div className="bg-white rounded-2xl border border-border p-6 space-y-6">
-              <div>
-                <label className="block mb-3" style={{ fontSize: "0.875rem" }}>
-                  Payment method
-                </label>
-                <div className="grid grid-cols-3 gap-2">
-                  {[
-                    { id: "card", label: "Credit Card", icon: CreditCard },
-                    { id: "paypal", label: "PayPal", icon: ShieldCheck },
-                    { id: "apple", label: "Apple Pay", icon: ShieldCheck },
-                  ].map((method) => (
-                    <button
-                      key={method.id}
-                      onClick={() => setPayMethod(method.id)}
-                      className={`p-3 rounded-xl border text-center transition-colors ${
-                        payMethod === method.id
-                          ? "border-primary bg-secondary text-primary"
-                          : "border-border hover:bg-muted"
-                      }`}
-                      style={{ fontSize: "0.8125rem" }}
-                    >
-                      <method.icon className="w-5 h-5 mx-auto mb-1" />
-                      {method.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {payMethod === "card" && (
-                <div className="space-y-4">
-                  <div>
-                    <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
-                      Card number
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="1234 5678 9012 3456"
-                      className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
-                        Expiry
-                      </label>
-                      <ExpiryPicker value={expiry} onChange={setExpiry} />
-                    </div>
-                    <div>
-                      <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
-                        CVC
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="123"
-                        className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
-                      />
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <div className="bg-muted rounded-xl p-4 space-y-2" style={{ fontSize: "0.875rem" }}>
-                <div className="flex justify-between">
-                  <span>Currency</span>
-                  <span>{summaryCurrency && !hasMixedCurrencies ? summaryCurrency : "Mixed"}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Subtotal</span>
-                  <span>
-                    {summaryCurrency && !hasMixedCurrencies
-                      ? formatCurrency(subtotal, summaryCurrency)
-                      : "Mixed currencies"}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span>Taxes & fees</span>
-                  <span>
-                    {summaryCurrency && !hasMixedCurrencies
-                      ? formatCurrency(taxes, summaryCurrency)
-                      : "Calculated at checkout"}
-                  </span>
-                </div>
-                <div className="flex justify-between border-t border-border pt-2" style={{ fontWeight: 600 }}>
-                  <span>Total</span>
-                  <span className="text-primary">
-                    {summaryCurrency && !hasMixedCurrencies
-                      ? formatCurrency(total, summaryCurrency)
-                      : "Mixed currencies"}
-                  </span>
-                </div>
-              </div>
-
-              {submitError && (
-                <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-destructive" style={{ fontSize: "0.8125rem" }}>
-                  {submitError}
-                </div>
-              )}
-
-              <label className="flex items-start gap-3 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={agreed}
-                  onChange={(e) => setAgreed(e.target.checked)}
-                  className="mt-1 w-4 h-4 rounded accent-primary"
-                />
-                <span className="text-muted-foreground" style={{ fontSize: "0.8125rem" }}>
-                  I agree to the cancellation and refund policies for all items in my trip.
-                </span>
+        <div className="bg-white rounded-2xl border border-border p-6 space-y-5">
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
+                First name <span className="text-red-500">*</span>
               </label>
+              <input
+                type="text"
+                value={form.firstName}
+                onChange={(e) => handleChange("firstName", e.target.value)}
+                placeholder="As on passport"
+                className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+              />
             </div>
+            <div>
+              <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
+                Last name <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="text"
+                value={form.lastName}
+                onChange={(e) => handleChange("lastName", e.target.value)}
+                placeholder="As on passport"
+                className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+              />
+            </div>
+          </div>
 
-            <div className="flex gap-3 mt-6">
-              <button
-                onClick={() => setStep("info")}
-                className="flex-1 py-3 rounded-xl border border-border hover:bg-muted flex items-center justify-center gap-2"
-              >
-                <ArrowLeft className="w-4 h-4" /> Back
-              </button>
-              <button
-                onClick={submitBookings}
-                disabled={!agreed || isSubmitting}
-                className={`flex-1 py-3.5 rounded-xl flex items-center justify-center gap-2 transition-colors ${
-                  agreed && !isSubmitting
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted text-muted-foreground cursor-not-allowed"
-                }`}
-                style={{ fontWeight: 500 }}
-              >
-                <ShieldCheck className="w-4 h-4" />
-                {isSubmitting ? "Creating booking..." : "Confirm booking"}
-              </button>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
+                Email address <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="email"
+                value={form.email}
+                onChange={(e) => handleChange("email", e.target.value)}
+                placeholder="you@example.com"
+                className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+              />
             </div>
-          </>
+            <div>
+              <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
+                Phone number <span className="text-red-500">*</span>
+              </label>
+              <input
+                type="tel"
+                value={form.phone}
+                onChange={(e) => handleChange("phone", e.target.value)}
+                placeholder="+1 234 567 8900"
+                className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+              />
+            </div>
+          </div>
+
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
+                Nationality
+              </label>
+              <input
+                type="text"
+                value={form.nationality}
+                onChange={(e) => handleChange("nationality", e.target.value)}
+                placeholder="e.g., American, British"
+                className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+              />
+            </div>
+            <div>
+              <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
+                Number of travelers
+              </label>
+              <input
+                type="number"
+                min="1"
+                max="20"
+                value={form.numberOfTravelers}
+                onChange={(e) => handleChange("numberOfTravelers", parseInt(e.target.value) || 1)}
+                className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
+              Emergency contact
+            </label>
+            <input
+              type="text"
+              value={form.emergencyContact}
+              onChange={(e) => handleChange("emergencyContact", e.target.value)}
+              placeholder="Name and phone number"
+              className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+            />
+          </div>
+
+          <div>
+            <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
+              Special requests or notes
+            </label>
+            <textarea
+              value={form.specialRequests}
+              onChange={(e) => handleChange("specialRequests", e.target.value)}
+              placeholder="Dietary requirements, accessibility needs, etc."
+              rows={3}
+              className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary resize-none"
+            />
+          </div>
+        </div>
+
+        {/* Pricing Summary */}
+        <div className="bg-muted rounded-xl p-4 mt-6 space-y-2" style={{ fontSize: "0.875rem" }}>
+          <div className="flex justify-between">
+            <span>Currency</span>
+            <span>{summaryCurrency && !hasMixedCurrencies ? summaryCurrency : "Mixed"}</span>
+          </div>
+          <div className="flex justify-between">
+            <span>Subtotal</span>
+            <span>
+              {summaryCurrency && !hasMixedCurrencies
+                ? formatCurrency(subtotal, summaryCurrency)
+                : "Mixed currencies"}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span>Taxes & fees</span>
+            <span>
+              {summaryCurrency && !hasMixedCurrencies
+                ? formatCurrency(taxes, summaryCurrency)
+                : "Calculated later"}
+            </span>
+          </div>
+          <div className="flex justify-between border-t border-border pt-2" style={{ fontWeight: 600 }}>
+            <span>Total</span>
+            <span className="text-primary">
+              {summaryCurrency && !hasMixedCurrencies
+                ? formatCurrency(total, summaryCurrency)
+                : "Mixed currencies"}
+            </span>
+          </div>
+        </div>
+
+        {submitError && (
+          <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-destructive mt-4" style={{ fontSize: "0.8125rem" }}>
+            {submitError}
+          </div>
         )}
+
+        <div className="flex gap-3 mt-6">
+          <button
+            onClick={() => router.push("/cart")}
+            className="flex-1 py-3 rounded-xl border border-border hover:bg-muted flex items-center justify-center gap-2"
+          >
+            <ArrowLeft className="w-4 h-4" /> Back to cart
+          </button>
+          <button
+            onClick={submitBookingInquiry}
+            disabled={isSubmitting}
+            className={`flex-1 py-3.5 rounded-xl flex items-center justify-center gap-2 transition-colors ${
+              !isSubmitting
+                ? "bg-primary text-primary-foreground"
+                : "bg-muted text-muted-foreground cursor-not-allowed"
+            }`}
+            style={{ fontWeight: 500 }}
+          >
+            <ShieldCheck className="w-4 h-4" />
+            {isSubmitting ? "Submitting request..." : "Submit booking request"}
+          </button>
+        </div>
       </div>
     </div>
   );
