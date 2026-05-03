@@ -1,0 +1,428 @@
+export type UserRole = "admin" | "tourist" | "support";
+export type ListingType = "hotel" | "tour" | "safari" | "transfer" | "experience";
+export type CurrencyCode = "LKR" | "USD" | "EUR" | "GBP" | "AUD" | "INR" | "CNY";
+export type BookingUnit =
+  | "per_person"
+  | "per_group"
+  | "per_vehicle"
+  | "per_room"
+  | "per_day"
+  | "per_seat"
+  | "per_package";
+export type BookingStatus =
+  | "pending_payment"
+  | "confirmed"
+  | "cancelled"
+  | "completed";
+
+export interface UserResponse {
+  id: string;
+  email: string;
+  full_name: string;
+  country: string | null;
+  role: UserRole;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ListingDestination {
+  id: string;
+  name: string;
+  destination_type: "city" | "airport" | "attraction" | string;
+  latitude: number;
+  longitude: number;
+}
+
+export interface HotelDetailResponse {
+  id: string;
+  property_type: string | null;
+  star_rating: number | null;
+  check_in_time: string | null;
+  check_out_time: string | null;
+  child_policy: string | null;
+  property_name: string | null;
+  short_location: string | null;
+  address_line_1: string | null;
+  address_line_2: string | null;
+  city: string | null;
+  district: string | null;
+  postal_code: string | null;
+  contact_phone: string | null;
+  contact_email: string | null;
+  website: string | null;
+  google_map_url: string | null;
+  amenities: string[] | null;
+  languages_spoken: string[] | null;
+  room_count: number | null;
+  max_guest_capacity: number | null;
+  meal_plans: string[] | null;
+  parking_available: boolean | null;
+  wifi_available: boolean | null;
+  pets_allowed: boolean | null;
+  smoking_policy: string | null;
+  cancellation_policy: string | null;
+  extra_bed_policy: string | null;
+  check_in_notes: string | null;
+  check_out_notes: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface TourDetailResponse {
+  id: string;
+  duration_days: number | null;
+  route_summary: string | null;
+  meeting_point: string | null;
+  itinerary_highlights: string[] | null;
+  included_items: string[] | null;
+  excluded_items: string[] | null;
+  languages: string[] | null;
+  difficulty_level: string | null;
+  group_size_min: number | null;
+  group_size_max: number | null;
+  private_available: boolean | null;
+  pickup_available: boolean | null;
+  dropoff_available: boolean | null;
+  pickup_notes: string | null;
+  dropoff_notes: string | null;
+  start_time: string | null;
+  end_time: string | null;
+  cancellation_policy: string | null;
+  what_to_bring: string[] | null;
+  child_policy: string | null;
+  accessibility_info: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface SafariDetailResponse {
+  id: string;
+  national_park: string | null;
+  safari_type: string | null;
+  duration_minutes: number | null;
+  guide_included: boolean | null;
+  pickup_supported: boolean | null;
+  start_time: string | null;
+  end_time: string | null;
+  included_items: string[] | null;
+  excluded_items: string[] | null;
+  languages: string[] | null;
+  difficulty_level: string | null;
+  age_restriction: string | null;
+  private_available: boolean | null;
+  group_size_min: number | null;
+  group_size_max: number | null;
+  pickup_notes: string | null;
+  what_to_bring: string[] | null;
+  cancellation_policy: string | null;
+  accessibility_info: string | null;
+  best_season: string | null;
+  wildlife_highlights: string[] | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface TransferDetailResponse {
+  id: string;
+  origin_type: string | null;
+  destination_type: string | null;
+  vehicle_policy: string | null;
+  vehicle_types: string[] | null;
+  max_passengers: number | null;
+  max_luggage: number | null;
+  air_conditioned: boolean | null;
+  meet_and_greet_included: boolean | null;
+  child_seats_available: boolean | null;
+  pickup_instructions: string | null;
+  dropoff_instructions: string | null;
+  operating_start_time: string | null;
+  operating_end_time: string | null;
+  estimated_duration_minutes: number | null;
+  route_notes: string | null;
+  included_items: string[] | null;
+  excluded_items: string[] | null;
+  cancellation_policy: string | null;
+  waiting_time_policy: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface ActivityDetailResponse {
+  id: string;
+  activity_type: string | null;
+  duration_minutes: number | null;
+  meeting_point: string | null;
+  start_time: string | null;
+  end_time: string | null;
+  included_items: string[] | null;
+  excluded_items: string[] | null;
+  languages: string[] | null;
+  difficulty_level: string | null;
+  age_restriction: string | null;
+  private_available: boolean | null;
+  group_size_min: number | null;
+  group_size_max: number | null;
+  pickup_supported: boolean | null;
+  pickup_notes: string | null;
+  what_to_bring: string[] | null;
+  cancellation_policy: string | null;
+  accessibility_info: string | null;
+  highlights: string[] | null;
+  availability_notes: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface MediaSummary {
+  id: string;
+  url: string;
+  alt_text: string | null;
+}
+
+export interface MediaGalleryItem {
+  id: string;
+  url: string;
+  alt_text: string | null;
+  sort_order: number | null;
+  is_primary: boolean;
+  width: number | null;
+  height: number | null;
+  format: string | null;
+}
+
+export interface ListingVariantPricingResponse {
+  amount: number;
+  currency: CurrencyCode;
+  priority: number;
+}
+
+export interface ListingFromPriceResponse extends ListingVariantPricingResponse {
+  variant_id: string;
+  variant_name: string;
+  booking_unit: BookingUnit;
+}
+
+export interface ListingVariantResponse {
+  id: string;
+  name: string;
+  booking_unit: BookingUnit;
+  capacity_min: number | null;
+  capacity_max: number | null;
+  is_default: boolean;
+  pricing: ListingVariantPricingResponse | null;
+}
+
+export interface ListingResponse {
+  id: string;
+  listing_type: ListingType;
+  destination_id: string;
+  title: string;
+  description: string | null;
+  status: string;
+  destination: ListingDestination;
+  is_active: boolean;
+  slug: string;
+  latitude: number | null;
+  longitude: number | null;
+  base_currency: CurrencyCode;
+  hotel_detail: HotelDetailResponse | null;
+  tour_detail: TourDetailResponse | null;
+  safari_detail: SafariDetailResponse | null;
+  transfer_detail: TransferDetailResponse | null;
+  activity_detail: ActivityDetailResponse | null;
+  variants: ListingVariantResponse[];
+  from_price: ListingFromPriceResponse | null;
+  cover_image: MediaSummary | null;
+  gallery: MediaGalleryItem[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ListingSearchRequest {
+  listing_type?: ListingType;
+  title?: string;
+  destination_id?: string;
+  base_currency?: CurrencyCode;
+  is_active?: boolean;
+  page?: number;
+  per_page?: number;
+}
+
+export interface ListingsPaginatedResponse {
+  listings: ListingResponse[];
+  total: number;
+  page: number;
+  per_page: number;
+  total_pages: number;
+}
+
+export interface GuestReviewResponse {
+  id: string;
+  listing_id: string;
+  author: string;
+  quote: string;
+}
+
+export interface ReviewMetricResponse {
+  id: string;
+  listing_id: string;
+  label: string;
+  score: number;
+}
+
+export interface ListingAddOnResponse {
+  id: string;
+  listing_id: string;
+  room_id?: string | null;
+  name: string;
+  description?: string | null;
+  price: number;
+  base_currency: CurrencyCode;
+  is_active?: boolean;
+}
+
+export interface BookingCreateRequest {
+  listing_id: string;
+  travel_date: string;
+  travel_count: number;
+  unit_price_minor: number;
+  total_price_minor: number;
+  status: BookingStatus;
+}
+
+export interface BookingResponse {
+  id: string;
+  user_id: string;
+  listing_id: string;
+  travel_date: string;
+  travel_count: number;
+  unit_price_minor: number;
+  total_price_minor: number;
+  status: BookingStatus;
+  created_at: string;
+}
+
+export interface PackageItineraryDay {
+  day: number;
+  title: string;
+  description: string;
+}
+
+export interface PackageAddOnDetail {
+  id: string;
+  name: string;
+  description: string;
+  price: number;
+  category: string;
+}
+
+export interface PackageDestinationStop {
+  id?: string | null;
+  name: string;
+  order?: number | null;
+}
+
+export interface PackageQuickFacts {
+  airportTransferIncluded?: boolean;
+  boardBasis?: string | null;
+  hotelCategory?: string | null;
+  privateTour?: boolean;
+  bestFor: string[];
+  transportMode?: string | null;
+}
+
+export interface PackageDayAccommodation {
+  listingId?: string | null;
+  hotelName?: string | null;
+  roomType?: string | null;
+  mealBasis?: string | null;
+  note?: string | null;
+}
+
+export interface PackageDayMedia {
+  url: string;
+  altText?: string | null;
+}
+
+export interface PackageDayBlock {
+  id?: string | null;
+  type: "arrival" | "transfer" | "sightseeing" | "activity" | "safari" | "hotel" | "meal" | "leisure" | "departure" | "info";
+  title: string;
+  description?: string | null;
+  linkedListingId?: string | null;
+  linkedListingCategory?: "stay" | "tour" | "activity" | "transfer" | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  durationMinutes?: number | null;
+  fromLabel?: string | null;
+  toLabel?: string | null;
+  badges: string[];
+}
+
+export interface StructuredPackageDay {
+  day: number;
+  dateLabel?: string | null;
+  title: string;
+  destination?: string | null;
+  transferLabel?: string | null;
+  overview?: string | null;
+  accommodation: PackageDayAccommodation | null;
+  blocks: PackageDayBlock[];
+  media: PackageDayMedia[];
+}
+
+export interface PackageListingRef {
+  listingId: string;
+  listingCategory: "stay" | "tour" | "activity" | "transfer";
+  role: "overnight" | "transfer" | "activity" | "highlight";
+}
+
+export interface PackageResponse {
+  id: string;
+  name: string;
+  summary: string | null;
+  description: string;
+  duration: number;
+  nights: number | null;
+  route: string;
+  startLocation: string | null;
+  endLocation: string | null;
+  tripStyle: string | null;
+  basePrice: number;
+  image?: string | null;
+  category: string;
+  includes: string[];
+  exclusions: string[];
+  highlights: string[];
+  quickFacts: PackageQuickFacts;
+  destinations: PackageDestinationStop[];
+  itinerary: PackageItineraryDay[];
+  structuredItinerary: StructuredPackageDay[];
+  listingRefs: PackageListingRef[];
+  addOns: string[];
+  addOnDetails: PackageAddOnDetail[];
+  isActive: boolean;
+  cover_image: MediaSummary | null;
+  gallery: MediaGalleryItem[];
+}
+
+// Manual Auth Types
+export interface VerifyUsernameRequest {
+  email: string;
+}
+
+export interface SendVerificationRequest {
+  email: string;
+}
+
+export interface VerifyCodeRequest {
+  email: string;
+  code: string;
+}
+
+export interface AuthResponse {
+  success: boolean;
+  message: string;
+  user_exists?: boolean;
+}
