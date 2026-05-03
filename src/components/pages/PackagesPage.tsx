@@ -56,7 +56,10 @@ export function PackagesPage() {
         !searchQuery ||
         pkg.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         pkg.route.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        pkg.description.toLowerCase().includes(searchQuery.toLowerCase());
+        pkg.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (pkg.summary || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (pkg.destinationNames || []).some(d => d.toLowerCase().includes(searchQuery.toLowerCase())) ||
+        (pkg.highlights || []).some(h => h.toLowerCase().includes(searchQuery.toLowerCase()));
       return matchesCategory && matchesSearch;
     });
   }, [activeCategory, packages, searchQuery]);
@@ -66,6 +69,30 @@ export function PackagesPage() {
       
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-6 relative z-10">
+        {/* Search bar */}
+        <div className="relative mb-3">
+          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search packages by name, route or description…"
+            className="w-full pl-10 pr-4 py-3 rounded-xl border border-border bg-white text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+            style={{ fontSize: "0.875rem" }}
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery("")}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              aria-label="Clear search"
+              style={{ fontSize: "0.75rem" }}
+            >
+              ✕
+            </button>
+          )}
+        </div>
+
+        {/* Category chips */}
         <div className="bg-white rounded-2xl border border-border p-3 flex gap-2 overflow-x-auto">
           {categoryChips.map((category) => {
             const Icon = category.icon;
@@ -149,6 +176,14 @@ export function PackagesPage() {
                 </div>
 
                 <div className="p-5">
+                  {pkg.summary && (
+                    <p
+                      className="text-foreground font-medium mb-2 line-clamp-1"
+                      style={{ fontSize: "0.875rem" }}
+                    >
+                      {pkg.summary}
+                    </p>
+                  )}
                   <p
                     className="text-muted-foreground mb-3 line-clamp-2"
                     style={{ fontSize: "0.8125rem", lineHeight: 1.6 }}
@@ -156,12 +191,12 @@ export function PackagesPage() {
                     {pkg.description}
                   </p>
 
-                  <div className="flex items-center gap-3 mb-4 flex-wrap">
+                  <div className="flex items-center gap-3 mb-3 flex-wrap">
                     <span
-                      className="flex items-center gap-1 text-muted-foreground"
+                      className="flex items-center gap-1 text-primary font-medium"
                       style={{ fontSize: "0.8125rem" }}
                     >
-                      <Calendar className="w-3.5 h-3.5" /> {pkg.durationLabel}
+                      <Calendar className="w-3.5 h-3.5" /> {pkg.durationLabel} {pkg.nightsLabel ? `/ ${pkg.nightsLabel}` : ""}
                     </span>
                     <span
                       className="flex items-center gap-1 text-muted-foreground"
@@ -171,24 +206,30 @@ export function PackagesPage() {
                     </span>
                   </div>
 
+                  {pkg.destinationNames.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5 mb-4">
+                      {pkg.destinationNames.slice(0, 3).map((name) => (
+                        <span
+                          key={name}
+                          className="px-2 py-0.5 bg-primary/10 text-primary rounded-full font-medium"
+                          style={{ fontSize: "0.6875rem" }}
+                        >
+                          {name}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   <div className="flex flex-wrap gap-1.5 mb-4">
-                    {pkg.includes.slice(0, 3).map((includeItem) => (
+                    {pkg.highlights.slice(0, 3).map((highlight) => (
                       <span
-                        key={includeItem}
+                        key={highlight}
                         className="px-2 py-0.5 bg-secondary text-secondary-foreground rounded-full"
                         style={{ fontSize: "0.6875rem" }}
                       >
-                        {includeItem}
+                        {highlight}
                       </span>
                     ))}
-                    {pkg.includes.length > 3 && (
-                      <span
-                        className="px-2 py-0.5 bg-muted text-muted-foreground rounded-full"
-                        style={{ fontSize: "0.6875rem" }}
-                      >
-                        +{pkg.includes.length - 3} more
-                      </span>
-                    )}
                   </div>
 
                   <div className="flex items-center justify-between pt-4 border-t border-border">
