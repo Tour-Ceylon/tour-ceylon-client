@@ -2,7 +2,6 @@
 
 import { useState, useRef, useEffect } from "react";
 import { DayPicker } from "react-day-picker";
-import { format, parse, isValid } from "date-fns";
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 
 interface DatePickerProps {
@@ -16,8 +15,19 @@ export function DatePicker({ value, onChange, placeholder = "Select date", minDa
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const selected = value ? parse(value, "yyyy-MM-dd", new Date()) : undefined;
-  const displayValue = selected && isValid(selected) ? format(selected, "MMM d, yyyy") : "";
+  let selected: Date | undefined = undefined;
+  let displayValue = "";
+
+  if (value) {
+    const [year, month, day] = value.split('-');
+    if (year && month && day) {
+      selected = new Date(parseInt(year), parseInt(month) - 1, parseInt(day), 12, 0, 0);
+      if (!isNaN(selected.getTime())) {
+        const monthStr = selected.toLocaleString('en-US', { month: 'short' });
+        displayValue = `${monthStr} ${selected.getDate()}, ${selected.getFullYear()}`;
+      }
+    }
+  }
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -52,7 +62,10 @@ export function DatePicker({ value, onChange, placeholder = "Select date", minDa
             selected={selected}
             onSelect={(day) => {
               if (day) {
-                onChange(format(day, "yyyy-MM-dd"));
+                const yyyy = day.getFullYear();
+                const MM = String(day.getMonth() + 1).padStart(2, '0');
+                const dd = String(day.getDate()).padStart(2, '0');
+                onChange(`${yyyy}-${MM}-${dd}`);
               }
               setOpen(false);
             }}
