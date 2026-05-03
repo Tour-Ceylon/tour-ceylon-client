@@ -66,6 +66,7 @@ interface TripState {
   removeFromShortlist: (id: string) => void;
   addToCart: (item: TripItem) => void;
   removeFromCart: (id: string) => void;
+  reorderCart: (activeId: string, overId: string) => void;
   clearCart: () => void;
   setBackendUserId: (id: string | null) => void;
   setBookingConfirmation: (state: BookingConfirmationState | null) => void;
@@ -120,6 +121,20 @@ export function TripProvider({ children }: { children: ReactNode }) {
     setCart((prev) => prev.filter((i) => i.id !== id));
   };
 
+  const reorderCart = (activeId: string, overId: string) => {
+    setCart((prev) => {
+      const oldIndex = prev.findIndex((item) => item.id === activeId);
+      const newIndex = prev.findIndex((item) => item.id === overId);
+
+      if (oldIndex === -1 || newIndex === -1) return prev;
+
+      const newCart = [...prev];
+      const [movedItem] = newCart.splice(oldIndex, 1);
+      newCart.splice(newIndex, 0, movedItem);
+      return newCart;
+    });
+  };
+
   const clearCart = () => setCart([]);
 
   return (
@@ -145,6 +160,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
         removeFromShortlist,
         addToCart,
         removeFromCart,
+        reorderCart,
         clearCart,
         setBackendUserId,
         setBookingConfirmation,

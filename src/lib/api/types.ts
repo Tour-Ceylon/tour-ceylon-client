@@ -309,18 +309,99 @@ export interface PackageItineraryDay {
   description: string;
 }
 
-export interface PackageResponse {
+export interface PackageAddOnDetail {
   id: string;
   name: string;
   description: string;
+  price: number;
+  category: string;
+}
+
+export interface PackageDestinationStop {
+  id?: string | null;
+  name: string;
+  order?: number | null;
+}
+
+export interface PackageQuickFacts {
+  airportTransferIncluded?: boolean;
+  boardBasis?: string | null;
+  hotelCategory?: string | null;
+  privateTour?: boolean;
+  bestFor: string[];
+  transportMode?: string | null;
+}
+
+export interface PackageDayAccommodation {
+  listingId?: string | null;
+  hotelName?: string | null;
+  roomType?: string | null;
+  mealBasis?: string | null;
+  note?: string | null;
+}
+
+export interface PackageDayMedia {
+  url: string;
+  altText?: string | null;
+}
+
+export interface PackageDayBlock {
+  id?: string | null;
+  type: "arrival" | "transfer" | "sightseeing" | "activity" | "safari" | "hotel" | "meal" | "leisure" | "departure" | "info";
+  title: string;
+  description?: string | null;
+  linkedListingId?: string | null;
+  linkedListingCategory?: "stay" | "tour" | "activity" | "transfer" | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  durationMinutes?: number | null;
+  fromLabel?: string | null;
+  toLabel?: string | null;
+  badges: string[];
+}
+
+export interface StructuredPackageDay {
+  day: number;
+  dateLabel?: string | null;
+  title: string;
+  destination?: string | null;
+  transferLabel?: string | null;
+  overview?: string | null;
+  accommodation: PackageDayAccommodation | null;
+  blocks: PackageDayBlock[];
+  media: PackageDayMedia[];
+}
+
+export interface PackageListingRef {
+  listingId: string;
+  listingCategory: "stay" | "tour" | "activity" | "transfer";
+  role: "overnight" | "transfer" | "activity" | "highlight";
+}
+
+export interface PackageResponse {
+  id: string;
+  name: string;
+  summary: string | null;
+  description: string;
   duration: number;
+  nights: number | null;
   route: string;
+  startLocation: string | null;
+  endLocation: string | null;
+  tripStyle: string | null;
   basePrice: number;
   image?: string | null;
   category: string;
   includes: string[];
+  exclusions: string[];
+  highlights: string[];
+  quickFacts: PackageQuickFacts;
+  destinations: PackageDestinationStop[];
   itinerary: PackageItineraryDay[];
+  structuredItinerary: StructuredPackageDay[];
+  listingRefs: PackageListingRef[];
   addOns: string[];
+  addOnDetails: PackageAddOnDetail[];
   isActive: boolean;
   cover_image: MediaSummary | null;
   gallery: MediaGalleryItem[];
@@ -344,4 +425,34 @@ export interface AuthResponse {
   success: boolean;
   message: string;
   user_exists?: boolean;
+}
+
+// Booking Inquiry Types
+export interface BookingInquiryRequest {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  nationality?: string;
+  emergencyContact?: string;
+  numberOfTravelers: number;
+  specialRequests?: string;
+  cartItems: Array<{
+    listingId: string;
+    title: string;
+    travelDate?: string;
+    travelCount: number;
+    price: number;
+    baseCurrency: string;
+  }>;
+  subtotal: number;
+  total: number;
+  currency: string;
+}
+
+export interface BookingInquiryResponse {
+  id: string;
+  reference: string;
+  createdAt: string;
+  status: "pending_contact";
 }

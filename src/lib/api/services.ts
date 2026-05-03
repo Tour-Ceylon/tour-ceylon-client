@@ -2,6 +2,8 @@ import { ApiError, apiRequest } from "@/lib/api/client";
 import type {
   AuthResponse,
   BookingCreateRequest,
+  BookingInquiryRequest,
+  BookingInquiryResponse,
   BookingResponse,
   GuestReviewResponse,
   ListingAddOnResponse,
@@ -59,6 +61,16 @@ export async function createBooking(
   return apiRequest<BookingResponse>("/bookings/", {
     method: "POST",
     requiresAuth: true,
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function createBookingInquiry(
+  payload: BookingInquiryRequest
+): Promise<BookingInquiryResponse> {
+  return apiRequest<BookingInquiryResponse>("/booking-inquiries/", {
+    method: "POST",
+    requiresAuth: false,
     body: JSON.stringify(payload),
   });
 }

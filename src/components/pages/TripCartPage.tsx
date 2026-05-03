@@ -4,17 +4,46 @@ import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { Stepper } from "@/components/Stepper";
-import { PolicyChips } from "@/components/PolicyChips";
-import { Trash2, Edit, CalendarDays, ArrowRight, ShoppingCart } from "lucide-react";
+import { SortableCartItem } from "@/components/SortableCartItem";
+import { ArrowRight, ShoppingCart } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { dispatchOpenAuthModal } from "@/components/auth/AuthModalProvider";
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from "@dnd-kit/core";
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from "@dnd-kit/sortable";
 
 export function TripCartPage() {
   const router = useRouter();
-  const { cart, removeFromCart } = useTrip();
-  const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const { cart, removeFromCart, reorderCart } = useTrip();
   const { isSignedIn } = useAuth();
+
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+
+    if (active.id !== over?.id) {
+      reorderCart(String(active.id), String(over?.id));
+    }
+  };
 
   const handleContinueToCheckout = () => {
     if (!isSignedIn) {
@@ -57,73 +86,28 @@ export function TripCartPage() {
       ) : (
         <div className="grid lg:grid-cols-3 gap-8">
           {/* Left: Items */}
-          <div className="lg:col-span-2 space-y-4">
-            {cart.map((item, idx) => (
-              <div key={item.id} className="bg-white rounded-2xl border border-border p-5">
-                <div className="flex gap-4">
-                  <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-muted shrink-0">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={item.image} alt={item.title} className="w-full h-full object-cover" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <span className="text-primary bg-secondary px-2 py-0.5 rounded-full" style={{ fontSize: "0.6875rem" }}>
-                          Day {idx + 1} · {item.type.charAt(0).toUpperCase() + item.type.slice(1)}
-                        </span>
-                        <h3 className="mt-1" style={{ fontSize: "0.9375rem" }}>{item.title}</h3>
-                        <p className="text-muted-foreground" style={{ fontSize: "0.8125rem" }}>{item.location}</p>
-                      </div>
-                      <p className="text-primary shrink-0" style={{ fontSize: "1rem", fontWeight: 600 }}>
-                        {formatCurrency(item.price, item.baseCurrency)}
-                      </p>
-                    </div>
-
-                    <div className="mt-3">
-                      <PolicyChips items={item.cancellation ? [item.cancellation] : ["Free cancellation"]} />
-                    </div>
-
-                    <div className="flex gap-3 mt-3">
-                      <button className="flex items-center gap-1 text-muted-foreground hover:text-foreground" style={{ fontSize: "0.75rem" }}>
-                        <Edit className="w-3.5 h-3.5" /> Edit
-                      </button>
-                      <button className="flex items-center gap-1 text-muted-foreground hover:text-foreground" style={{ fontSize: "0.75rem" }}>
-                        <CalendarDays className="w-3.5 h-3.5" /> Change date
-                      </button>
-                      <button
-                        onClick={() => setConfirmRemove(item.id)}
-                        className="flex items-center gap-1 text-muted-foreground hover:text-destructive"
-                        style={{ fontSize: "0.75rem" }}
-                      >
-                        <Trash2 className="w-3.5 h-3.5" /> Remove
-                      </button>
-                    </div>
-                  </div>
+          <div className="lg:col-span-2">
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleDragEnd}
+            >
+              <SortableContext 
+                items={cart.map(item => item.id)} 
+                strategy={verticalListSortingStrategy}
+              >
+                <div className="space-y-4">
+                  {cart.map((item, idx) => (
+                    <SortableCartItem
+                      key={item.id}
+                      item={item}
+                      index={idx}
+                      onRemove={removeFromCart}
+                    />
+                  ))}
                 </div>
-
-                {confirmRemove === item.id && (
-                  <div className="mt-4 p-4 bg-destructive/5 rounded-xl border border-destructive/20">
-                    <p style={{ fontSize: "0.875rem" }}>Remove &ldquo;{item.title}&rdquo; from your trip?</p>
-                    <div className="flex gap-2 mt-3">
-                      <button
-                        onClick={() => { removeFromCart(item.id); setConfirmRemove(null); }}
-                        className="px-4 py-1.5 rounded-lg bg-destructive text-destructive-foreground"
-                        style={{ fontSize: "0.8125rem" }}
-                      >
-                        Remove
-                      </button>
-                      <button
-                        onClick={() => setConfirmRemove(null)}
-                        className="px-4 py-1.5 rounded-lg border border-border hover:bg-muted"
-                        style={{ fontSize: "0.8125rem" }}
-                      >
-                        Keep it
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            ))}
+              </SortableContext>
+            </DndContext>
           </div>
 
           {/* Right: Summary */}

@@ -3,15 +3,20 @@ import type { PackageResponse } from "@/lib/api/types";
 export interface PackageCardView {
   id: string;
   name: string;
+  summary: string;
   description: string;
   image: string;
   imageAlt: string;
   route: string;
   durationLabel: string;
+  nightsLabel: string;
   includes: string[];
+  highlights: string[];
+  destinationNames: string[];
   basePrice: number;
   category: string;
   categoryLabel: string;
+  tripStyle: string;
 }
 
 export interface NormalizedPackageView extends PackageCardView {
@@ -66,21 +71,26 @@ function resolvePackageMedia(pkg: PackageResponse) {
   };
 }
 
-export function packageToCardView(pkg: PackageResponse): PackageCardView {
+export function packageToCardView(pkg: any): PackageCardView {
   const media = resolvePackageMedia(pkg);
 
   return {
     id: pkg.id,
     name: pkg.name,
-    description: pkg.description,
+    summary: pkg.summary || pkg.description?.slice(0, 120) || "",
+    description: pkg.description || "",
     image: media.image,
     imageAlt: media.imageAlt,
-    route: pkg.route,
-    durationLabel: formatDurationDays(pkg.duration),
-    includes: pkg.includes,
-    basePrice: pkg.basePrice,
-    category: pkg.category,
-    categoryLabel: formatCategoryLabel(pkg.category),
+    route: pkg.route || pkg.route_label || "",
+    durationLabel: formatDurationDays(pkg.duration || 0),
+    nightsLabel: formatNights(pkg.nights),
+    includes: pkg.includes || pkg.included_items || [],
+    highlights: pkg.highlights || pkg.itinerary_highlights || [],
+    destinationNames: (pkg.destinations || []).map((d: any) => d.name || d.destination_name || ""),
+    basePrice: pkg.basePrice || pkg.base_price || 0,
+    category: pkg.category || "",
+    categoryLabel: formatCategoryLabel(pkg.category || ""),
+    tripStyle: pkg.tripStyle || pkg.trip_style || "",
   };
 }
 
@@ -103,4 +113,9 @@ export function formatCategoryLabel(category: string): string {
 function formatDurationDays(days: number): string {
   if (days <= 1) return "1 day";
   return `${days} days`;
+}
+
+function formatNights(nights: number | null | undefined): string {
+  if (!nights || nights <= 0) return "";
+  return nights === 1 ? "1 night" : `${nights} nights`;
 }
