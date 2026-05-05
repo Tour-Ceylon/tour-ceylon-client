@@ -140,9 +140,8 @@ export function ResultCard({ listing, onClick, isAdmin }: ResultCardProps) {
           className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
         />
         
-        {/* Type Badge */}
-        <div className="absolute top-4 left-4 flex gap-2">
-            <Badge className="bg-white/95 hover:bg-white text-foreground font-black shadow-xl backdrop-blur-md border-none px-4 py-1.5 text-[10px] uppercase tracking-widest rounded-xl">
+        <div className="absolute top-3 left-3 md:top-4 md:left-4 flex gap-2">
+            <Badge className="bg-white/95 hover:bg-white text-foreground font-black shadow-xl backdrop-blur-md border-none px-3 md:px-4 py-1.5 text-[9px] md:text-[10px] uppercase tracking-widest rounded-xl">
                 {displayType}
             </Badge>
             {isAdmin && status !== "published" && (
@@ -156,13 +155,13 @@ export function ResultCard({ listing, onClick, isAdmin }: ResultCardProps) {
         <button
           onClick={handleSave}
           className={cn(
-            "absolute top-4 right-4 p-3 rounded-full transition-all duration-500 backdrop-blur-lg shadow-2xl",
+            "absolute top-3 right-3 md:top-4 md:right-4 p-2.5 md:p-3 rounded-full transition-all duration-500 backdrop-blur-lg shadow-2xl",
             isSaved 
                 ? "bg-primary text-white scale-110" 
                 : "bg-white/60 text-foreground/80 hover:bg-white hover:text-primary hover:scale-110"
           )}
         >
-          <Heart className={cn("w-5 h-5 transition-transform", isSaved && "fill-current")} fill={isSaved ? "currentColor" : "none"} />
+          <Heart className={cn("w-4 h-4 md:w-5 md:h-5 transition-transform", isSaved && "fill-current")} fill={isSaved ? "currentColor" : "none"} />
         </button>
       </div>
 
@@ -211,7 +210,7 @@ export function ResultCard({ listing, onClick, isAdmin }: ResultCardProps) {
             <div className="flex items-baseline gap-1.5 mb-1">
                 {price > 0 ? (
                     <>
-                        <span className="text-2xl font-black text-primary leading-none tracking-tighter">
+                        <span className="text-xl md:text-2xl font-black text-primary leading-none tracking-tighter">
                             {currency === "USD" ? formatCurrency(price, "USD") : formatCurrencyLKR(price)}
                         </span>
                         {bookingUnit && (

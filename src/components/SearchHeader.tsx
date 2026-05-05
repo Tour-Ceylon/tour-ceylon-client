@@ -93,19 +93,19 @@ export function SearchHeader({ activeTab, onSearch, className }: SearchHeaderPro
   return (
     <div className={cn("w-full sticky top-0 z-40 bg-white/80 backdrop-blur-xl border-b border-border/60 py-2 transition-all duration-300", className)}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="bg-white rounded-[2rem] shadow-2xl shadow-primary/5 border border-border/80 flex flex-col md:flex-row items-stretch p-1.5 gap-1.5 h-auto md:h-[72px]">
+        <div className="bg-white rounded-2xl md:rounded-[2rem] shadow-2xl shadow-primary/5 border border-border/80 flex flex-row items-stretch p-1 gap-1 h-[68px] md:h-[72px]">
           
           {/* Location */}
-          <div className="flex-[1.5] px-6 py-3 md:py-0 flex items-center border-b md:border-b-0 md:border-r border-border/50 group cursor-pointer hover:bg-muted/30 rounded-t-[1.8rem] md:rounded-t-none md:rounded-l-[1.8rem] transition-all">
-            <config.icon className="h-5 w-5 text-primary mr-4 shrink-0 opacity-70" />
+          <div className="flex-[1.5] px-3 md:px-6 flex items-center border-r border-border/50 group cursor-pointer hover:bg-muted/30 rounded-l-xl md:rounded-l-[1.8rem] transition-all">
+            <config.icon className="h-4 w-4 md:h-5 md:w-5 text-primary mr-2 md:mr-4 shrink-0 opacity-70" />
             <div className="flex flex-col justify-center w-full">
-              <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60 mb-0.5">Location</span>
+              <span className="hidden md:block text-[10px] font-black uppercase tracking-widest text-muted-foreground/60 mb-0.5">Location</span>
               <input 
                 type="text"
                 placeholder={config.placeholder}
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                className="bg-transparent border-none focus:outline-none text-sm font-black text-[#1A1A1A] placeholder:text-muted-foreground/40 w-full"
+                className="bg-transparent border-none focus:outline-none text-[12px] md:text-sm font-black text-[#1A1A1A] placeholder:text-muted-foreground/40 w-full"
               />
             </div>
           </div>
@@ -113,15 +113,15 @@ export function SearchHeader({ activeTab, onSearch, className }: SearchHeaderPro
           {/* Dates */}
           <Popover>
             <PopoverTrigger asChild>
-              <div className="flex-1 px-6 py-3 md:py-0 flex items-center border-b md:border-b-0 md:border-r border-border/50 cursor-pointer hover:bg-muted/30 transition-all">
-                <CalendarIcon className="h-5 w-5 text-primary mr-4 shrink-0 opacity-70" />
+              <div className="flex-1 px-3 md:px-6 flex items-center border-r border-border/50 cursor-pointer hover:bg-muted/30 transition-all">
+                <CalendarIcon className="h-4 w-4 md:h-5 md:w-5 text-primary mr-2 md:mr-4 shrink-0 opacity-70" />
                 <div className="flex flex-col justify-center">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60 mb-0.5">When</span>
-                  <div className="text-sm font-black text-[#1A1A1A] whitespace-nowrap">
+                  <span className="hidden md:block text-[10px] font-black uppercase tracking-widest text-muted-foreground/60 mb-0.5">When</span>
+                  <div className="text-[12px] md:text-sm font-black text-[#1A1A1A] whitespace-nowrap">
                     {date?.from ? (
-                      format(date.from, "MMM d") + (date.to ? ` — ${format(date.to, "MMM d")}` : "")
+                      format(date.from, "MMM d")
                     ) : (
-                      <span className="text-muted-foreground/40">Select dates</span>
+                      <span className="text-muted-foreground/40">Dates</span>
                     )}
                   </div>
                 </div>
@@ -143,11 +143,11 @@ export function SearchHeader({ activeTab, onSearch, className }: SearchHeaderPro
           {config.showGuests ? (
             <Popover>
               <PopoverTrigger asChild>
-                <div className="flex-1 px-6 py-3 md:py-0 flex items-center cursor-pointer hover:bg-muted/30 rounded-b-[1.8rem] md:rounded-b-none transition-all">
-                  <Users className="h-5 w-5 text-primary mr-4 shrink-0 opacity-70" />
-                  <div className="flex flex-col justify-center">
-                    <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60 mb-0.5">Travelers</span>
-                    <div className="text-sm font-black text-[#1A1A1A] whitespace-nowrap">
+                <div className="flex-[0.8] md:flex-1 px-3 md:px-6 flex items-center cursor-pointer hover:bg-muted/30 transition-all truncate">
+                  <Users className="h-4 w-4 md:h-5 md:w-5 text-primary mr-2 md:mr-4 shrink-0 opacity-70" />
+                  <div className="flex flex-col justify-center overflow-hidden">
+                    <span className="hidden md:block text-[10px] font-black uppercase tracking-widest text-muted-foreground/60 mb-0.5">Travelers</span>
+                    <div className="text-[12px] md:text-sm font-black text-[#1A1A1A] whitespace-nowrap truncate">
                       {getGuestLabel()}
                     </div>
                   </div>
@@ -236,12 +236,12 @@ export function SearchHeader({ activeTab, onSearch, className }: SearchHeaderPro
           )}
 
           {/* Search Button */}
-          <div className="pl-4 pr-1.5 h-full flex items-center">
+          <div className="pl-1 md:pl-4 pr-1 h-full flex items-center">
             <Button 
                 onClick={handleSearch}
-                className="h-[56px] md:h-[60px] aspect-square md:aspect-auto md:px-8 rounded-[1.6rem] bg-primary hover:bg-primary/90 transition-all text-white font-black text-sm shadow-xl shadow-primary/30 border-none group active:scale-95"
+                className="h-[52px] md:h-[60px] aspect-square md:aspect-auto md:px-8 rounded-xl md:rounded-[1.6rem] bg-primary hover:bg-primary/90 transition-all text-white font-black text-sm shadow-xl shadow-primary/30 border-none group active:scale-95"
             >
-                <Search className="h-5 w-5 md:mr-3 transition-transform group-hover:scale-110" />
+                <Search className="h-4 w-4 md:h-5 md:w-5 md:mr-3 transition-transform group-hover:scale-110" />
                 <span className="hidden md:inline uppercase tracking-widest">Search</span>
             </Button>
           </div>

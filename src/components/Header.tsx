@@ -64,11 +64,8 @@ function HeaderContent() {
             <div className="w-9 h-9 bg-primary rounded-lg flex items-center justify-center group-hover:scale-105 transition-transform shadow-sm">
               <Compass className="w-5 h-5 text-primary-foreground" />
             </div>
-            <span className="text-foreground font-bold hidden md:block tracking-tight" style={{ fontSize: "1.125rem" }}>
+            <span className="text-foreground font-bold tracking-tight" style={{ fontSize: "1.125rem" }}>
               Travel Ready Tours
-            </span>
-            <span className="text-foreground font-bold md:hidden tracking-tight" style={{ fontSize: "1.125rem" }}>
-              TRT
             </span>
           </Link>
 

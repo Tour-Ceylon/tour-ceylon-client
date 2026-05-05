@@ -122,7 +122,7 @@ export function PackagesPage() {
             <span className="text-primary font-black uppercase tracking-[0.3em] text-[10px] mb-1 md:mb-2 block">
               Curated Itineraries
             </span>
-            <h1 className="text-4xl md:text-7xl font-black text-[#1A1A1A] tracking-tighter leading-[0.85] max-w-4xl">
+            <h1 className="text-4xl md:text-7xl font-black text-[#1A1A1A] tracking-tighter leading-[1] md:leading-[0.85] max-w-4xl">
               Complete holiday <br/>
               <span className="text-primary uppercase">packages</span>
             </h1>
