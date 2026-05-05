@@ -69,7 +69,7 @@ export function PackagesPage() {
     };
 
     void fetchPackages();
-  }, []);
+  }, [isMounted]);
 
   const filteredResults = useMemo(() => {
     return packages.filter((pkg) => {

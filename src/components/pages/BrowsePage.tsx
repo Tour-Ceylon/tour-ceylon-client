@@ -111,7 +111,7 @@ export function BrowsePage() {
     };
 
     void fetchListings();
-  }, [activeTab]);
+  }, [activeTab, isMounted]);
 
   const filteredResults = useMemo(() => {
     return results.filter((listing) => {
