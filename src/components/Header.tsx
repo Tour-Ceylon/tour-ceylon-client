@@ -4,19 +4,19 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   Heart, ShoppingCart, Globe, DollarSign, User, Compass, LogOut,
+  Home, Navigation, Star, Car, Users, Menu, X, ChevronDown
 } from "lucide-react";
 import { useTrip } from "@/context/TripContext";
 import { useUser, UserButton, useClerk } from '@clerk/nextjs';
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
+import { useState } from "react";
 
 const navItems = [
-  // { label: "Plan a Trip", path: "/" },
-  { label: "Packages", path: "/packages" },
-  { label: "Stays", path: "/browse?tab=stays" },
-  { label: "Experiences", path: "/browse?tab=experiences" },
-  { label: "Safaris", path: "/browse?tab=safaris" },
-  { label: "Transport", path: "/browse?tab=transport" },
-  // { label: "Guides", path: "/browse?tab=guides" }, hide guides for now since we don't have any listings
+  { label: "Stays", path: "/browse?tab=stays", icon: Home },
+  { label: "Safari", path: "/browse?tab=safaris", icon: Navigation },
+  { label: "Experiences", path: "/browse?tab=experiences", icon: Star },
+  { label: "Transport", path: "/browse?tab=transport", icon: Car },
+  // { label: "Guides", path: "/browse?tab=guides", icon: Users },
 ];
 
 function HeaderContent() {
@@ -27,6 +27,7 @@ function HeaderContent() {
   const clerk = useClerk();
   const { openAuthModal } = useAuthModal();
   const activeTab = searchParams.get("tab");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const handleSignOut = async () => {
     try {
@@ -52,129 +53,178 @@ function HeaderContent() {
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-white border-b border-border">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-2 no-underline shrink-0">
-            <Compass className="w-7 h-7 text-primary" />
-            <span className="text-primary" style={{ fontSize: "1.25rem", fontWeight: 600 }}>
+    <header className="sticky top-0 z-50 bg-card/95 backdrop-blur-md border-b border-border shadow-sm">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="flex items-center justify-between h-16">
+          {/* Logo */}
+          <Link href="/" className="flex items-center gap-2.5 no-underline shrink-0 group">
+            <div className="w-9 h-9 bg-primary rounded-lg flex items-center justify-center group-hover:scale-105 transition-transform shadow-sm">
+              <Compass className="w-5 h-5 text-primary-foreground" />
+            </div>
+            <span className="text-foreground font-bold hidden md:block tracking-tight" style={{ fontSize: "1.125rem" }}>
               Travel Ready Tours
+            </span>
+            <span className="text-foreground font-bold md:hidden tracking-tight" style={{ fontSize: "1.125rem" }}>
+              TRT
             </span>
           </Link>
 
-          <div className="flex items-center justify-end gap-1.5 flex-wrap">
-            <button className="flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-muted text-foreground/70 shrink-0" style={{ fontSize: "0.75rem" }}>
-              <Globe className="w-4 h-4" /> EN
-            </button>
-            <button className="flex items-center gap-1 px-2 py-1.5 rounded-lg hover:bg-muted text-foreground/70 shrink-0" style={{ fontSize: "0.75rem" }}>
-              <DollarSign className="w-4 h-4" /> USD
-            </button>
+          {/* Desktop Navigation */}
+          <nav className="hidden lg:flex items-center gap-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = isItemActive(item.path);
 
-            <Link href="/browse" className="relative p-2 rounded-lg hover:bg-muted text-foreground/70 no-underline shrink-0">
+              return (
+                <Link
+                  key={item.label}
+                  href={item.path}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg no-underline transition-all duration-200 ${
+                    active
+                      ? "bg-secondary text-primary"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  <span className="font-medium" style={{ fontSize: "0.875rem" }}>
+                    {item.label}
+                  </span>
+                </Link>
+              );
+            })}
+          </nav>
+
+          {/* Right Actions */}
+          <div className="flex items-center gap-2">
+            {/* Language & Currency - Hidden on mobile */}
+            <div className="hidden md:flex items-center gap-1">
+              <button className="flex items-center gap-1.5 px-3 py-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
+                <Globe className="w-4 h-4" />
+                <span style={{ fontSize: "0.875rem" }}>EN</span>
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+              <button className="flex items-center gap-1.5 px-3 py-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
+                <DollarSign className="w-4 h-4" />
+                <span style={{ fontSize: "0.875rem" }}>USD</span>
+                <ChevronDown className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Wishlist */}
+            <Link href="/browse" className="relative p-2.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground no-underline transition-colors">
               <Heart className="w-5 h-5" />
               {shortlist.length > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 w-4.5 h-4.5 bg-primary text-primary-foreground rounded-full flex items-center justify-center" style={{ fontSize: "0.625rem" }}>
+                <span className="absolute top-0 right-0 w-5 h-5 bg-primary text-primary-foreground rounded-full flex items-center justify-center font-semibold shadow-sm" style={{ fontSize: "0.625rem" }}>
                   {shortlist.length}
                 </span>
               )}
             </Link>
 
-            <Link href="/cart" className="relative p-2 rounded-lg hover:bg-muted text-foreground/70 no-underline shrink-0">
+            {/* Cart */}
+            <Link href="/cart" className="relative p-2.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground no-underline transition-colors">
               <ShoppingCart className="w-5 h-5" />
               {cart.length > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 w-4.5 h-4.5 bg-primary text-primary-foreground rounded-full flex items-center justify-center" style={{ fontSize: "0.625rem" }}>
+                <span className="absolute top-0 right-0 w-5 h-5 bg-primary text-primary-foreground rounded-full flex items-center justify-center font-semibold shadow-sm" style={{ fontSize: "0.625rem" }}>
                   {cart.length}
                 </span>
               )}
             </Link>
 
+            {/* Auth Buttons */}
             {isLoaded && !isSignedIn && (
-              <div className="flex items-center gap-2 flex-wrap justify-end">
+              <div className="hidden sm:flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => openAuthModal({ mode: "sign-in" })}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border hover:bg-muted text-foreground/70 no-underline transition-colors whitespace-nowrap"
-                  style={{ fontSize: "0.75rem" }}
+                  className="px-4 py-2 rounded-lg text-foreground hover:bg-muted font-medium transition-colors"
+                  style={{ fontSize: "0.875rem" }}
                 >
-                  <User className="w-4 h-4" /> Sign in
+                  Sign in
                 </button>
                 <button
                   type="button"
                   onClick={() => openAuthModal({ mode: "sign-up" })}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 no-underline transition-colors whitespace-nowrap"
-                  style={{ fontSize: "0.75rem" }}
+                  className="px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:opacity-90 font-medium transition-all shadow-sm"
+                  style={{ fontSize: "0.875rem" }}
                 >
                   Sign up
                 </button>
               </div>
             )}
+
             {isLoaded && isSignedIn && (
-              <div className="flex items-center gap-2 shrink-0">
-                <button
-                  onClick={handleSignOut}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border hover:bg-muted text-foreground/70 transition-colors whitespace-nowrap"
-                  style={{ fontSize: "0.75rem" }}
-                  title="Sign out for testing"
-                >
-                  <LogOut className="w-4 h-4" /> Sign out
-                </button>
-                <UserButton 
+              <div className="hidden sm:flex items-center gap-2">
+                <UserButton
                   appearance={{
                     elements: {
-                      avatarBox: "w-8 h-8",
-                      userButtonPopoverCard: "border border-border rounded-lg shadow-sm bg-card",
+                      avatarBox: "w-9 h-9 ring-2 ring-primary/20",
+                      userButtonPopoverCard: "border border-border rounded-xl shadow-lg bg-card",
                       userButtonPopoverActionButton: "hover:bg-muted text-foreground",
-                      userButtonPopoverActionButtonText: "text-foreground text-sm",
+                      userButtonPopoverActionButtonText: "text-foreground",
                       userButtonPopoverFooter: "hidden"
                     }
                   }}
                 />
               </div>
             )}
+
+            {/* Mobile Menu Button */}
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              className="lg:hidden p-2 rounded-lg hover:bg-muted text-muted-foreground"
+            >
+              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
+            </button>
           </div>
         </div>
 
-        <div className="border-t border-border mt-3 pt-3">
-          <nav className="flex items-center gap-1 overflow-x-auto pb-1">
-            {navItems.map((item) => (
-              <Link
-                key={item.label}
-                href={item.path}
-                className={`px-3 py-2 rounded-lg no-underline transition-colors whitespace-nowrap shrink-0 ${
-                  isItemActive(item.path)
-                    ? "bg-secondary text-secondary-foreground"
-                    : "text-foreground/70 hover:bg-muted"
-                }`}
-                style={{ fontSize: "0.875rem" }}
-              >
-                {item.label}
-              </Link>
-            ))}
+        {/* Mobile Menu */}
+        {mobileMenuOpen && (
+          <div className="lg:hidden border-t border-border py-4 space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = isItemActive(item.path);
 
-            {!isLoaded && (
-              <div
-                className="ml-auto text-muted-foreground shrink-0"
-                style={{ fontSize: "0.75rem" }}
-              >
-                Loading profile...
-              </div>
-            )}
+              return (
+                <Link
+                  key={item.label}
+                  href={item.path}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={`flex items-center gap-3 px-4 py-3 rounded-lg no-underline transition-all ${
+                    active
+                      ? "bg-secondary text-primary"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  }`}
+                >
+                  <Icon className="w-5 h-5" />
+                  <span className="font-medium">
+                    {item.label}
+                  </span>
+                </Link>
+              );
+            })}
 
+            {/* Mobile Auth */}
             {isLoaded && !isSignedIn && (
-              <div className="ml-auto flex items-center gap-2 shrink-0 md:hidden">
+              <div className="pt-4 border-t border-border mt-4 space-y-2 sm:hidden">
                 <button
                   type="button"
-                  onClick={() => openAuthModal({ mode: "sign-in" })}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border hover:bg-muted text-foreground/70 no-underline transition-colors whitespace-nowrap"
-                  style={{ fontSize: "0.75rem" }}
+                  onClick={() => {
+                    openAuthModal({ mode: "sign-in" });
+                    setMobileMenuOpen(false);
+                  }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border text-foreground hover:bg-muted font-medium transition-colors"
                 >
-                  <User className="w-4 h-4" /> Sign in
+                  <User className="w-4 h-4" />
+                  Sign in
                 </button>
                 <button
                   type="button"
-                  onClick={() => openAuthModal({ mode: "sign-up" })}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 no-underline transition-colors whitespace-nowrap"
-                  style={{ fontSize: "0.75rem" }}
+                  onClick={() => {
+                    openAuthModal({ mode: "sign-up" });
+                    setMobileMenuOpen(false);
+                  }}
+                  className="w-full px-4 py-3 rounded-lg bg-primary text-primary-foreground hover:opacity-90 font-medium transition-all shadow-sm"
                 >
                   Sign up
                 </button>
@@ -182,22 +232,30 @@ function HeaderContent() {
             )}
 
             {isLoaded && isSignedIn && (
-              <div className="ml-auto shrink-0 md:hidden">
-                <UserButton 
-                  appearance={{
-                    elements: {
-                      avatarBox: "w-8 h-8",
-                      userButtonPopoverCard: "border border-border rounded-lg shadow-sm bg-card",
-                      userButtonPopoverActionButton: "hover:bg-muted text-foreground",
-                      userButtonPopoverActionButtonText: "text-foreground text-sm",
-                      userButtonPopoverFooter: "hidden"
-                    }
-                  }}
-                />
+              <div className="pt-4 border-t border-border mt-4 sm:hidden">
+                <button
+                  onClick={handleSignOut}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border text-foreground hover:bg-muted font-medium transition-colors"
+                >
+                  <LogOut className="w-4 h-4" />
+                  Sign out
+                </button>
               </div>
             )}
-          </nav>
-        </div>
+
+            {/* Mobile Language & Currency */}
+            <div className="pt-4 border-t border-border mt-4 grid grid-cols-2 gap-2 md:hidden">
+              <button className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
+                <Globe className="w-4 h-4" />
+                <span>EN</span>
+              </button>
+              <button className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
+                <DollarSign className="w-4 h-4" />
+                <span>USD</span>
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </header>
   );
@@ -206,4 +264,3 @@ function HeaderContent() {
 export function Header() {
   return <HeaderContent />;
 }
-
