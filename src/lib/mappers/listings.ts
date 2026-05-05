@@ -1108,6 +1108,25 @@ function resolveGroupSize(
   return null;
 }
 
+export const LKR_TO_USD_RATE = 300; // Fixed rate for approximate conversion
+
+export function formatCurrencyLKR(amount: number) {
+  return new Intl.NumberFormat("en-LK", {
+    style: "currency",
+    currency: "LKR",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+export function formatCurrencyUSD(amount: number) {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 0,
+  }).format(amount / LKR_TO_USD_RATE);
+}
+
 export function formatCurrency(value: number, currency: CurrencyCode): string {
   const normalized = Number.isInteger(value) ? value.toString() : value.toFixed(2);
   if (currency === "USD") return `$${normalized}`;

@@ -4,69 +4,50 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ResultCard } from "@/components/ResultCard";
 import { useTrip } from "@/context/TripContext";
-import { Heart, SlidersHorizontal, Sparkles, X } from "lucide-react";
+import { X, ChevronDown, ArrowUpDown, SlidersHorizontal } from "lucide-react";
+import { SearchHeader } from "@/components/SearchHeader";
+import { DynamicFiltersPanel, type FiltersState } from "@/components/DynamicFiltersPanel";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { 
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { cn } from "@/components/ui/utils";
 import { searchListings } from "@/lib/api/services";
 import type { ListingResponse } from "@/lib/api/types";
 import {
-  formatCurrency,
-  listingHighlights,
-  listingPolicies,
-  listingToTripItem,
-  normalizeListing,
   searchParamToBrowseTab,
   shouldIncludeListingInBrowseTab,
   type BrowseTab,
 } from "@/lib/mappers/listings";
-import { StaySearchFilter } from "@/components/StaySearchFilter";
 
-const FILTER_CHIPS = [
-  "Free cancellation",
-  "Great for families",
-  "Near landmark",
-  "Top rated",
-  "Budget-friendly",
-  "Breakfast included",
-];
-
-const BROWSE_COPY: Record<
-  BrowseTab,
-  { eyebrow: string; summary: string }
-> = {
-  Stays: {
-    eyebrow: "Handpicked stays",
-    summary:
-      "Browse hotels, villas, and boutique escapes chosen for comfort, location, and smooth trip planning.",
-  },
-  Experiences: {
-    eyebrow: "Local experiences",
-    summary:
-      "Discover memorable activities led by local operators, from cultural moments to scenic day adventures.",
-  },
-  Safaris: {
-    eyebrow: "Wildlife adventures",
-    summary:
-      "Explore safari-ready experiences with standout routes, sightings, and trusted local partners.",
-  },
-  Transport: {
-    eyebrow: "Easy transfers",
-    summary:
-      "Compare reliable transport options for airport pickups, intercity rides, and smooth route planning.",
-  },
-  Guides: {
-    eyebrow: "Expert guidance",
-    summary:
-      "Find knowledgeable guides who add local insight, flexibility, and confidence to every stop on your trip.",
-  },
+const DEFAULT_FILTERS: FiltersState = {
+  priceRange: [0, 100000],
+  rating: null,
+  propertyTypes: [],
+  nationalParks: [],
+  wildlife: [],
+  vehicleTypes: [],
+  amenities: [],
+  difficulty: [],
 };
 
 export function BrowsePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { shortlist, removeFromShortlist, addToCart } = useTrip();
   const [activeTab, setActiveTab] = useState<BrowseTab>("Stays");
-  const [activeFilters, setActiveFilters] = useState<string[]>([]);
-  const [showShortlist, setShowShortlist] = useState(false);
-  const [showFilters, setShowFilters] = useState(false);
+  const [filters, setFilters] = useState<FiltersState>(DEFAULT_FILTERS);
+  const [sortBy, setSortBy] = useState<string>("recommended");
   const [results, setResults] = useState<ListingResponse[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -126,264 +107,213 @@ export function BrowsePage() {
   }, [activeTab]);
 
   const filteredResults = useMemo(() => {
-    if (activeFilters.length === 0) return results;
-
     return results.filter((listing) => {
-      const policies = listingPolicies(listing).map((item) => item.toLowerCase());
-      return activeFilters.every((filter) =>
-        policies.some((policy) => policy.includes(filter.toLowerCase()))
-      );
+      const fromPrice = listing.from_price?.amount ?? 0;
+      if (fromPrice > 0) {
+        if (fromPrice < filters.priceRange[0] || fromPrice > filters.priceRange[1]) return false;
+      }
+
+      if (activeTab === "Stays") {
+        if (filters.rating) {
+            const rating = listing.hotel_detail?.star_rating ?? 0;
+            if (rating < filters.rating) return false;
+        }
+        if (filters.propertyTypes.length > 0) {
+            const pType = listing.hotel_detail?.property_type?.toLowerCase() || "";
+            if (!filters.propertyTypes.some(t => pType.includes(t.toLowerCase()))) return false;
+        }
+      }
+
+      if (activeTab === "Safaris") {
+        if (filters.nationalParks.length > 0) {
+            const park = listing.safari_detail?.national_park?.toLowerCase() || "";
+            if (!filters.nationalParks.some(p => park.includes(p.toLowerCase()))) return false;
+        }
+        if (filters.difficulty.length > 0) {
+            const diff = listing.safari_detail?.difficulty_level?.toLowerCase() || "";
+            if (!filters.difficulty.some(d => diff.includes(d.toLowerCase()))) return false;
+        }
+      }
+
+      if (activeTab === "Transport") {
+        if (filters.vehicleTypes.length > 0) {
+            const vTypes = listing.transfer_detail?.vehicle_types || [];
+            const matches = filters.vehicleTypes.some(vt => 
+                vTypes.some(v => v.toLowerCase().includes(vt.toLowerCase()))
+            );
+            if (!matches) return false;
+        }
+      }
+
+      return true;
+    }).sort((a, b) => {
+      if (sortBy === "price-low") {
+        return (a.from_price?.amount || 0) - (b.from_price?.amount || 0);
+      }
+      if (sortBy === "price-high") {
+        return (b.from_price?.amount || 0) - (a.from_price?.amount || 0);
+      }
+      if (sortBy === "rating") {
+        return (b.hotel_detail?.star_rating || 0) - (a.hotel_detail?.star_rating || 0);
+      }
+      return 0;
     });
-  }, [activeFilters, results]);
+  }, [filters, results, activeTab, sortBy]);
 
-  const activeCategoryCopy = BROWSE_COPY[activeTab];
-
-  const toggleFilter = (filter: string) => {
-    setActiveFilters((prev) =>
-      prev.includes(filter)
-        ? prev.filter((item) => item !== filter)
-        : [...prev, filter]
-    );
-  };
+  const handleFilterChange = (newFilters: FiltersState) => setFilters(newFilters);
+  const handleClearAll = () => setFilters(DEFAULT_FILTERS);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
-      <section className="mb-6">
-        <p
-          className="mb-2 flex items-center gap-2 text-primary"
-          style={{ fontSize: "0.8125rem", fontWeight: 600 }}
-        >
-          <Sparkles className="h-4 w-4" />
-          {activeCategoryCopy.eyebrow}
-        </p>
-        <h1 style={{ fontSize: "clamp(1.8rem, 4vw, 2.6rem)", fontWeight: 600 }}>
-          Find your perfect {activeTab.toLowerCase()} in Sri Lanka 
-        </h1>
-        <p
-          className="mt-3 max-w-xl text-muted-foreground mb-8"
-          style={{ fontSize: "0.9375rem", lineHeight: 1.7 }}
-        >
-          {activeCategoryCopy.summary}
-        </p>
-
-        {activeTab === "Stays" && (
-          <div className="mb-10">
-            <StaySearchFilter 
-              onSearch={(params) => {
-                console.log("Search params:", params);
-                // Implementation for search logic can be added here
-              }} 
-            />
-          </div>
-        )}
-      </section>
-
-      <div className="grid lg:grid-cols-4 gap-6">
-        <div className="hidden lg:block">
-          <div className="bg-white rounded-2xl border border-border p-5 sticky top-24">
-            <h3 className="mb-4" style={{ fontSize: "0.9375rem", fontWeight: 500 }}>
-              Filters
-            </h3>
-            <div className="flex flex-wrap gap-1.5">
-              {FILTER_CHIPS.map((filter) => (
-                <button
-                  key={filter}
-                  onClick={() => toggleFilter(filter)}
-                  className={`px-2.5 py-1 rounded-full transition-colors ${
-                    activeFilters.includes(filter)
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground hover:bg-accent"
-                  }`}
-                  style={{ fontSize: "0.6875rem" }}
-                >
-                  {filter}
-                </button>
-              ))}
-            </div>
-          </div>
+    <div className="min-h-screen bg-[#FAFAFA]">
+      {/* Hero Section */}
+      <div className="bg-white border-b border-border/40">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
+          <section>
+            <span className="text-primary font-black uppercase tracking-[0.3em] text-[10px] mb-1 md:mb-2 block">
+              Sri Lanka Discovery
+            </span>
+            <h1 className="text-4xl md:text-7xl font-black text-[#1A1A1A] tracking-tighter leading-[0.85] max-w-4xl">
+              Find your perfect <br/>
+              <span className="text-primary uppercase">{activeTab.toLowerCase()}</span>
+            </h1>
+            <p className="mt-2 md:mt-4 text-muted-foreground font-bold uppercase text-[10px] tracking-[0.2em] opacity-60 line-clamp-1">
+              Curated by local experts for unforgettable journeys
+            </p>
+          </section>
         </div>
+      </div>
 
-        <div className="lg:hidden flex gap-2 -mt-2 mb-2">
-          <button
-            onClick={() => setShowFilters((prev) => !prev)}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border hover:bg-muted"
-            style={{ fontSize: "0.8125rem" }}
-          >
-            <SlidersHorizontal className="w-4 h-4" /> Filters
-          </button>
-          <button
-            onClick={() => setShowShortlist((prev) => !prev)}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border hover:bg-muted lg:hidden"
-            style={{ fontSize: "0.8125rem" }}
-          >
-            <Heart className="w-4 h-4" /> Shortlist ({shortlist.length})
-          </button>
-        </div>
-
-        {showFilters && (
-          <div className="lg:hidden bg-white rounded-2xl border border-border p-4 -mt-2">
-            <div className="flex flex-wrap gap-1.5">
-              {FILTER_CHIPS.map((filter) => (
-                <button
-                  key={filter}
-                  onClick={() => toggleFilter(filter)}
-                  className={`px-3 py-1.5 rounded-full transition-colors ${
-                    activeFilters.includes(filter)
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground"
-                  }`}
-                  style={{ fontSize: "0.8125rem" }}
-                >
-                  {filter}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
-
-        <div className="lg:col-span-2">
-          {isLoading && (
-            <div className="text-center py-16 text-muted-foreground">
-              <p style={{ fontSize: "1rem" }}>Loading listings...</p>
-            </div>
-          )}
-
-          {!isLoading && error && (
-            <div className="text-center py-16 text-destructive">
-              <p style={{ fontSize: "1rem" }}>{error}</p>
-            </div>
-          )}
-
-          {!isLoading && !error && (
-            <div className="grid sm:grid-cols-2 gap-6">
-              {filteredResults.map((listing) => (
-                <ResultCard
-                  key={listing.id}
-                  listing={listing}
-                  onClick={() => router.push(`/detail/${listing.id}`)}
-                />
-              ))}
-            </div>
-          )}
-
-          {!isLoading && !error && filteredResults.length === 0 && (
-            <div className="text-center py-16 text-muted-foreground">
-              <p style={{ fontSize: "1rem" }}>No results in this category yet</p>
-              <p style={{ fontSize: "0.8125rem" }}>
-                Try a different tab or adjust your filters
-              </p>
-            </div>
-          )}
-        </div>
-
-        <div className="hidden lg:block">
-          <div className="bg-white rounded-2xl border border-border p-5 sticky top-24">
-            <div className="flex items-center gap-2 mb-4">
-              <Heart className="w-4 h-4 text-primary" />
-              <h3 style={{ fontSize: "0.9375rem", fontWeight: 500 }}>
-                Shortlist ({shortlist.length})
-              </h3>
-            </div>
-            {shortlist.length === 0 ? (
-              <p className="text-muted-foreground" style={{ fontSize: "0.8125rem" }}>
-                Save items you like by clicking the heart icon
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {shortlist.map((item) => (
-                  <div key={item.id} className="flex gap-3 items-start">
-                    <div className="w-14 h-14 rounded-lg overflow-hidden bg-muted shrink-0">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={item.image}
-                        alt={item.title}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="truncate" style={{ fontSize: "0.8125rem", fontWeight: 500 }}>
-                        {item.title}
-                      </p>
-                      <p className="text-primary" style={{ fontSize: "0.8125rem" }}>
-                        {formatCurrency(item.price, item.baseCurrency)}
-                      </p>
-                      <div className="flex gap-1.5 mt-1">
-                        <button
-                          onClick={() => addToCart(item)}
-                          className="text-primary hover:underline"
-                          style={{ fontSize: "0.6875rem" }}
-                        >
-                          Add to trip
-                        </button>
-                        <button
-                          onClick={() => removeFromShortlist(item.id)}
-                          className="text-muted-foreground hover:text-destructive"
-                          style={{ fontSize: "0.6875rem" }}
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {showShortlist && (
-          <div className="lg:hidden fixed inset-x-0 bottom-0 bg-white border-t border-border rounded-t-2xl shadow-xl p-5 z-40 max-h-[50vh] overflow-y-auto">
-            <div className="flex items-center justify-between mb-4">
-              <h3 style={{ fontSize: "1rem", fontWeight: 500 }}>
-                Shortlist ({shortlist.length})
-              </h3>
-              <button
-                onClick={() => setShowShortlist(false)}
-                className="p-1 hover:bg-muted rounded-lg"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            {shortlist.length === 0 ? (
-              <p className="text-muted-foreground" style={{ fontSize: "0.875rem" }}>
-                No saved items yet
-              </p>
-            ) : (
-              <div className="space-y-3">
-                {shortlist.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex gap-3 items-center p-2 rounded-xl border border-border"
-                  >
-                    <div className="w-12 h-12 rounded-lg overflow-hidden bg-muted shrink-0">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={item.image}
-                        alt={item.title}
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="truncate" style={{ fontSize: "0.8125rem" }}>
-                        {item.title}
-                      </p>
-                      <p className="text-primary" style={{ fontSize: "0.8125rem" }}>
-                        {formatCurrency(item.price, item.baseCurrency)}
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => addToCart(item)}
-                      className="px-3 py-1.5 rounded-lg bg-primary text-primary-foreground shrink-0"
-                      style={{ fontSize: "0.75rem" }}
-                    >
-                      Add
+      <SearchHeader activeTab={activeTab} className="py-2" />
+      
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 md:py-8">
+        <section className="mb-4">
+            <div className="flex items-center justify-between border-b border-border/50 pb-6">
+                <div className="flex items-center gap-4">
+                    <button className="text-[10px] font-black uppercase tracking-widest text-primary hover:underline">
+                        View on Map
                     </button>
+                </div>
+
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="rounded-2xl border-2 font-black text-[10px] uppercase tracking-widest px-5 h-10 gap-2">
+                            <ArrowUpDown className="w-3.5 h-3.5" />
+                            Sort By: {sortBy.replace("-", " ")}
+                            <ChevronDown className="w-3.5 h-3.5 opacity-50" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="rounded-2xl p-2 shadow-2xl border-none min-w-[200px]">
+                        <DropdownMenuItem onClick={() => setSortBy("recommended")} className="rounded-xl font-bold text-xs p-3">Recommended</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setSortBy("price-low")} className="rounded-xl font-bold text-xs p-3">Price: Low to High</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setSortBy("price-high")} className="rounded-xl font-bold text-xs p-3">Price: High to Low</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setSortBy("rating")} className="rounded-xl font-bold text-xs p-3">Rating</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+        </section>
+
+        <div className="grid lg:grid-cols-5 gap-8 items-start">
+          <aside className="hidden lg:block lg:col-span-1 sticky top-32">
+            <DynamicFiltersPanel 
+              activeTab={activeTab}
+              filters={filters}
+              onChange={handleFilterChange}
+              onClearAll={handleClearAll}
+              resultsCount={filteredResults.length}
+            />
+          </aside>
+
+          {/* Mobile Filter & Sort Bar */}
+          <div className="lg:hidden flex items-center gap-3 mb-8">
+            <Sheet>
+                <SheetTrigger asChild>
+                    <Button variant="outline" className="flex-1 h-12 rounded-2xl font-black text-xs uppercase tracking-widest gap-2 bg-white border-2">
+                        <SlidersHorizontal className="w-4 h-4" />
+                        Filters
+                    </Button>
+                </SheetTrigger>
+                <SheetContent side="bottom" className="h-[90vh] rounded-t-[3rem] p-6 pt-10 border-none px-4">
+                    <SheetHeader className="hidden">
+                        <SheetTitle>Filters</SheetTitle>
+                    </SheetHeader>
+                    <div className="overflow-y-auto h-full pb-10">
+                        <DynamicFiltersPanel 
+                            activeTab={activeTab}
+                            filters={filters}
+                            onChange={handleFilterChange}
+                            onClearAll={handleClearAll}
+                            resultsCount={filteredResults.length}
+                        />
+                    </div>
+                </SheetContent>
+            </Sheet>
+            
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="outline" className="flex-1 h-12 rounded-2xl border-2 font-black text-xs uppercase tracking-widest gap-2 bg-white">
+                        <ArrowUpDown className="w-4 h-4" />
+                        Sort
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="rounded-[2rem] p-3 shadow-2xl border-none min-w-[240px] mt-2">
+                    <DropdownMenuItem onClick={() => setSortBy("recommended")} className="rounded-xl font-bold text-sm p-4">Recommended</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setSortBy("price-low")} className="rounded-xl font-bold text-sm p-4">Price: Low to High</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setSortBy("price-high")} className="rounded-xl font-bold text-sm p-4">Price: High to Low</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setSortBy("rating")} className="rounded-xl font-bold text-sm p-4">Rating</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          <div className="lg:col-span-4">
+            {isLoading && (
+              <div className="grid sm:grid-cols-2 gap-6">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="space-y-4">
+                    <Skeleton className="aspect-[4/3] rounded-[2rem]" />
+                    <Skeleton className="h-4 w-2/3" />
+                    <Skeleton className="h-4 w-full" />
                   </div>
                 ))}
               </div>
             )}
+
+            {!isLoading && error && (
+              <div className="text-center py-16 text-destructive">
+                <p>{error}</p>
+              </div>
+            )}
+
+            {!isLoading && !error && (
+              <div className="grid sm:grid-cols-2 gap-6">
+                {filteredResults.map((listing) => (
+                  <ResultCard
+                    key={listing.id}
+                    listing={listing}
+                    onClick={() => router.push(`/detail/${listing.id}`)}
+                  />
+                ))}
+              </div>
+            )}
+
+            {!isLoading && !error && filteredResults.length === 0 && (
+              <div className="text-center py-32 bg-white rounded-[3rem] border-2 border-dashed border-border/60">
+                <div className="bg-primary/5 size-20 rounded-full flex items-center justify-center mx-auto mb-6">
+                  <X className="size-8 text-primary" />
+                </div>
+                <p className="text-2xl font-black text-foreground mb-3 tracking-tight">No results found</p>
+                <p className="text-muted-foreground max-w-xs mx-auto mb-10 font-bold opacity-70 uppercase text-[10px] tracking-widest">
+                  Try adjusting your filters to find what you're looking for.
+                </p>
+                <Button 
+                  onClick={handleClearAll}
+                  className="rounded-2xl h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
+                >
+                  Clear all filters
+                </Button>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
-  Heart, ShoppingCart, Globe, DollarSign, User, Compass, LogOut,
-  Home, Navigation, Star, Car, Users, Menu, X, ChevronDown
+  Heart, Globe, DollarSign, User, Compass, LogOut,
+  Home, Navigation, Star, Car, Users, Menu, X, ChevronDown, Briefcase
 } from "lucide-react";
 import { useTrip } from "@/context/TripContext";
 import { useUser, UserButton, useClerk } from '@clerk/nextjs';
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { useState } from "react";
+import { ShortlistSheet } from "@/components/ShortlistSheet";
 
 const navItems = [
   { label: "Stays", path: "/browse?tab=stays", icon: Home },
@@ -28,6 +29,7 @@ function HeaderContent() {
   const { openAuthModal } = useAuthModal();
   const activeTab = searchParams.get("tab");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [shortlistOpen, setShortlistOpen] = useState(false);
 
   const handleSignOut = async () => {
     try {
@@ -111,18 +113,23 @@ function HeaderContent() {
             </div>
 
             {/* Wishlist */}
-            <Link href="/browse" className="relative p-2.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground no-underline transition-colors">
-              <Heart className="w-5 h-5" />
+            <button 
+              onClick={() => setShortlistOpen(true)}
+              className="relative p-2.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            >
+              <Heart className="w-5 h-5 transition-transform active:scale-95" />
               {shortlist.length > 0 && (
                 <span className="absolute top-0 right-0 w-5 h-5 bg-primary text-primary-foreground rounded-full flex items-center justify-center font-semibold shadow-sm" style={{ fontSize: "0.625rem" }}>
                   {shortlist.length}
                 </span>
               )}
-            </Link>
+            </button>
 
-            {/* Cart */}
+            <ShortlistSheet open={shortlistOpen} onOpenChange={setShortlistOpen} />
+
+            {/* Trip Planner */}
             <Link href="/cart" className="relative p-2.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground no-underline transition-colors">
-              <ShoppingCart className="w-5 h-5" />
+              <Briefcase className="w-5 h-5" />
               {cart.length > 0 && (
                 <span className="absolute top-0 right-0 w-5 h-5 bg-primary text-primary-foreground rounded-full flex items-center justify-center font-semibold shadow-sm" style={{ fontSize: "0.625rem" }}>
                   {cart.length}
