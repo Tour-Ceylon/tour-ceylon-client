@@ -173,7 +173,7 @@ function createNumberFact(label: string, value: number | null | undefined): List
   return { label, value: value.toString() };
 }
 
-function toTitleCase(value: string): string {
+export function toTitleCase(value: string): string {
   return value
     .split(/[\s_-]+/)
     .filter(Boolean)
@@ -201,7 +201,7 @@ function formatDurationDays(days: number | null | undefined): string | null {
   return `${days} day${days === 1 ? "" : "s"}`;
 }
 
-function formatDurationMinutes(minutes: number | null | undefined): string | null {
+export function formatDurationMinutes(minutes: number | null | undefined): string | null {
   if (typeof minutes !== "number" || minutes <= 0) return null;
 
   const hours = Math.floor(minutes / 60);
@@ -1156,6 +1156,51 @@ function resolveListingPriceInfo(listing: ListingResponse): {
     price: 0,
     currency: listing.base_currency,
   };
+}
+
+export function getLowestVariantPrice(variants: ListingVariantResponse[]): number | null {
+  if (!Array.isArray(variants) || variants.length === 0) return null;
+  const pricedVariants = variants.filter((v) => v.pricing && v.pricing.amount > 0);
+  if (pricedVariants.length === 0) return null;
+  return Math.min(...pricedVariants.map((v) => v.pricing!.amount));
+}
+
+export function formatBookingUnitHuman(unit: BookingUnit | string | null | undefined): string {
+  if (!unit) return "";
+  const normalized = unit.toLowerCase().replace("per_", "per ");
+  if (normalized === "per package") return "per package";
+  if (normalized === "per groupsize") return "per group";
+  return normalized;
+}
+
+export function getListingCardCTA(type: ListingType): string {
+  switch (type) {
+    case "hotel":
+      return "Add Stay";
+    case "safari":
+      return "Add Safari";
+    case "transfer":
+      return "Add Transfer";
+    case "experience":
+    case "tour":
+    default:
+      return "Add Experience";
+  }
+}
+
+export function getListingPlaceholderImage(type: ListingType): string {
+  switch (type) {
+    case "hotel":
+      return "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=800&q=80"; // Hotel
+    case "safari":
+      return "https://images.unsplash.com/photo-1516426122078-c23e76319801?auto=format&fit=crop&w=800&q=80"; // Safari
+    case "transfer":
+      return "https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?auto=format&fit=crop&w=800&q=80"; // Transport
+    case "experience":
+    case "tour":
+    default:
+      return "https://images.unsplash.com/photo-1527631746610-bca00a040d60?auto=format&fit=crop&w=800&q=80"; // Experience
+  }
 }
 
 export function getHotelRoomOptions(listing: ListingResponse): UiHotelRoomOption[] {

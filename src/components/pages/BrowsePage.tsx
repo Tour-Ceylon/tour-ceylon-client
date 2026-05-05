@@ -17,6 +17,7 @@ import {
   shouldIncludeListingInBrowseTab,
   type BrowseTab,
 } from "@/lib/mappers/listings";
+import { StaySearchFilter } from "@/components/StaySearchFilter";
 
 const FILTER_CHIPS = [
   "Free cancellation",
@@ -156,14 +157,25 @@ export function BrowsePage() {
           {activeCategoryCopy.eyebrow}
         </p>
         <h1 style={{ fontSize: "clamp(1.8rem, 4vw, 2.6rem)", fontWeight: 600 }}>
-          Browse & discover {activeTab.toLowerCase()}
+          Find your perfect {activeTab.toLowerCase()} in Sri Lanka 
         </h1>
         <p
-          className="mt-3 max-w-xl text-muted-foreground"
+          className="mt-3 max-w-xl text-muted-foreground mb-8"
           style={{ fontSize: "0.9375rem", lineHeight: 1.7 }}
         >
           {activeCategoryCopy.summary}
         </p>
+
+        {activeTab === "Stays" && (
+          <div className="mb-10">
+            <StaySearchFilter 
+              onSearch={(params) => {
+                console.log("Search params:", params);
+                // Implementation for search logic can be added here
+              }} 
+            />
+          </div>
+        )}
       </section>
 
       <div className="grid lg:grid-cols-4 gap-6">
@@ -243,23 +255,14 @@ export function BrowsePage() {
           )}
 
           {!isLoading && !error && (
-            <div className="grid sm:grid-cols-2 gap-4">
-              {filteredResults.map((listing) => {
-                const normalizedListing = normalizeListing(listing);
-
-                return (
-                  <ResultCard
-                    key={listing.id}
-                    item={listingToTripItem(listing)}
-                    typeLabel={normalizedListing.typeLabel}
-                    description={normalizedListing.description}
-                    rating={normalizedListing.rating ?? undefined}
-                    highlights={listingHighlights(listing)}
-                    policies={listingPolicies(listing)}
-                    onClick={() => router.push(`/detail/${listing.id}`)}
-                  />
-                );
-              })}
+            <div className="grid sm:grid-cols-2 gap-6">
+              {filteredResults.map((listing) => (
+                <ResultCard
+                  key={listing.id}
+                  listing={listing}
+                  onClick={() => router.push(`/detail/${listing.id}`)}
+                />
+              ))}
             </div>
           )}
 
