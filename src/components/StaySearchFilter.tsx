@@ -17,7 +17,8 @@ export interface StaySearchFilterProps {
   onSearch?: (searchParams: {
     location: string;
     dateRange: DateRange | undefined;
-    guests: number;
+    adults: number;
+    children: number;
     rooms: number;
   }) => void;
   className?: string;
@@ -29,11 +30,21 @@ export function StaySearchFilter({ onSearch, className }: StaySearchFilterProps)
     from: new Date(2026, 5, 23), // Tue 23/6 as per image (assuming 2026)
     to: new Date(2026, 5, 30),   // Tue 30/6
   });
-  const [guests, setGuests] = React.useState(1);
+  const [adults, setAdults] = React.useState(2);
+  const [children, setChildren] = React.useState(0);
   const [rooms, setRooms] = React.useState(1);
 
   const handleSearch = () => {
-    onSearch?.({ location, dateRange: date, guests, rooms });
+    onSearch?.({ location, dateRange: date, adults, children, rooms });
+  };
+
+  const getGuestLabel = () => {
+    let label = `${adults} adult${adults !== 1 ? "s" : ""}`;
+    if (children > 0) {
+      label += `, ${children} child${children !== 1 ? "ren" : ""}`;
+    }
+    label += `, ${rooms} room${rooms !== 1 ? "s" : ""}`;
+    return label;
   };
 
   return (
@@ -91,18 +102,67 @@ export function StaySearchFilter({ onSearch, className }: StaySearchFilterProps)
         {/* Guests Section */}
         <Popover>
           <PopoverTrigger asChild>
-            <div className="flex-1 px-6 h-full flex items-center cursor-pointer hover:bg-gray-50/50 transition-colors">
+            <div className="flex-[1.2] px-6 h-full flex items-center cursor-pointer hover:bg-gray-50/50 transition-colors">
               <Users className="h-5 w-5 text-muted-foreground mr-3 shrink-0" />
               <div className="flex flex-col justify-center">
                 <div className="text-[15px] font-normal text-[#1A1A1A] whitespace-nowrap">
-                  {rooms} {rooms === 1 ? "room" : "rooms"}, {guests} {guests === 1 ? "guest" : "guests"}
+                  {getGuestLabel()}
                 </div>
               </div>
             </div>
           </PopoverTrigger>
           <PopoverContent className="w-80 p-6 rounded-2xl shadow-2xl border-none mt-2" align="end" sideOffset={8}>
             <div className="space-y-6">
-               <div className="flex items-center justify-between">
+              {/* Adults Counter */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-semibold text-sm text-[#1A1A1A]">Adults</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Ages 13 or above</p>
+                </div>
+                <div className="flex items-center gap-4">
+                  <button 
+                    onClick={() => setAdults(Math.max(1, adults - 1))}
+                    className="h-8 w-8 rounded-full border border-border flex items-center justify-center hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled={adults <= 1}
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="w-4 text-center font-medium text-sm">{adults}</span>
+                  <button 
+                    onClick={() => setAdults(adults + 1)}
+                    className="h-8 w-8 rounded-full border border-border flex items-center justify-center hover:bg-muted transition-colors"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Children Counter */}
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="font-semibold text-sm text-[#1A1A1A]">Children</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Ages 2–12</p>
+                </div>
+                <div className="flex items-center gap-4">
+                  <button 
+                    onClick={() => setChildren(Math.max(0, children - 1))}
+                    className="h-8 w-8 rounded-full border border-border flex items-center justify-center hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled={children <= 0}
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="w-4 text-center font-medium text-sm">{children}</span>
+                  <button 
+                    onClick={() => setChildren(children + 1)}
+                    className="h-8 w-8 rounded-full border border-border flex items-center justify-center hover:bg-muted transition-colors"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Rooms Counter */}
+              <div className="flex items-center justify-between">
                 <div>
                   <p className="font-semibold text-sm text-[#1A1A1A]">Rooms</p>
                   <p className="text-xs text-muted-foreground mt-0.5">Minimum 1 room</p>
@@ -118,28 +178,6 @@ export function StaySearchFilter({ onSearch, className }: StaySearchFilterProps)
                   <span className="w-4 text-center font-medium text-sm">{rooms}</span>
                   <button 
                     onClick={() => setRooms(rooms + 1)}
-                    className="h-8 w-8 rounded-full border border-border flex items-center justify-center hover:bg-muted transition-colors"
-                  >
-                    <Plus className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-semibold text-sm text-[#1A1A1A]">Guests</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">Adults & children</p>
-                </div>
-                <div className="flex items-center gap-4">
-                  <button 
-                    onClick={() => setGuests(Math.max(1, guests - 1))}
-                    className="h-8 w-8 rounded-full border border-border flex items-center justify-center hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    disabled={guests <= 1}
-                  >
-                    <Minus className="h-3.5 w-3.5" />
-                  </button>
-                  <span className="w-4 text-center font-medium text-sm">{guests}</span>
-                  <button 
-                    onClick={() => setGuests(guests + 1)}
                     className="h-8 w-8 rounded-full border border-border flex items-center justify-center hover:bg-muted transition-colors"
                   >
                     <Plus className="h-3.5 w-3.5" />

@@ -10,7 +10,8 @@ import {
   Users, 
   Search,
   Globe,
-  Navigation
+  Navigation,
+  Check
 } from "lucide-react";
 import { DateRange } from "react-day-picker";
 import { cn } from "@/components/ui/utils";
@@ -60,11 +61,27 @@ const TAB_CONFIG = {
 export function SearchHeader({ activeTab, onSearch, className }: SearchHeaderProps) {
   const [location, setLocation] = React.useState("");
   const [date, setDate] = React.useState<DateRange | undefined>();
-  const [guests, setGuests] = React.useState(1);
+  const [adults, setAdults] = React.useState(2);
+  const [children, setChildren] = React.useState(0);
+  const [rooms, setRooms] = React.useState(1);
   const config = TAB_CONFIG[activeTab] || TAB_CONFIG.Stays;
 
   const handleSearch = () => {
-    onSearch?.({ location, date, guests });
+    onSearch?.({ location, date, adults, children, rooms });
+  };
+
+  const getGuestLabel = () => {
+    let label = `${adults} adt`;
+    if (children > 0) label += `, ${children} chd`;
+    label += `, ${rooms} rm`;
+    return label;
+  };
+
+  const getGuestLabelFull = () => {
+    let label = `${adults} adult${adults !== 1 ? "s" : ""}`;
+    if (children > 0) label += `, ${children} child${children !== 1 ? "ren" : ""}`;
+    label += `, ${rooms} room${rooms !== 1 ? "s" : ""}`;
+    return label;
   };
 
   return (
@@ -125,29 +142,78 @@ export function SearchHeader({ activeTab, onSearch, className }: SearchHeaderPro
                   <div className="flex flex-col justify-center">
                     <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60 mb-0.5">Travelers</span>
                     <div className="text-sm font-black text-[#1A1A1A] whitespace-nowrap">
-                      {guests} {guests === 1 ? "Traveler" : "Travelers"}
+                      {getGuestLabel()}
                     </div>
                   </div>
                 </div>
               </PopoverTrigger>
               <PopoverContent className="w-80 p-6 rounded-[2rem] shadow-2xl border-none mt-4" align="end" sideOffset={12}>
                 <div className="space-y-6">
+                  {/* Adults Counter */}
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="font-black text-sm text-[#1A1A1A] uppercase tracking-wide">Travelers</p>
-                      <p className="text-xs text-muted-foreground mt-1 font-medium">Adults, children, infants</p>
+                      <p className="font-black text-sm text-[#1A1A1A] uppercase tracking-wide">Adults</p>
+                      <p className="text-xs text-muted-foreground mt-1 font-medium">Ages 13+</p>
                     </div>
                     <div className="flex items-center gap-5">
                       <button 
-                        onClick={() => setGuests(Math.max(1, guests - 1))}
+                        onClick={() => setAdults(Math.max(1, adults - 1))}
                         className="h-10 w-10 rounded-2xl border border-border flex items-center justify-center hover:bg-muted transition-all active:scale-90 disabled:opacity-30"
-                        disabled={guests <= 1}
+                        disabled={adults <= 1}
                       >
                         <Minus className="h-4 w-4" />
                       </button>
-                      <span className="w-4 text-center font-black text-sm">{guests}</span>
+                      <span className="w-4 text-center font-black text-sm">{adults}</span>
                       <button 
-                        onClick={() => setGuests(guests + 1)}
+                        onClick={() => setAdults(adults + 1)}
+                        className="h-10 w-10 rounded-2xl border border-border flex items-center justify-center hover:bg-muted transition-all active:scale-90"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Children Counter */}
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-black text-sm text-[#1A1A1A] uppercase tracking-wide">Children</p>
+                      <p className="text-xs text-muted-foreground mt-1 font-medium">Ages 2–12</p>
+                    </div>
+                    <div className="flex items-center gap-5">
+                      <button 
+                        onClick={() => setChildren(Math.max(0, children - 1))}
+                        className="h-10 w-10 rounded-2xl border border-border flex items-center justify-center hover:bg-muted transition-all active:scale-90 disabled:opacity-30"
+                        disabled={children <= 0}
+                      >
+                        <Minus className="h-4 w-4" />
+                      </button>
+                      <span className="w-4 text-center font-black text-sm">{children}</span>
+                      <button 
+                        onClick={() => setChildren(children + 1)}
+                        className="h-10 w-10 rounded-2xl border border-border flex items-center justify-center hover:bg-muted transition-all active:scale-90"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Rooms Counter */}
+                  <div className="flex items-center justify-between border-t border-border/50 pt-6">
+                    <div>
+                      <p className="font-black text-sm text-[#1A1A1A] uppercase tracking-wide">Rooms</p>
+                      <p className="text-xs text-muted-foreground mt-1 font-medium">Rooms needed</p>
+                    </div>
+                    <div className="flex items-center gap-5">
+                      <button 
+                        onClick={() => setRooms(Math.max(1, rooms - 1))}
+                        className="h-10 w-10 rounded-2xl border border-border flex items-center justify-center hover:bg-muted transition-all active:scale-90 disabled:opacity-30"
+                        disabled={rooms <= 1}
+                      >
+                        <Minus className="h-4 w-4" />
+                      </button>
+                      <span className="w-4 text-center font-black text-sm">{rooms}</span>
+                      <button 
+                        onClick={() => setRooms(rooms + 1)}
                         className="h-10 w-10 rounded-2xl border border-border flex items-center justify-center hover:bg-muted transition-all active:scale-90"
                       >
                         <Plus className="h-4 w-4" />
