@@ -41,6 +41,7 @@ const DEFAULT_FILTERS: FiltersState = {
 export function PackagesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [isMounted, setIsMounted] = useState(false);
   const [filters, setFilters] = useState<FiltersState>(DEFAULT_FILTERS);
   const [sortBy, setSortBy] = useState<string>("recommended");
   const [packages, setPackages] = useState<PackageResponse[]>([]);
@@ -48,6 +49,11 @@ export function PackagesPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    setIsMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isMounted) return;
     const fetchPackages = async () => {
       setIsLoading(true);
       setError(null);
@@ -92,6 +98,20 @@ export function PackagesPage() {
 
   const handleFilterChange = (newFilters: FiltersState) => setFilters(newFilters);
   const handleClearAll = () => setFilters(DEFAULT_FILTERS);
+
+  if (!isMounted) {
+    return (
+        <div className="min-h-screen bg-[#FAFAFA]">
+            <div className="bg-white border-b border-border/40 pb-16">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
+                    <div className="h-6 w-32 bg-gray-100 animate-pulse rounded mb-4" />
+                    <div className="h-20 w-full max-w-lg bg-gray-100 animate-pulse rounded mb-4" />
+                    <div className="h-4 w-64 bg-gray-100 animate-pulse rounded" />
+                </div>
+            </div>
+        </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#FAFAFA]">
