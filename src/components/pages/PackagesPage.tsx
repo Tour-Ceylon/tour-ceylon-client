@@ -1,26 +1,62 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
-import { MapPin, Calendar, ArrowRight, Search, Filter, Globe } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { PackageResultCard } from "@/components/PackageResultCard";
+import { useTrip } from "@/context/TripContext";
+import { X, ChevronDown, ArrowUpDown, SlidersHorizontal, Globe } from "lucide-react";
+import { SearchHeader } from "@/components/SearchHeader";
+import { DynamicFiltersPanel, type FiltersState } from "@/components/DynamicFiltersPanel";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { 
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { cn } from "@/components/ui/utils";
 import { getClientPackages } from "@/lib/api/services";
 import type { PackageResponse } from "@/lib/api/types";
-import { formatCategoryLabel, packageToCardView } from "@/lib/mappers/packages";
+import { formatCategoryLabel } from "@/lib/mappers/packages";
+
+const DEFAULT_FILTERS: FiltersState = {
+  priceRange: [0, 100000],
+  rating: null,
+  propertyTypes: [],
+  nationalParks: [],
+  wildlife: [],
+  vehicleTypes: [],
+  amenities: [],
+  difficulty: [],
+};
 
 export function PackagesPage() {
   const router = useRouter();
-  const [activeCategory, setActiveCategory] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
+  const searchParams = useSearchParams();
+  const [isMounted, setIsMounted] = useState(false);
+  const [filters, setFilters] = useState<FiltersState>(DEFAULT_FILTERS);
+  const [sortBy, setSortBy] = useState<string>("recommended");
   const [packages, setPackages] = useState<PackageResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const load = async () => {
+    setIsMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (!isMounted) return;
+    const fetchPackages = async () => {
       setIsLoading(true);
       setError(null);
-
       try {
         const response = await getClientPackages();
         setPackages(response);
@@ -32,234 +68,200 @@ export function PackagesPage() {
       }
     };
 
-    void load();
-  }, []);
+    void fetchPackages();
+  }, [isMounted]);
 
-  const categoryChips = useMemo(() => {
-    const unique = Array.from(new Set(packages.map((pkg) => pkg.category))).sort();
-    return [
-      { key: "all", label: "All Packages", icon: Globe },
-      ...unique.map((category) => ({
-        key: category,
-        label: formatCategoryLabel(category),
-        icon: Globe,
-      })),
-    ];
-  }, [packages]);
+  const filteredResults = useMemo(() => {
+    return packages.filter((pkg) => {
+      // Price Filter
+      const price = pkg.basePrice || 0;
+      if (price < filters.priceRange[0] || price > filters.priceRange[1]) return false;
 
-  const filtered = useMemo(() => {
-    const mapped = packages.map(packageToCardView);
-    return mapped.filter((pkg) => {
-      const matchesCategory =
-        activeCategory === "all" || pkg.category === activeCategory;
-      const matchesSearch =
-        !searchQuery ||
-        pkg.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        pkg.route.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        pkg.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (pkg.summary || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-        (pkg.destinationNames || []).some(d => d.toLowerCase().includes(searchQuery.toLowerCase())) ||
-        (pkg.highlights || []).some(h => h.toLowerCase().includes(searchQuery.toLowerCase()));
-      return matchesCategory && matchesSearch;
+      // Category Filter (reusing propertyTypes for packages)
+      if (filters.propertyTypes.length > 0) {
+        if (!filters.propertyTypes.some(cat => pkg.category?.toLowerCase() === cat.toLowerCase())) {
+            return false;
+        }
+      }
+
+      return true;
+    }).sort((a, b) => {
+      if (sortBy === "price-low") {
+        return (a.basePrice || 0) - (b.basePrice || 0);
+      }
+      if (sortBy === "price-high") {
+        return (b.basePrice || 0) - (a.basePrice || 0);
+      }
+      return 0;
     });
-  }, [activeCategory, packages, searchQuery]);
+  }, [filters, packages, sortBy]);
+
+  const handleFilterChange = (newFilters: FiltersState) => setFilters(newFilters);
+  const handleClearAll = () => setFilters(DEFAULT_FILTERS);
+
+  if (!isMounted) {
+    return (
+        <div className="min-h-screen bg-[#FAFAFA]">
+            <div className="bg-white border-b border-border/40 pb-16">
+                <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
+                    <div className="h-6 w-32 bg-gray-100 animate-pulse rounded mb-4" />
+                    <div className="h-20 w-full max-w-lg bg-gray-100 animate-pulse rounded mb-4" />
+                    <div className="h-4 w-64 bg-gray-100 animate-pulse rounded" />
+                </div>
+            </div>
+        </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen">
-      
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-6 relative z-10">
-        {/* Search bar */}
-        <div className="relative mb-3">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search packages by name, route or description…"
-            className="w-full pl-10 pr-4 py-3 rounded-xl border border-border bg-white text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-            style={{ fontSize: "0.875rem" }}
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              aria-label="Clear search"
-              style={{ fontSize: "0.75rem" }}
-            >
-              ✕
-            </button>
-          )}
-        </div>
-
-        {/* Category chips */}
-        <div className="bg-white rounded-2xl border border-border p-3 flex gap-2 overflow-x-auto">
-          {categoryChips.map((category) => {
-            const Icon = category.icon;
-            return (
-              <button
-                key={category.key}
-                onClick={() => setActiveCategory(category.key)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-xl whitespace-nowrap transition-colors ${
-                  activeCategory === category.key
-                    ? "bg-primary text-primary-foreground"
-                    : "hover:bg-muted text-foreground/70"
-                }`}
-                style={{ fontSize: "0.875rem" }}
-              >
-                <Icon className="w-4 h-4" />
-                {category.label}
-              </button>
-            );
-          })}
+    <div className="min-h-screen bg-[#FAFAFA]">
+      {/* Hero Section */}
+      <div className="bg-white border-b border-border/40">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
+          <section>
+            <span className="text-primary font-black uppercase tracking-[0.3em] text-[10px] mb-1 md:mb-2 block">
+              Curated Itineraries
+            </span>
+            <h1 className="text-4xl md:text-7xl font-black text-[#1A1A1A] tracking-tighter leading-[1] md:leading-[0.85] max-w-4xl">
+              Complete holiday <br/>
+              <span className="text-primary uppercase">packages</span>
+            </h1>
+            <p className="mt-2 md:mt-4 text-muted-foreground font-bold uppercase text-[10px] tracking-[0.2em] opacity-60 line-clamp-1">
+              All-inclusive journeys designed for Every traveler
+            </p>
+          </section>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
-        {isLoading && (
-          <div className="text-center py-20 text-muted-foreground">
-            Loading packages...
-          </div>
-        )}
-
-        {!isLoading && error && (
-          <div className="text-center py-20 text-destructive">{error}</div>
-        )}
-
-        {!isLoading && !error && filtered.length === 0 && (
-          <div className="text-center py-20">
-            <Filter className="w-12 h-12 text-muted-foreground/40 mx-auto mb-4" />
-            <p className="text-muted-foreground" style={{ fontSize: "1rem" }}>
-              No active packages found matching your criteria
-            </p>
-            <button
-              onClick={() => {
-                setActiveCategory("all");
-                setSearchQuery("");
-              }}
-              className="mt-3 text-primary hover:underline"
-              style={{ fontSize: "0.875rem" }}
-            >
-              Clear filters
-            </button>
-          </div>
-        )}
-
-        {!isLoading && !error && filtered.length > 0 && (
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filtered.map((pkg) => (
-              <div
-                key={pkg.id}
-                onClick={() => router.push(`/packages/${pkg.id}`)}
-                className="bg-white rounded-2xl border border-border overflow-hidden hover:shadow-lg transition-all cursor-pointer group"
-              >
-                <div className="relative aspect-[16/10] overflow-hidden bg-muted">
-                  <ImageWithFallback
-                    src={pkg.image}
-                    alt={pkg.imageAlt}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
-                  <div className="absolute top-3 left-3">
-                    <span
-                      className="px-2.5 py-1 rounded-full bg-white/90 text-foreground/80"
-                      style={{ fontSize: "0.6875rem", fontWeight: 500 }}
-                    >
-                      {pkg.categoryLabel}
+      <SearchHeader activeTab="Packages" className="py-2" />
+      
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 md:py-8">
+        <section className="mb-4">
+            <div className="flex items-center justify-between border-b border-border/50 pb-6">
+                <div className="flex items-center gap-4">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                        {filteredResults.length} Packages Found
                     </span>
-                  </div>
-                  <div className="absolute bottom-3 left-3 right-3">
-                    <h3 className="text-white" style={{ fontSize: "1.125rem", fontWeight: 600 }}>
-                      {pkg.name}
-                    </h3>
-                  </div>
                 </div>
 
-                <div className="p-5">
-                  {pkg.summary && (
-                    <p
-                      className="text-foreground font-medium mb-2 line-clamp-1"
-                      style={{ fontSize: "0.875rem" }}
-                    >
-                      {pkg.summary}
-                    </p>
-                  )}
-                  <p
-                    className="text-muted-foreground mb-3 line-clamp-2"
-                    style={{ fontSize: "0.8125rem", lineHeight: 1.6 }}
-                  >
-                    {pkg.description}
-                  </p>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="rounded-2xl border-2 font-black text-[10px] uppercase tracking-widest px-5 h-10 gap-2">
+                            <ArrowUpDown className="w-3.5 h-3.5" />
+                            Sort By: {sortBy.replace("-", " ")}
+                            <ChevronDown className="w-3.5 h-3.5 opacity-50" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="rounded-2xl p-2 shadow-2xl border-none min-w-[200px]">
+                        <DropdownMenuItem onClick={() => setSortBy("recommended")} className="rounded-xl font-bold text-xs p-3">Recommended</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setSortBy("price-low")} className="rounded-xl font-bold text-xs p-3">Price: Low to High</DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => setSortBy("price-high")} className="rounded-xl font-bold text-xs p-3">Price: High to Low</DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+        </section>
 
-                  <div className="flex items-center gap-3 mb-3 flex-wrap">
-                    <span
-                      className="flex items-center gap-1 text-primary font-medium"
-                      style={{ fontSize: "0.8125rem" }}
-                    >
-                      <Calendar className="w-3.5 h-3.5" /> {pkg.durationLabel} {pkg.nightsLabel ? `/ ${pkg.nightsLabel}` : ""}
-                    </span>
-                    <span
-                      className="flex items-center gap-1 text-muted-foreground"
-                      style={{ fontSize: "0.8125rem" }}
-                    >
-                      <MapPin className="w-3.5 h-3.5" /> {pkg.route}
-                    </span>
-                  </div>
+        <div className="grid lg:grid-cols-5 gap-8 items-start">
+          <aside className="hidden lg:block lg:col-span-1 sticky top-32">
+            <DynamicFiltersPanel 
+              activeTab="Packages"
+              filters={filters}
+              onChange={handleFilterChange}
+              onClearAll={handleClearAll}
+              resultsCount={filteredResults.length}
+            />
+          </aside>
 
-                  {pkg.destinationNames.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 mb-4">
-                      {pkg.destinationNames.slice(0, 3).map((name) => (
-                        <span
-                          key={name}
-                          className="px-2 py-0.5 bg-primary/10 text-primary rounded-full font-medium"
-                          style={{ fontSize: "0.6875rem" }}
-                        >
-                          {name}
-                        </span>
-                      ))}
+          {/* Mobile Filter & Sort Bar */}
+          <div className="lg:hidden flex items-center gap-3 mb-8">
+            <Sheet>
+                <SheetTrigger asChild>
+                    <Button variant="outline" className="flex-1 h-12 rounded-2xl font-black text-xs uppercase tracking-widest gap-2 bg-white border-2">
+                        <SlidersHorizontal className="w-4 h-4" />
+                        Filters
+                    </Button>
+                </SheetTrigger>
+                <SheetContent side="bottom" className="h-[90vh] rounded-t-[3rem] p-6 pt-10 border-none px-4">
+                    <SheetHeader className="hidden">
+                        <SheetTitle>Filters</SheetTitle>
+                    </SheetHeader>
+                    <div className="overflow-y-auto h-full pb-10">
+                        <DynamicFiltersPanel 
+                            activeTab="Packages"
+                            filters={filters}
+                            onChange={handleFilterChange}
+                            onClearAll={handleClearAll}
+                            resultsCount={filteredResults.length}
+                        />
                     </div>
-                  )}
+                </SheetContent>
+            </Sheet>
+            
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="outline" className="flex-1 h-12 rounded-2xl border-2 font-black text-xs uppercase tracking-widest gap-2 bg-white">
+                        <ArrowUpDown className="w-4 h-4" />
+                        Sort
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="rounded-[2rem] p-3 shadow-2xl border-none min-w-[240px] mt-2">
+                    <DropdownMenuItem onClick={() => setSortBy("recommended")} className="rounded-xl font-bold text-sm p-4">Recommended</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setSortBy("price-low")} className="rounded-xl font-bold text-sm p-4">Price: Low to High</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setSortBy("price-high")} className="rounded-xl font-bold text-sm p-4">Price: High to Low</DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
 
-                  <div className="flex flex-wrap gap-1.5 mb-4">
-                    {pkg.highlights.slice(0, 3).map((highlight) => (
-                      <span
-                        key={highlight}
-                        className="px-2 py-0.5 bg-secondary text-secondary-foreground rounded-full"
-                        style={{ fontSize: "0.6875rem" }}
-                      >
-                        {highlight}
-                      </span>
-                    ))}
+          <div className="lg:col-span-4">
+            {isLoading && (
+              <div className="grid sm:grid-cols-2 gap-6">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="space-y-4">
+                    <Skeleton className="aspect-[4/3] rounded-[2rem]" />
+                    <Skeleton className="h-4 w-2/3" />
+                    <Skeleton className="h-4 w-full" />
                   </div>
-
-                  <div className="flex items-center justify-between pt-4 border-t border-border">
-                    <div>
-                      <span className="text-muted-foreground" style={{ fontSize: "0.6875rem" }}>
-                        From
-                      </span>
-                      <p className="text-primary" style={{ fontSize: "1.25rem", fontWeight: 600 }}>
-                        ${pkg.basePrice}
-                        <span
-                          className="text-muted-foreground"
-                          style={{ fontSize: "0.75rem", fontWeight: 400 }}
-                        >
-                          {" "}
-                          / person
-                        </span>
-                      </p>
-                    </div>
-                    <button
-                      className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground hover:bg-primary/90 transition-colors"
-                      style={{ fontSize: "0.8125rem" }}
-                    >
-                      View details <ArrowRight className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
+                ))}
               </div>
-            ))}
+            )}
+
+            {!isLoading && error && (
+              <div className="text-center py-16 text-destructive">
+                <p>{error}</p>
+              </div>
+            )}
+
+            {!isLoading && !error && (
+              <div className="grid sm:grid-cols-2 gap-6">
+                {filteredResults.map((pkg) => (
+                  <PackageResultCard
+                    key={pkg.id}
+                    packageData={pkg}
+                    onClick={() => router.push(`/packages/${pkg.id}`)}
+                  />
+                ))}
+              </div>
+            )}
+
+            {!isLoading && !error && filteredResults.length === 0 && (
+              <div className="text-center py-32 bg-white rounded-[3rem] border-2 border-dashed border-border/60">
+                <div className="bg-primary/5 size-20 rounded-full flex items-center justify-center mx-auto mb-6">
+                  <Globe className="size-8 text-primary" />
+                </div>
+                <p className="text-2xl font-black text-foreground mb-3 tracking-tight">No packages found</p>
+                <p className="text-muted-foreground max-w-xs mx-auto mb-10 font-bold uppercase text-[10px] tracking-widest leading-loose">
+                  Try adjusting your filters or searching for specific destination names.
+                </p>
+                <Button 
+                  onClick={handleClearAll}
+                  className="rounded-2xl h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
+                >
+                  Clear all filters
+                </Button>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

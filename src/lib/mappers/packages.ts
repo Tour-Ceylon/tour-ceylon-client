@@ -17,6 +17,7 @@ export interface PackageCardView {
   category: string;
   categoryLabel: string;
   tripStyle: string;
+  tripType: "tour";
 }
 
 export interface NormalizedPackageView extends PackageCardView {
@@ -91,6 +92,7 @@ export function packageToCardView(pkg: any): PackageCardView {
     category: pkg.category || "",
     categoryLabel: formatCategoryLabel(pkg.category || ""),
     tripStyle: pkg.tripStyle || pkg.trip_style || "",
+    tripType: "tour",
   };
 }
 
@@ -108,6 +110,23 @@ export function formatCategoryLabel(category: string): string {
   return category
     .replace(/-/g, " ")
     .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+export function packageToTripItem(pkg: PackageResponse): any {
+  const normalized = normalizePackage(pkg);
+  
+  return {
+    id: normalized.id,
+    listingId: normalized.id,
+    type: normalized.tripType,
+    title: normalized.name,
+    location: normalized.route,
+    price: normalized.basePrice,
+    image: normalized.image,
+    baseCurrency: "USD", // Packages are usually in USD in this app based on previous views
+    bookingUnit: "per_package",
+    unitPriceMinor: Math.round(normalized.basePrice * 100),
+  };
 }
 
 function formatDurationDays(days: number): string {
