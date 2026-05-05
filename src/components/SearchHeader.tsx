@@ -51,6 +51,11 @@ const TAB_CONFIG = {
     icon: Navigation,
     showGuests: false,
   },
+  Packages: {
+    placeholder: "Search tour packages...",
+    icon: Globe,
+    showGuests: true,
+  },
   Guides: {
     placeholder: "Search for local guides...",
     icon: Globe,
@@ -65,6 +70,7 @@ export function SearchHeader({ activeTab, onSearch, className }: SearchHeaderPro
   const [children, setChildren] = React.useState(0);
   const [rooms, setRooms] = React.useState(1);
   const config = TAB_CONFIG[activeTab] || TAB_CONFIG.Stays;
+  const isStay = activeTab === "Stays";
 
   const handleSearch = () => {
     onSearch?.({ location, date, adults, children, rooms });
@@ -73,14 +79,14 @@ export function SearchHeader({ activeTab, onSearch, className }: SearchHeaderPro
   const getGuestLabel = () => {
     let label = `${adults} adt`;
     if (children > 0) label += `, ${children} chd`;
-    label += `, ${rooms} rm`;
+    if (isStay) label += `, ${rooms} rm`;
     return label;
   };
 
   const getGuestLabelFull = () => {
     let label = `${adults} adult${adults !== 1 ? "s" : ""}`;
     if (children > 0) label += `, ${children} child${children !== 1 ? "ren" : ""}`;
-    label += `, ${rooms} room${rooms !== 1 ? "s" : ""}`;
+    if (isStay) label += `, ${rooms} room${rooms !== 1 ? "s" : ""}`;
     return label;
   };
 
@@ -197,29 +203,31 @@ export function SearchHeader({ activeTab, onSearch, className }: SearchHeaderPro
                     </div>
                   </div>
 
-                  {/* Rooms Counter */}
-                  <div className="flex items-center justify-between border-t border-border/50 pt-6">
-                    <div>
-                      <p className="font-black text-sm text-[#1A1A1A] uppercase tracking-wide">Rooms</p>
-                      <p className="text-xs text-muted-foreground mt-1 font-medium">Rooms needed</p>
+                  {/* Rooms Counter - ONLY FOR STAYS */}
+                  {isStay && (
+                    <div className="flex items-center justify-between border-t border-border/50 pt-6">
+                        <div>
+                        <p className="font-black text-sm text-[#1A1A1A] uppercase tracking-wide">Rooms</p>
+                        <p className="text-xs text-muted-foreground mt-1 font-medium">Rooms needed</p>
+                        </div>
+                        <div className="flex items-center gap-5">
+                        <button 
+                            onClick={() => setRooms(Math.max(1, rooms - 1))}
+                            className="h-10 w-10 rounded-2xl border border-border flex items-center justify-center hover:bg-muted transition-all active:scale-90 disabled:opacity-30"
+                            disabled={rooms <= 1}
+                        >
+                            <Minus className="h-4 w-4" />
+                        </button>
+                        <span className="w-4 text-center font-black text-sm">{rooms}</span>
+                        <button 
+                            onClick={() => setRooms(rooms + 1)}
+                            className="h-10 w-10 rounded-2xl border border-border flex items-center justify-center hover:bg-muted transition-all active:scale-90"
+                        >
+                            <Plus className="h-4 w-4" />
+                        </button>
+                        </div>
                     </div>
-                    <div className="flex items-center gap-5">
-                      <button 
-                        onClick={() => setRooms(Math.max(1, rooms - 1))}
-                        className="h-10 w-10 rounded-2xl border border-border flex items-center justify-center hover:bg-muted transition-all active:scale-90 disabled:opacity-30"
-                        disabled={rooms <= 1}
-                      >
-                        <Minus className="h-4 w-4" />
-                      </button>
-                      <span className="w-4 text-center font-black text-sm">{rooms}</span>
-                      <button 
-                        onClick={() => setRooms(rooms + 1)}
-                        className="h-10 w-10 rounded-2xl border border-border flex items-center justify-center hover:bg-muted transition-all active:scale-90"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
+                  )}
                 </div>
               </PopoverContent>
             </Popover>

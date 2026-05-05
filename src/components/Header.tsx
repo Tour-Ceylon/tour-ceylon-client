@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   Heart, Globe, DollarSign, User, Compass, LogOut,
-  Home, Navigation, Star, Car, Users, Menu, X, ChevronDown, Briefcase
+  Home, Navigation, Star, Car, Users, Menu, X, ChevronDown, Briefcase, Package
 } from "lucide-react";
 import { useTrip } from "@/context/TripContext";
 import { useUser, UserButton, useClerk } from '@clerk/nextjs';
@@ -13,6 +13,7 @@ import { useState } from "react";
 import { ShortlistSheet } from "@/components/ShortlistSheet";
 
 const navItems = [
+  { label: "Packages", path: "/packages", icon: Package },
   { label: "Stays", path: "/browse?tab=stays", icon: Home },
   { label: "Safari", path: "/browse?tab=safaris", icon: Navigation },
   { label: "Experiences", path: "/browse?tab=experiences", icon: Star },

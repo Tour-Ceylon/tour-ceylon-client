@@ -267,6 +267,33 @@ export function DynamicFiltersPanel({
           </AccordionItem>
         )}
 
+        {/* Packages Specific */}
+        {activeTab === "Packages" && (
+          <AccordionItem value="packageCategory" className="border-b border-border/50">
+            <AccordionTrigger className="hover:no-underline py-3">
+              <span className="text-[10px] font-black uppercase tracking-[0.2em] text-foreground/80">Package Category</span>
+            </AccordionTrigger>
+            <AccordionContent className="pb-6">
+              <div className="grid grid-cols-1 gap-1">
+                {["Honeymoon", "Adventure", "Family", "Luxury", "Nature", "Cultural"].map((cat) => (
+                  <div 
+                      key={cat} 
+                      className="flex items-center space-x-2.5 p-2 rounded-xl hover:bg-muted/30 transition-all cursor-pointer group"
+                      onClick={() => toggleList("propertyTypes", cat)} // Reusing propertyTypes for general category storage for now
+                  >
+                    <Checkbox 
+                      id={cat} 
+                      checked={filters.propertyTypes.includes(cat)}
+                      className="rounded-md h-4 w-4 border-2 border-border data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+                    />
+                    <Label htmlFor={cat} className="text-xs font-bold text-foreground/90 cursor-pointer group-hover:text-primary transition-colors uppercase tracking-wide">{cat}</Label>
+                  </div>
+                ))}
+              </div>
+            </AccordionContent>
+          </AccordionItem>
+        )}
+
         {/* Difficulty (Safari & Tours) */}
         {(activeTab === "Safaris" || activeTab === "Experiences") && (
            <AccordionItem value="difficulty" className="border-b border-border/50">

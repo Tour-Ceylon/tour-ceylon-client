@@ -43,7 +43,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
                 Explore
               </h4>
               <ul className="space-y-1.5">
-                {["Stays", "Experiences", "Safaris", "Transport", "Guides"].map(
+                {["Stays", "Experiences", "Safaris", "Transport", "Packages", "Guides"].map(
                   (item) => (
                     <li key={item}>
                       <span

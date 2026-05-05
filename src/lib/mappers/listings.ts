@@ -103,6 +103,7 @@ export const BROWSE_TABS = [
   "Experiences",
   "Safaris",
   "Transport",
+  "Packages",
   "Guides",
 ] as const;
 
@@ -144,6 +145,7 @@ export function searchParamToBrowseTab(value: string | null): BrowseTab {
   ) {
     return "Transport";
   }
+  if (normalized === "packages" || normalized === "package") return "Packages";
   if (normalized === "guides" || normalized === "guide") return "Guides";
 
   return "Stays";
