@@ -10,15 +10,18 @@ import { useTrip } from "@/context/TripContext";
 import { PolicyChips } from "@/components/PolicyChips";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import MiniMap from "@/components/maps/mini-map";
+import { Button } from "@/components/ui/button";
 import {
   ArrowLeft,
   Check,
   CircleX,
   Heart,
   MapPin,
-  ShoppingCart,
+  Users,
+  Briefcase,
   Sparkles,
   Star,
+  ChevronLeft,
 } from "lucide-react";
 import {
   getGuestReviewsByListing,
@@ -47,12 +50,13 @@ import {
   listingToTripItem,
   normalizeListing,
 } from "@/lib/mappers/listings";
+import { cn } from "@/components/ui/utils";
 
 export function DetailPage() {
   const params = useParams();
   const id = params?.id as string;
   const router = useRouter();
-  const { addToCart, cart, addToShortlist, shortlist } = useTrip();
+  const { addToCart, removeFromCart, cart, addToShortlist, removeFromShortlist, shortlist } = useTrip();
 
   const [listing, setListing] = useState<ListingResponse | null>(null);
   const [reviews, setReviews] = useState<GuestReviewResponse[]>([]);
@@ -253,186 +257,173 @@ export function DetailPage() {
 
   if (isLoading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 text-muted-foreground">
-        Loading listing details...
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 flex flex-col items-center justify-center min-h-[60vh] gap-4">
+        <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
+        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground opacity-60">Preparing your discovery...</p>
       </div>
     );
   }
 
   if (error || !listing || !tripItem || !normalizedListing) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
-        <p className="text-destructive">{error || "Listing not found"}</p>
-        <button
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-20 text-center">
+        <div className="bg-destructive/5 size-20 rounded-full flex items-center justify-center mx-auto mb-6">
+            <CircleX className="size-8 text-destructive" />
+        </div>
+        <p className="text-2xl font-black text-foreground mb-3 tracking-tight">{error || "Listing not found"}</p>
+        <p className="text-muted-foreground max-w-xs mx-auto mb-10 font-bold opacity-70 uppercase text-[10px] tracking-widest">
+            We couldn't retrieve the details for this discovery.
+        </p>
+        <Button
           onClick={() => router.push("/browse")}
-          className="mt-4 px-4 py-2 rounded-lg border border-border hover:bg-muted"
+          className="rounded-2xl h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
         >
-          Back to browse
-        </button>
+          Back to Browse
+        </Button>
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
-      <button
-        onClick={() => router.back()}
-        className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground mb-6"
-        style={{ fontSize: "0.875rem" }}
-      >
-        <ArrowLeft className="w-4 h-4" /> Back to results
-      </button>
+    <div className="min-h-screen bg-[#FAFAFA]">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
+        <button
+          onClick={() => router.back()}
+          className="group flex items-center gap-2 mb-8 bg-white px-4 py-2 rounded-xl border border-border/60 hover:border-primary/40 transition-all font-black uppercase text-[10px] tracking-widest text-muted-foreground"
+        >
+          <ChevronLeft className="w-3 h-3 transition-transform group-hover:-translate-x-1" /> Back to Results
+        </button>
 
-      <div className="grid lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 space-y-6">
-          <div className="aspect-[16/9] rounded-2xl overflow-hidden bg-muted">
-            <ImageWithFallback
-              src={activeMedia?.url ?? normalizedListing.image}
-              alt={activeMedia?.alt ?? normalizedListing.imageAlt}
-              className="w-full h-full object-cover"
-            />
-          </div>
-
-          {normalizedListing.mediaGallery.length > 1 && (
-            <div className="grid grid-cols-4 gap-3 sm:grid-cols-5">
-              {normalizedListing.mediaGallery.map((mediaItem) => {
-                const isSelected = mediaItem.id === activeMedia?.id;
-
-                return (
-                  <button
-                    key={mediaItem.id}
-                    type="button"
-                    onClick={() => setSelectedMediaId(mediaItem.id)}
-                    className={`aspect-[4/3] overflow-hidden rounded-xl border transition-all ${
-                      isSelected
-                        ? "border-primary ring-2 ring-primary/20"
-                        : "border-border hover:border-primary/40"
-                    }`}
-                    aria-label={`View image ${mediaItem.alt}`}
-                    aria-pressed={isSelected}
-                  >
-                    <ImageWithFallback
-                      src={mediaItem.url}
-                      alt={mediaItem.alt}
-                      className="h-full w-full object-cover"
-                    />
-                  </button>
-                );
-              })}
+        <div className="grid lg:grid-cols-3 gap-10">
+          <div className="lg:col-span-2 space-y-8">
+            <div className="aspect-[16/9] rounded-[2.5rem] overflow-hidden bg-muted shadow-2xl shadow-primary/5">
+              <ImageWithFallback
+                src={activeMedia?.url ?? normalizedListing.image}
+                alt={activeMedia?.alt ?? normalizedListing.imageAlt}
+                className="w-full h-full object-cover transition-transform duration-700 hover:scale-105"
+              />
             </div>
-          )}
 
-          <div className="bg-white rounded-2xl border border-border p-6">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <span
-                  className="inline-flex items-center rounded-full bg-muted px-3 py-1 text-muted-foreground"
-                  style={{ fontSize: "0.75rem", fontWeight: 500 }}
-                >
-                  {typeLabel}
-                </span>
-                <h1 style={{ fontSize: "1.5rem", fontWeight: 600 }}>{listing.title}</h1>
-                <p
-                  className="flex items-center gap-1.5 text-muted-foreground mt-1"
-                  style={{ fontSize: "0.875rem" }}
-                >
-                  <MapPin className="w-4 h-4" />
-                  {normalizedListing.location}
-                </p>
+            {normalizedListing.mediaGallery.length > 1 && (
+              <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide no-scrollbar">
+                {normalizedListing.mediaGallery.map((mediaItem) => {
+                  const isSelected = mediaItem.id === activeMedia?.id;
+
+                  return (
+                    <button
+                      key={mediaItem.id}
+                      type="button"
+                      onClick={() => setSelectedMediaId(mediaItem.id)}
+                      className={cn(
+                          "w-24 md:w-32 aspect-[4/3] overflow-hidden rounded-[1.5rem] border shrink-0 transition-all",
+                          isSelected
+                            ? "border-primary ring-4 ring-primary/20"
+                            : "border-border/60 hover:border-primary/40"
+                      )}
+                    >
+                      <ImageWithFallback
+                        src={mediaItem.url}
+                        alt={mediaItem.alt}
+                        className="h-full w-full object-cover"
+                      />
+                    </button>
+                  );
+                })}
               </div>
-              {typeof normalizedListing.rating === "number" && (
-                <div className="flex items-center gap-2">
-                  <div className="bg-primary text-primary-foreground px-3 py-1.5 rounded-xl flex items-center gap-1">
-                    <Star className="w-4 h-4" />
-                    <span style={{ fontWeight: 500 }}>
-                      {normalizedListing.rating.toFixed(1)}
+            )}
+
+            <div className="bg-white rounded-[3rem] shadow-[0_8px_40px_-12px_rgba(0,0,0,0.03)] border border-border/50 p-8 md:p-12">
+              <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 mb-8">
+                <div>
+                  <div className="flex items-center gap-3 mb-4">
+                    <span className="text-primary font-black uppercase tracking-[0.3em] text-[10px] px-3 py-1 bg-primary/5 rounded-full">
+                      {typeLabel}
                     </span>
+                    <div className="flex items-center gap-1.5 text-muted-foreground font-bold uppercase text-[10px] tracking-widest opacity-60">
+                      <MapPin className="w-3 h-3 text-primary" />
+                      {normalizedListing.location}
+                    </div>
                   </div>
-                  {typeof normalizedListing.reviewCount === "number" && (
-                    <span className="text-muted-foreground" style={{ fontSize: "0.8125rem" }}>
-                      {normalizedListing.reviewCount} reviews
-                    </span>
-                  )}
+                  <h1 className="text-4xl md:text-5xl font-black text-[#1A1A1A] tracking-tighter leading-[0.95]">{listing.title}</h1>
+                </div>
+
+                {typeof normalizedListing.rating === "number" && (
+                    <div className="flex flex-col items-end">
+                        <div className="flex items-center gap-4 bg-[#1A1A1A] text-white px-6 py-3 rounded-2xl">
+                            <div className="flex flex-col items-end">
+                              <span className="text-[10px] font-black uppercase tracking-widest opacity-60">Rating</span>
+                              <span className="text-xl font-black leading-none">{normalizedListing.rating.toFixed(1)}</span>
+                            </div>
+                            <Star className="w-6 h-6 text-primary fill-primary" />
+                        </div>
+                        {typeof normalizedListing.reviewCount === "number" && (
+                          <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mt-2 opacity-60">
+                            {normalizedListing.reviewCount} Reviews
+                          </span>
+                        )}
+                    </div>
+                )}
+              </div>
+
+              {normalizedListing.description && (
+                <p className="text-lg text-foreground/70 font-medium leading-relaxed max-w-4xl">
+                  {normalizedListing.description}
+                </p>
+              )}
+
+              <div className="mt-8 flex flex-wrap gap-3">
+                {listingHighlights(listing).map((item) => (
+                  <span
+                    key={item}
+                    className="px-4 py-2 bg-[#FAFAFA] text-[#1A1A1A] border border-border/40 rounded-xl font-black uppercase text-[10px] tracking-widest"
+                  >
+                    {item}
+                  </span>
+                ))}
+              </div>
+
+              {normalizedListing.recommendation && (
+                <div className="mt-10 rounded-[2.5rem] border border-primary/10 bg-primary/[0.02] p-8 md:p-10 relative overflow-hidden group">
+                  <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-3xl group-hover:bg-primary/10 transition-colors" />
+                  <div className="relative">
+                    <p className="flex items-center gap-3 text-primary font-black uppercase tracking-[0.3em] text-[11px] mb-4">
+                      <Sparkles className="h-5 w-5 animate-pulse" />
+                      Our Expert Recommendation
+                    </p>
+                    <p className="text-xl text-foreground font-semibold leading-relaxed tracking-tight">
+                      "{normalizedListing.recommendation}"
+                    </p>
+                  </div>
                 </div>
               )}
-            </div>
 
-            
+              {listingPolicies(listing).length > 0 && (
+                <div className="mt-10">
+                  <PolicyChips items={listingPolicies(listing)} />
+                </div>
+              )}
 
-            {normalizedListing.description && (
-              <p
-                className="mt-4 text-foreground/80"
-                style={{ fontSize: "0.9375rem", lineHeight: 1.7 }}
-              >
-                {normalizedListing.description}
-              </p>
-            )}
+              {(cancellationPolicy.length > 0 || groupSize !== null) && (
+                <div className="mt-10 grid gap-6 md:grid-cols-2">
+                  {cancellationPolicy.length > 0 && (
+                    <CancellationPolicyCard policy={cancellationPolicy} />
+                  )}
+                  {groupSize !== null && <GroupSizeCard groupSize={groupSize} />}
+                </div>
+              )}
 
-            <div className="mt-4 flex flex-wrap gap-2">
-              {listingHighlights(listing).map((item) => (
-                <span
-                  key={item}
-                  className="px-2 py-0.5 bg-muted text-muted-foreground rounded-full"
-                  style={{ fontSize: "0.75rem" }}
-                >
-                  {item}
-                </span>
-              ))}
-            </div>
-
-            {normalizedListing.recommendation && (
-              <div className="mt-4 rounded-xl border border-primary/15 bg-primary/5 p-4">
-                <p
-                  className="flex items-center gap-2 text-primary"
-                  style={{ fontSize: "0.8125rem", fontWeight: 600 }}
-                >
-                  <Sparkles className="h-4 w-4" />
-                  Why we recommend it
-                </p>
-                <p
-                  className="mt-2 text-foreground/80"
-                  style={{ fontSize: "0.875rem", lineHeight: 1.6 }}
-                >
-                  {normalizedListing.recommendation}
-                </p>
-              </div>
-            )}
-
-            {listingPolicies(listing).length > 0 && (
-              <div className="mt-4">
-                <PolicyChips items={listingPolicies(listing)} />
-              </div>
-            )}
-
-            {(cancellationPolicy.length > 0 || groupSize !== null) && (
-              <div className="mt-4 grid gap-4 md:grid-cols-2">
-                {cancellationPolicy.length > 0 && (
-                  <CancellationPolicyCard policy={cancellationPolicy} />
-                )}
-                {groupSize !== null && <GroupSizeCard groupSize={groupSize} />}
-              </div>
-            )}
-
-            {(locationFacts.length > 0 || detailFacts.length > 0 || detailSections.length > 0) && (
-              <div className="mt-5 space-y-4">
+              <div className="mt-10 space-y-6">
                 {locationFacts.length > 0 && (
-                  <div className="rounded-xl bg-muted/40 p-4">
-                    <p
-                      className="flex items-center gap-2 text-foreground"
-                      style={{ fontSize: "0.875rem", fontWeight: 500 }}
-                    >
-                      <MapPin className="h-4 w-4 text-primary" />
-                      Location details
+                  <div className="rounded-[2.5rem] bg-white border border-border/60 p-8 shadow-sm">
+                    <p className="flex items-center gap-3 text-[#1A1A1A] font-black uppercase tracking-[0.3em] text-[11px] mb-6">
+                      <MapPin className="h-5 w-5 text-primary" />
+                      Location Facts
                     </p>
-                    <div className="mt-3 space-y-2">
+                    <div className="grid gap-6 sm:grid-cols-2">
                       {locationFacts.map((fact) => (
-                        <div
-                          key={fact.label}
-                          className="flex items-start justify-between gap-3"
-                          style={{ fontSize: "0.8125rem" }}
-                        >
-                          <span className="text-muted-foreground">{fact.label}</span>
-                          <span className="text-right text-foreground">{fact.value}</span>
+                        <div key={fact.label} className="space-y-1">
+                          <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60 font-black">{fact.label}</span>
+                          <p className="text-sm font-black text-[#1A1A1A]">{fact.value}</p>
                         </div>
                       ))}
                     </div>
@@ -440,22 +431,13 @@ export function DetailPage() {
                 )}
 
                 {detailFacts.length > 0 && (
-                  <div className="rounded-xl bg-muted/40 p-4">
-                    <p
-                      className="text-foreground"
-                      style={{ fontSize: "0.875rem", fontWeight: 500 }}
-                    >
-                      Quick facts
-                    </p>
-                    <div className="mt-3 space-y-2">
+                  <div className="rounded-[2.5rem] bg-white border border-border/60 p-8 shadow-sm">
+                    <p className="text-[#1A1A1A] font-black uppercase tracking-[0.3em] text-[11px] mb-6">Discovery Details</p>
+                    <div className="grid gap-6 sm:grid-cols-2 md:grid-cols-3">
                       {detailFacts.map((fact) => (
-                        <div
-                          key={`${fact.label}-${fact.value}`}
-                          className="flex items-start justify-between gap-3"
-                          style={{ fontSize: "0.8125rem" }}
-                        >
-                          <span className="text-muted-foreground">{fact.label}</span>
-                          <span className="text-right text-foreground">{fact.value}</span>
+                        <div key={`${fact.label}-${fact.value}`} className="space-y-1">
+                          <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">{fact.label}</span>
+                          <p className="text-sm font-black text-[#1A1A1A]">{fact.value}</p>
                         </div>
                       ))}
                     </div>
@@ -463,45 +445,22 @@ export function DetailPage() {
                 )}
 
                 {detailSections.length > 0 && (
-                  <div className="grid gap-4 md:grid-cols-2">
+                  <div className="grid gap-6">
                     {detailSections.map((section) => (
                       <div
                         key={section.title}
-                        className="rounded-xl border border-border bg-white p-4"
+                        className="rounded-[2.5rem] bg-white border border-border/60 p-8 shadow-sm"
                       >
-                        <h2 style={{ fontSize: "0.9375rem", fontWeight: 600 }}>
-                          {section.title}
-                        </h2>
-
-                        {section.facts.length > 0 && (
-                          <div className="mt-3 space-y-2">
-                            {section.facts.map((fact) => (
-                              <div
-                                key={`${section.title}-${fact.label}-${fact.value}`}
-                                className="flex items-start justify-between gap-3"
-                                style={{ fontSize: "0.8125rem" }}
-                              >
-                                <span className="text-muted-foreground">{fact.label}</span>
-                                <span className="text-right text-foreground">{fact.value}</span>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                        <h2 className="text-[#1A1A1A] font-black uppercase tracking-[0.3em] text-[11px] mb-6">{section.title}</h2>
 
                         {section.bulletGroups.map((group) => (
-                          <div key={`${section.title}-${group.label}`} className="mt-4">
-                            <p
-                              className="text-muted-foreground"
-                              style={{ fontSize: "0.75rem", fontWeight: 600 }}
-                            >
-                              {group.label}
-                            </p>
-                            <div className="mt-2 flex flex-wrap gap-2">
+                          <div key={`${section.title}-${group.label}`} className="mb-6">
+                            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60 mb-3">{group.label}</p>
+                            <div className="flex flex-wrap gap-2">
                               {group.items.map((item) => (
                                 <span
                                   key={`${group.label}-${item}`}
-                                  className="rounded-full bg-muted px-2.5 py-1 text-muted-foreground"
-                                  style={{ fontSize: "0.75rem" }}
+                                  className="rounded-xl bg-[#FAFAFA] border border-border/40 px-3.5 py-1.5 text-[11px] font-black uppercase tracking-widest text-[#1A1A1A]"
                                 >
                                   {item}
                                 </span>
@@ -511,13 +470,9 @@ export function DetailPage() {
                         ))}
 
                         {section.notes.length > 0 && (
-                          <div className="mt-4 space-y-2">
+                          <div className="space-y-4">
                             {section.notes.map((note) => (
-                              <p
-                                key={`${section.title}-${note}`}
-                                className="text-foreground/80"
-                                style={{ fontSize: "0.8125rem", lineHeight: 1.6 }}
-                              >
+                              <p key={`${section.title}-${note}`} className="text-sm text-foreground/70 font-medium leading-relaxed">
                                 {note}
                               </p>
                             ))}
@@ -528,426 +483,244 @@ export function DetailPage() {
                   </div>
                 )}
               </div>
+            </div>
+
+            {/* variant options */}
+            <div className="bg-white rounded-[3rem] border border-border/50 p-8 md:p-12 shadow-sm">
+                <div className="mb-8">
+                  <span className="text-primary font-black uppercase tracking-[0.3em] text-[10px] mb-2 block">Choose your experience</span>
+                  <h2 className="text-3xl font-black text-[#1A1A1A] tracking-tighter">Available Options</h2>
+                </div>
+
+                <div className="space-y-4">
+                    {/* hotel/safari/transfer/experience options using a unified styling */}
+                    {(listing.listing_type === "hotel" ? hotelRoomOptions : 
+                      listing.listing_type === "safari" ? safariOptions : 
+                      listing.listing_type === "transfer" ? transferOptions : experienceOptions).map((option) => {
+                        const isSelected = option.id === selectedVariantId;
+                        return (
+                          <button
+                            key={option.id}
+                            type="button"
+                            onClick={() => setSelectedVariantId(option.id)}
+                            className={cn(
+                                "w-full border-2 rounded-[2rem] p-6 text-left transition-all group overflow-hidden relative",
+                                isSelected
+                                  ? "border-primary bg-primary/[0.02] shadow-xl shadow-primary/5"
+                                  : "border-border/60 hover:border-primary/40 hover:bg-[#FAFAFA]"
+                            )}
+                          >
+                            {isSelected && <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full -mr-12 -mt-12" />}
+                            
+                            <div className="flex items-start justify-between gap-6 relative">
+                              <div className="flex-1">
+                                <div className="flex flex-wrap items-center gap-3 mb-2">
+                                  <p className="text-xl font-black text-[#1A1A1A] tracking-tight">{option.name}</p>
+                                  {option.isRecommended && (
+                                      <span className="bg-primary/10 text-primary font-black uppercase tracking-widest text-[9px] px-2 py-0.5 rounded-full">
+                                        Best Choice
+                                      </span>
+                                  )}
+                                </div>
+                                <div className="flex flex-wrap gap-4 text-muted-foreground font-bold uppercase text-[10px] tracking-widest opacity-60">
+                                  {option.occupancyLabel && (
+                                      <span className="flex items-center gap-1.5">
+                                          <Users className="w-3 h-3" />
+                                          {option.occupancyLabel}
+                                      </span>
+                                  )}
+                                  <span>{option.bookingLabel}</span>
+                                </div>
+                              </div>
+                              <div className="text-right">
+                                <p className="text-2xl font-black text-primary tracking-tight leading-none mb-1">
+                                  {formatCurrency(option.price, option.currency)}
+                                </p>
+                                <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">
+                                  {listing.listing_type === "hotel" ? "per room" : 
+                                   (option as any).booking_unit === "per_group" ? "per group" : "per person"}
+                                </p>
+                              </div>
+                            </div>
+                          </button>
+                        );
+                    })}
+                </div>
+            </div>
+
+            {(generalAddOns.length > 0 || roomAddOnGroups.length > 0) && (
+              <ListingAddOnsSection
+                generalAddOns={generalAddOns}
+                roomAddOns={roomAddOnGroups}
+              />
             )}
+
+            {/* Review Metrics & Guest Reviews */}
+            <div className="grid md:grid-cols-2 gap-8">
+                {metrics.length > 0 && (
+                    <div className="bg-white rounded-[3rem] border border-border/50 p-8 shadow-sm">
+                      <p className="text-[#1A1A1A] font-black uppercase tracking-[0.3em] text-[11px] mb-8">Trust Metrics</p>
+                      <div className="space-y-6">
+                        {metrics.map((metric) => (
+                          <div key={metric.id} className="space-y-2">
+                            <div className="flex justify-between items-center px-1">
+                                <span className="text-[10px] font-black uppercase tracking-widest text-[#1A1A1A]">
+                                  {metric.label}
+                                </span>
+                                <span className="text-[11px] font-black text-primary">{metric.score.toFixed(1)}</span>
+                            </div>
+                            <div className="h-2 bg-muted/40 rounded-full overflow-hidden p-[1px]">
+                              <div
+                                className="h-full bg-primary rounded-full transition-all duration-1000 shadow-sm"
+                                style={{ width: `${Math.min(100, (metric.score / 5) * 100)}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                )}
+
+                {reviews.length > 0 && (
+                    <div className="bg-white rounded-[3rem] border border-border/50 p-8 shadow-sm">
+                      <p className="text-[#1A1A1A] font-black uppercase tracking-[0.3em] text-[11px] mb-8">Guest Stories</p>
+                      <div className="space-y-4">
+                        {reviews.slice(0, 3).map((review) => (
+                          <div key={review.id} className="border border-border/40 rounded-[1.5rem] p-5 bg-[#FAFAFA]/50 group hover:bg-white hover:border-primary/20 transition-all">
+                            <p className="text-sm font-medium leading-relaxed italic text-foreground/80">"{review.quote}"</p>
+                            <div className="flex items-center gap-2 mt-4 text-muted-foreground">
+                                <div className="h-[1px] w-4 bg-border" />
+                                <p className="text-[10px] font-black uppercase tracking-widest">{review.author}</p>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                )}
+            </div>
           </div>
 
-          {/* hotel variant options */}
-          {listing.listing_type === "hotel" && hotelRoomOptions.length > 0 && (
-            <div className="bg-white rounded-2xl border border-border p-6">
-              <h2 className="mb-4" style={{ fontSize: "1.125rem", fontWeight: 500 }}>
-                Room options
-              </h2>
-              <div className="space-y-3">
-                {hotelRoomOptions.map((room) => {
-                  const isSelected = room.id === selectedVariantId;
-
-                  return (
-                    <button
-                      key={room.id}
-                      type="button"
-                      onClick={() => setSelectedVariantId(room.id)}
-                      className={`w-full border rounded-xl p-4 text-left transition-colors ${
-                        isSelected
-                          ? "border-primary bg-primary/5"
-                          : "border-border hover:border-primary/40"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p style={{ fontSize: "0.9375rem", fontWeight: 500 }}>{room.name}</p>
-                            {room.isRecommended && <Badge variant="secondary">Recommended</Badge>}
-                            {isSelected && <Badge variant="outline">Selected</Badge>}
-                          </div>
-                          <div
-                            className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground"
-                            style={{ fontSize: "0.8125rem" }}
-                          >
-                            {room.occupancyLabel && <span>{room.occupancyLabel}</span>}
-                            <span>{room.bookingLabel}</span>
-                          </div>
+          <div className="space-y-8">
+            <div className="sticky top-24 space-y-6">
+                {/* Price Sidebar */}
+                <div className="bg-white rounded-[3rem] shadow-2xl shadow-primary/5 border border-border/80 p-8 md:p-10 space-y-8 overflow-hidden relative group">
+                    <div className="absolute top-0 right-0 w-32 h-32 bg-primary/[0.03] rounded-full -mr-16 -mt-16 blur-2xl" />
+                    
+                    <div className="relative">
+                        <span className="text-primary font-black uppercase tracking-[0.3em] text-[10px] mb-2 block">Premium Discovery</span>
+                        <div className="flex items-baseline gap-1">
+                            <span className="text-5xl font-black text-[#1A1A1A] tracking-tighter">
+                                {formatCurrency(
+                                  selectedVariant?.pricing?.amount ??
+                                    listing.from_price?.amount ??
+                                    normalizedListing.price,
+                                  selectedVariant?.pricing?.currency ??
+                                    listing.from_price?.currency ??
+                                    normalizedListing.baseCurrency
+                                )}
+                            </span>
                         </div>
-                        <div className="text-right">
-                          <p
-                            className="text-primary"
-                            style={{ fontSize: "0.9375rem", fontWeight: 600 }}
-                          >
-                            {formatCurrency(room.price, room.currency)}
-                          </p>
-                          <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
-                            per room
-                          </p>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* safari variant options */}
-          {listing.listing_type === "safari" && safariOptions.length > 0 && (
-            <div className="bg-white rounded-2xl border border-border p-6">
-              <h2 className="mb-4" style={{ fontSize: "1.125rem", fontWeight: 500 }}>
-                Safari options
-              </h2>
-              <div className="space-y-3">
-                {safariOptions.map((safari) => {
-                  const isSelected = safari.id === selectedVariantId;
-
-                  return (
-                    <button
-                      key={safari.id}
-                      type="button"
-                      onClick={() => setSelectedVariantId(safari.id)}
-                      className={`w-full border rounded-xl p-4 text-left transition-colors ${
-                        isSelected
-                          ? "border-primary bg-primary/5"
-                          : "border-border hover:border-primary/40"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p style={{ fontSize: "0.9375rem", fontWeight: 500 }}>{safari.name}</p>
-                            {safari.isRecommended && <Badge variant="secondary">Recommended</Badge>}
-                            {isSelected && <Badge variant="outline">Selected</Badge>}
-                          </div>
-                          <div
-                            className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground"
-                            style={{ fontSize: "0.8125rem" }}
-                          >
-                            {safari.occupancyLabel && <span>{safari.occupancyLabel}</span>}
-                            <span>{safari.bookingLabel}</span>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <p
-                            className="text-primary"
-                            style={{ fontSize: "0.9375rem", fontWeight: 600 }}
-                          >
-                            {formatCurrency(safari.price, safari.currency)}
-                          </p>
-                          <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
-                            per person
-                          </p>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* transfer variant options */}
-          {listing.listing_type === "transfer" && transferOptions.length > 0 && (
-            <div className="bg-white rounded-2xl border border-border p-6">
-              <h2 className="mb-4" style={{ fontSize: "1.125rem", fontWeight: 500 }}>
-                Transfer options
-              </h2>
-              <div className="space-y-3">
-                {transferOptions.map((transfer) => {
-                  const isSelected = transfer.id === selectedVariantId;
-
-                  return (
-                    <button
-                      key={transfer.id}
-                      type="button"
-                      onClick={() => setSelectedVariantId(transfer.id)}
-                      className={`w-full border rounded-xl p-4 text-left transition-colors ${
-                        isSelected
-                          ? "border-primary bg-primary/5"
-                          : "border-border hover:border-primary/40"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p style={{ fontSize: "0.9375rem", fontWeight: 500 }}>{transfer.name}</p>
-                            {transfer.isRecommended && <Badge variant="secondary">Recommended</Badge>}
-                            {isSelected && <Badge variant="outline">Selected</Badge>}
-                          </div>
-                          <div
-                            className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground"
-                            style={{ fontSize: "0.8125rem" }}
-                          >
-                            {transfer.occupancyLabel && <span>{transfer.occupancyLabel}</span>}
-                            <span>{transfer.bookingLabel}</span>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <p
-                            className="text-primary"
-                            style={{ fontSize: "0.9375rem", fontWeight: 600 }}
-                          >
-                            {formatCurrency(transfer.price, transfer.currency)}
-                          </p>
-                          <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
-                            per person
-                          </p>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* experience variant options */}
-          {listing.listing_type === "experience" && experienceOptions.length > 0 && (
-            <div className="bg-white rounded-2xl border border-border p-6">
-              <h2 className="mb-4" style={{ fontSize: "1.125rem", fontWeight: 500 }}>
-                Experience options
-              </h2>
-              <div className="space-y-3">
-                {experienceOptions.map((experience) => {
-                  const isSelected = experience.id === selectedVariantId;
-
-                  return (
-                    <button
-                      key={experience.id}
-                      type="button"
-                      onClick={() => setSelectedVariantId(experience.id)}
-                      className={`w-full border rounded-xl p-4 text-left transition-colors ${
-                        isSelected
-                          ? "border-primary bg-primary/5"
-                          : "border-border hover:border-primary/40"
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p style={{ fontSize: "0.9375rem", fontWeight: 500 }}>{experience.name}</p>
-                            {experience.isRecommended && <Badge variant="secondary">Recommended</Badge>}
-                            {isSelected && <Badge variant="outline">Selected</Badge>}
-                          </div>
-                          <div
-                            className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground"
-                            style={{ fontSize: "0.8125rem" }}
-                          >
-                            {experience.occupancyLabel && <span>{experience.occupancyLabel}</span>}
-                            <span>{experience.bookingLabel}</span>
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <p
-                            className="text-primary"
-                            style={{ fontSize: "0.9375rem", fontWeight: 600 }}
-                          >
-                            {formatCurrency(experience.price, experience.currency)}
-                          </p>
-                          <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
-                            {experience.bookingLabel.toLowerCase()}
-                          </p>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {(generalAddOns.length > 0 || roomAddOnGroups.length > 0) && (
-            <ListingAddOnsSection
-              generalAddOns={generalAddOns}
-              roomAddOns={roomAddOnGroups}
-            />
-          )}
-
-          {metrics.length > 0 && (
-            <div className="bg-white rounded-2xl border border-border p-6">
-              <h2 className="mb-4" style={{ fontSize: "1.125rem", fontWeight: 500 }}>
-                Review metrics
-              </h2>
-              <div className="space-y-3">
-                {metrics.map((metric) => (
-                  <div key={metric.id} className="flex items-center gap-3">
-                    <span className="w-28 text-muted-foreground" style={{ fontSize: "0.8125rem" }}>
-                      {metric.label}
-                    </span>
-                    <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-primary rounded-full"
-                        style={{ width: `${Math.min(100, (metric.score / 5) * 100)}%` }}
-                      />
+                        <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60 mt-1 block px-1">
+                            All Inclusive Pricing
+                        </span>
                     </div>
-                    <span style={{ fontSize: "0.8125rem" }}>{metric.score.toFixed(1)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
 
-          {reviews.length > 0 && (
-            <div className="bg-white rounded-2xl border border-border p-6">
-              <h2 className="mb-4" style={{ fontSize: "1.125rem", fontWeight: 500 }}>
-                Guest reviews
-              </h2>
-              <div className="space-y-3">
-                {reviews.map((review) => (
-                  <div key={review.id} className="border border-border rounded-xl p-4">
-                    <p style={{ fontSize: "0.875rem" }}>{review.quote}</p>
-                    <p className="text-muted-foreground mt-2" style={{ fontSize: "0.75rem" }}>
-                      {review.author}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div>
-          {typeof listing.latitude === "number" && typeof listing.longitude === "number" && (
-            <MiniMap latitude={listing.latitude} longitude={listing.longitude} />
-          )}
-          <div className="sticky top-24 bg-white rounded-2xl border border-border p-6 space-y-4">
-            <div>
-              {/* variant price */}
-              <span className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
-                {listing.listing_type === "hotel" ? "From" : "Price"}
-              </span>
-              <p className="text-primary" style={{ fontSize: "1.5rem", fontWeight: 600 }}>
-                {formatCurrency(
-                  selectedVariant?.pricing?.amount ??
-                    listing.from_price?.amount ??
-                    normalizedListing.price,
-                  selectedVariant?.pricing?.currency ??
-                    listing.from_price?.currency ??
-                    normalizedListing.baseCurrency
-                )}
-              </p>
-              {/* variant details */}
-              {listing.listing_type === "hotel" && (
-                <div className="mt-1 space-y-1">
-                  {selectedVariant && (
-                    <p className="text-foreground" style={{ fontSize: "0.8125rem", fontWeight: 500 }}>
-                      {selectedVariant.name}
-                    </p>
-                  )}
-                  <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
-                    per room
-                  </p>
-                </div>
-              )}
-              {listing.listing_type === "safari" && (
-                <div className="mt-1 space-y-1">
-                  {selectedVariant && (
-                    <p className="text-foreground" style={{ fontSize: "0.8125rem", fontWeight: 500 }}>
-                      {selectedVariant.name}
-                    </p>
-                  )}
-                  <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
-                    per person
-                  </p>
-                </div>
-              )}
-              {listing.listing_type === "transfer" && (
-                <div className="mt-1 space-y-1">
-                  {selectedVariant && (
-                    <p className="text-foreground" style={{ fontSize: "0.8125rem", fontWeight: 500 }}>
-                      {selectedVariant.name}
-                    </p>
-                  )}
-                  <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
-                    per person
-                  </p>
-                </div>
-              )}
-              {listing.listing_type === "experience" && (
-                <div className="mt-1 space-y-1">
-                  {selectedVariant && (
-                    <p className="text-foreground" style={{ fontSize: "0.8125rem", fontWeight: 500 }}>
-                      {selectedVariant.name}
-                    </p>
-                  )}
-                  <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
-                    {selectedVariant?.booking_unit === "per_group" ? "per group" : 
-                     selectedVariant?.booking_unit === "per_person" ? "per person" : "per package"}
-                  </p>
-                </div>
-              )}
-            </div>
-
-            
-
-            <button
-              onClick={() => addToCart(tripItem)}
-              disabled={inCart}
-              className={`w-full py-3 rounded-xl flex items-center justify-center gap-2 ${
-                inCart
-                  ? "bg-muted text-muted-foreground"
-                  : "bg-primary text-primary-foreground"
-              }`}
-            >
-              <ShoppingCart className="w-4 h-4" />
-              {inCart ? "Already in cart" : "Add to trip"}
-            </button>
-
-            <button
-              onClick={() => addToShortlist(tripItem)}
-              disabled={isSaved}
-              className={`w-full py-3 rounded-xl border flex items-center justify-center gap-2 ${
-                isSaved
-                  ? "border-primary text-primary"
-                  : "border-border hover:bg-muted"
-              }`}
-            >
-              <Heart className="w-4 h-4" />
-              {isSaved ? "Saved" : "Save to shortlist"}
-            </button>
-            
-            {(normalizedListing.includes.length > 0 || listingExcludes.length > 0) && (
-              <div
-                className={`pt-3 border-t border-border grid gap-4 ${
-                  listingExcludes.length > 0 ? "sm:grid-cols-2" : ""
-                }`}
-              >
-                {normalizedListing.includes.length > 0 && (
-                  <div>
-                    <h3 style={{ fontSize: "0.875rem", fontWeight: 500 }}>
-                      Includes
-                    </h3>
-                    <div className="mt-2 space-y-1">
-                      {normalizedListing.includes.slice(0, 6).map((item) => (
-                        <p
-                          key={item}
-                          className="flex items-center gap-2"
-                          style={{ fontSize: "0.8125rem" }}
+                    <div className="space-y-3 relative">
+                        <button
+                            onClick={() => {
+                                if (inCart) {
+                                    removeFromCart(tripItem.id);
+                                } else {
+                                    addToCart(tripItem);
+                                }
+                            }}
+                            className={cn(
+                                "w-full h-14 rounded-2xl flex items-center justify-center gap-3 font-black uppercase text-xs tracking-[0.2em] transition-all transform active:scale-95 shadow-xl",
+                                inCart
+                                    ? "bg-secondary text-primary hover:bg-secondary/80 shadow-secondary/20"
+                                    : "bg-primary text-white hover:bg-primary/90 shadow-primary/20"
+                            )}
                         >
-                          <Check className="w-4 h-4 text-primary shrink-0" />
-                          {item}
-                        </p>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                            {inCart ? (
+                                <>
+                                    <Check className="w-5 h-5 stroke-[3px]" />
+                                    In Your Trip
+                                </>
+                            ) : (
+                                <>
+                                    <Briefcase className="w-5 h-5" />
+                                    Add to Trip
+                                </>
+                            )}
+                        </button>
 
-                {listingExcludes.length > 0 && (
-                  <div>
-                    <h3 style={{ fontSize: "0.875rem", fontWeight: 500 }}>
-                      Excludes
-                    </h3>
-                    <div className="mt-2 space-y-1">
-                      {listingExcludes.slice(0, 6).map((item) => (
-                        <p
-                          key={item}
-                          className="flex items-center gap-2 text-muted-foreground"
-                          style={{ fontSize: "0.8125rem" }}
+                        <button
+                            onClick={() => {
+                                if (isSaved) {
+                                    removeFromShortlist(tripItem.id);
+                                } else {
+                                    addToShortlist(tripItem);
+                                }
+                            }}
+                            className={cn(
+                                "w-full h-14 rounded-2xl border-2 flex items-center justify-center gap-3 font-black uppercase text-xs tracking-[0.2em] transition-all transform active:scale-95",
+                                isSaved
+                                    ? "border-primary text-primary bg-primary/5"
+                                    : "border-border/60 text-muted-foreground hover:bg-muted hover:border-primary/40"
+                            )}
                         >
-                          <CircleX className="w-4 h-4 text-destructive shrink-0" />
-                          {item}
-                        </p>
-                      ))}
+                            <Heart className={cn("w-5 h-5", isSaved && "fill-primary")} />
+                            {isSaved ? "Saved to List" : "Save to List"}
+                        </button>
                     </div>
-                  </div>
+
+                    {(normalizedListing.includes.length > 0 || listingExcludes.length > 0) && (
+                      <div className="pt-8 border-t border-border/50 relative">
+                        <div className="grid gap-6">
+                            {normalizedListing.includes.length > 0 && (
+                              <div className="space-y-4">
+                                <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-[#1A1A1A]">What's Included</h3>
+                                <div className="space-y-3">
+                                  {normalizedListing.includes.slice(0, 6).map((item) => (
+                                    <p key={item} className="flex items-start gap-3 text-sm font-medium text-foreground/70">
+                                      <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                                      {item}
+                                    </p>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {listingExcludes.length > 0 && (
+                              <div className="space-y-4">
+                                <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-[#1A1A1A]">Exclusions</h3>
+                                <div className="space-y-3">
+                                  {listingExcludes.slice(0, 6).map((item) => (
+                                    <p key={item} className="flex items-start gap-3 text-sm font-medium text-muted-foreground">
+                                      <CircleX className="w-4 h-4 text-destructive shrink-0 mt-0.5 opacity-60" />
+                                      {item}
+                                    </p>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                        </div>
+                      </div>
+                    )}
+                </div>
+
+                {/* Map Section */}
+                {typeof listing.latitude === "number" && typeof listing.longitude === "number" && (
+                    <div className="rounded-[3rem] overflow-hidden border border-border/80 shadow-xl shadow-primary/5 bg-white p-2">
+                        <div className="h-[300px] rounded-[2.5rem] overflow-hidden">
+                            <MiniMap latitude={listing.latitude} longitude={listing.longitude} />
+                        </div>
+                        <div className="p-6 text-center">
+                            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Exact location provided after booking</p>
+                        </div>
+                    </div>
                 )}
-              </div>
-            )}
+            </div>
           </div>
         </div>
       </div>

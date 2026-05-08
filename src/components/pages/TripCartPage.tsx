@@ -5,8 +5,7 @@ import { useTrip } from "@/context/TripContext";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { Stepper } from "@/components/Stepper";
 import { SortableCartItem } from "@/components/SortableCartItem";
-import { ArrowRight, ShoppingCart } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, Briefcase } from "lucide-react";
 import { useAuth } from "@clerk/nextjs";
 import { dispatchOpenAuthModal } from "@/components/auth/AuthModalProvider";
 import {
@@ -19,7 +18,6 @@ import {
   DragEndEvent,
 } from "@dnd-kit/core";
 import {
-  arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
@@ -64,23 +62,25 @@ export function TripCartPage() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
       <Stepper current={0} />
 
-      <h1 className="mt-8 mb-2" style={{ fontSize: "1.5rem", fontWeight: 600 }}>Your Trip Cart</h1>
-      <p className="text-muted-foreground mb-8" style={{ fontSize: "0.9375rem" }}>
-        {cart.length} item{cart.length !== 1 ? "s" : ""} in your itinerary
+      <h1 className="mt-8 mb-2 text-3xl font-black tracking-tight" style={{ color: "#1A1A1A" }}>Trip Planner & Itinerary</h1>
+      <p className="text-muted-foreground mb-8 font-bold uppercase text-[10px] tracking-widest opacity-60">
+        {cart.length} item{cart.length !== 1 ? "s" : ""} in your planned trip
       </p>
 
       {cart.length === 0 ? (
-        <div className="text-center py-20">
-          <ShoppingCart className="w-12 h-12 text-muted-foreground/30 mx-auto mb-4" />
-          <h2 style={{ fontSize: "1.125rem" }}>Your trip cart is empty</h2>
-          <p className="text-muted-foreground mt-1 mb-6" style={{ fontSize: "0.9375rem" }}>
-            Browse stays, experiences, and more to build your itinerary
+        <div className="text-center py-32 bg-white rounded-[3rem] border-2 border-dashed border-border/60">
+          <div className="bg-primary/5 size-20 rounded-full flex items-center justify-center mx-auto mb-6">
+            <Briefcase className="w-10 h-10 text-primary" />
+          </div>
+          <h2 className="text-2xl font-black text-foreground mb-3 tracking-tight">Your itinerary is waiting to be built</h2>
+          <p className="text-muted-foreground max-w-xs mx-auto mb-10 font-bold uppercase text-[10px] tracking-widest opacity-70">
+            Browse stays, experiences, and more to start planning your perfect journey.
           </p>
           <button
             onClick={() => router.push("/browse")}
-            className="px-6 py-3 rounded-xl bg-primary text-primary-foreground"
+            className="px-10 py-4 rounded-2xl bg-primary text-primary-foreground font-black uppercase tracking-widest shadow-xl shadow-primary/20"
           >
-            Start browsing
+            Explore Sri Lanka
           </button>
         </div>
       ) : (
@@ -112,21 +112,21 @@ export function TripCartPage() {
 
           {/* Right: Summary */}
           <div>
-            <div className="sticky top-24 bg-white rounded-2xl border border-border p-6 space-y-4">
-              <h3 style={{ fontSize: "1rem", fontWeight: 500 }}>Booking summary</h3>
+            <div className="sticky top-24 bg-white rounded-[2rem] border border-border/60 p-8 space-y-6 shadow-sm">
+              <h3 className="text-lg font-black tracking-tight">Booking Summary</h3>
 
-              <div className="space-y-2 text-foreground/80" style={{ fontSize: "0.875rem" }}>
+              <div className="space-y-3 text-foreground/80 font-medium" style={{ fontSize: "0.875rem" }}>
                 <div className="flex justify-between">
-                  <span>Subtotal ({cart.length} items)</span>
-                  <span>
+                  <span className="text-muted-foreground">Subtotal ({cart.length} items)</span>
+                  <span className="font-bold">
                     {summaryCurrency && !hasMixedCurrencies
                       ? formatCurrency(subtotal, summaryCurrency)
                       : "Mixed currencies"}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Taxes & fees</span>
-                  <span>
+                  <span className="text-muted-foreground">Taxes & fees (approx.)</span>
+                  <span className="font-bold">
                     {summaryCurrency && !hasMixedCurrencies
                       ? formatCurrency(taxes, summaryCurrency)
                       : "Calculated at checkout"}
@@ -134,23 +134,26 @@ export function TripCartPage() {
                 </div>
               </div>
 
-              <div className="border-t border-border pt-3 flex justify-between" style={{ fontSize: "1.125rem", fontWeight: 600 }}>
-                <span>Total</span>
-                <span className="text-primary">
-                  {summaryCurrency && !hasMixedCurrencies
-                    ? formatCurrency(total, summaryCurrency)
-                    : "Mixed currencies"}
-                </span>
+              <div className="border-t border-border/60 pt-4 flex justify-between items-baseline">
+                <span className="text-xl font-black">Total</span>
+                <div className="text-right">
+                    <span className="text-2xl font-black text-primary">
+                    {summaryCurrency && !hasMixedCurrencies
+                        ? formatCurrency(total, summaryCurrency)
+                        : "Mixed currencies"}
+                    </span>
+                    <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mt-1">Estimating in {summaryCurrency || 'USD'}</p>
+                </div>
               </div>
 
               <div className="pt-2">
-                <h4 className="text-muted-foreground mb-2" style={{ fontSize: "0.75rem" }}>Policies per item</h4>
-                <div className="space-y-1">
+                <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-3 opacity-60">Cancellation Policies</h4>
+                <div className="space-y-2">
                   {cart.map((item) => (
-                    <div key={item.id} className="flex items-center gap-2" style={{ fontSize: "0.6875rem" }}>
-                      <span className="text-muted-foreground truncate">{item.title}</span>
-                      <span className="text-green-700 bg-green-50 px-1.5 py-0.5 rounded-full whitespace-nowrap">
-                        {item.cancellation ?? "Policy available on detail page"}
+                    <div key={item.id} className="flex items-center justify-between gap-2 border-b border-border/40 pb-2 last:border-0" style={{ fontSize: "0.75rem" }}>
+                      <span className="text-muted-foreground font-bold truncate max-w-[120px]">{item.title}</span>
+                      <span className="text-green-700 bg-green-50 px-2.5 py-1 rounded-lg font-bold text-[10px] uppercase tracking-wider whitespace-nowrap">
+                        {item.cancellation ?? "Free Cancellation"}
                       </span>
                     </div>
                   ))}
@@ -159,10 +162,9 @@ export function TripCartPage() {
 
               <button
                 onClick={handleContinueToCheckout}
-                className="w-full py-3.5 rounded-xl bg-primary text-primary-foreground flex items-center justify-center gap-2"
-                style={{ fontWeight: 500 }}
+                className="w-full py-5 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center gap-3 font-black uppercase tracking-widest shadow-2xl shadow-primary/30 transform transition-transform hover:scale-[1.02] active:scale-[0.98]"
               >
-                Continue to traveler info <ArrowRight className="w-4 h-4" />
+                Proceed to Checkout <ArrowRight className="w-5 h-5" />
               </button>
             </div>
           </div>
