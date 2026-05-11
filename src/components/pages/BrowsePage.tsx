@@ -53,6 +53,13 @@ export function BrowsePage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Search Header State
+  const [searchLocation, setSearchLocation] = useState("");
+  const [searchDateRange, setSearchDateRange] = useState<{ from?: Date; to?: Date } | undefined>();
+  const [searchAdults, setSearchAdults] = useState(2);
+  const [searchChildren, setSearchChildren] = useState(0);
+  const [searchRooms, setSearchRooms] = useState(1);
+
   useEffect(() => {
     setIsMounted(true);
   }, []);
@@ -89,6 +96,12 @@ export function BrowsePage() {
           listingTypes.map((listingType) =>
             searchListings({
               listing_type: listingType,
+              location: searchLocation || undefined,
+              start_date: searchDateRange?.from?.toISOString(),
+              end_date: searchDateRange?.to?.toISOString(),
+              adults: searchAdults,
+              children: searchChildren,
+              rooms: searchRooms,
               is_active: true,
               page: 1,
               per_page: 40,
@@ -111,7 +124,7 @@ export function BrowsePage() {
     };
 
     void fetchListings();
-  }, [activeTab, isMounted]);
+  }, [activeTab, isMounted, searchLocation, searchDateRange, searchAdults, searchChildren, searchRooms]);
 
   const filteredResults = useMemo(() => {
     return results.filter((listing) => {
@@ -170,6 +183,14 @@ export function BrowsePage() {
   const handleFilterChange = (newFilters: FiltersState) => setFilters(newFilters);
   const handleClearAll = () => setFilters(DEFAULT_FILTERS);
 
+  const handleHeaderSearch = (params: { location: string; date?: { from?: Date; to?: Date }; adults: number; children: number; rooms: number }) => {
+    setSearchLocation(params.location);
+    setSearchDateRange(params.date);
+    setSearchAdults(params.adults);
+    setSearchChildren(params.children);
+    setSearchRooms(params.rooms);
+  };
+
   if (!isMounted) {
     return (
         <div className="min-h-screen bg-[#FAFAFA]">
@@ -204,7 +225,11 @@ export function BrowsePage() {
         </div>
       </div>
 
-      <SearchHeader activeTab={activeTab} className="py-2" />
+      <SearchHeader 
+        activeTab={activeTab} 
+        onSearch={handleHeaderSearch}
+        className="py-2" 
+      />
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 md:py-8">
         <section className="mb-4">

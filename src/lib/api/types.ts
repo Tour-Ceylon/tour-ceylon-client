@@ -241,10 +241,17 @@ export interface ListingResponse {
 
 export interface ListingSearchRequest {
   listing_type?: ListingType;
-  title?: string;
   destination_id?: string;
+  location?: string;
+  title?: string;
   base_currency?: CurrencyCode;
+  status?: string;
   is_active?: boolean;
+  start_date?: string;
+  end_date?: string;
+  adults?: number;
+  children?: number;
+  rooms?: number;
   page?: number;
   per_page?: number;
 }
