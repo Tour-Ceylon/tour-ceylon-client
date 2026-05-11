@@ -20,9 +20,19 @@ import type {
 export async function searchListings(
   payload: ListingSearchRequest
 ): Promise<ListingsPaginatedResponse> {
-  return apiRequest<ListingsPaginatedResponse>("/listings/search/", {
-    method: "POST",
-    body: JSON.stringify(payload),
+  const queryParams = new URLSearchParams();
+  
+  Object.entries(payload).forEach(([key, value]) => {
+    if (value !== undefined && value !== null) {
+      queryParams.append(key, String(value));
+    }
+  });
+
+  const queryString = queryParams.toString();
+  const path = `/listings/search${queryString ? `?${queryString}` : ""}`;
+
+  return apiRequest<ListingsPaginatedResponse>(path, {
+    method: "GET",
   });
 }
 
