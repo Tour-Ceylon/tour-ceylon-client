@@ -1,34 +1,35 @@
+"use client";
+
+import { useEffect, useState } from 'react';
 import { ImageWithFallback } from '@/components/figma/ImageWithFallback';
-import { Users } from 'lucide-react';
+import { Users, Loader2 } from 'lucide-react';
 import Link from 'next/link';
+import { searchListings } from '@/lib/api/services';
+import { normalizeListing, type UiListing } from '@/lib/mappers/listings';
 
 export function ExperiencesCards() {
-  const experiences = [
-    {
-      title: "Wildlife Safari Adventure",
-      description: "Encounter elephants, leopards, and exotic birds in their natural habitat",
-      image: "https://images.unsplash.com/photo-1564507592333-c60657eea523?w=400&h=300&fit=crop",
-      participants: "2-8 people"
-    },
-    {
-      title: "Tea Plantation Tour",
-      description: "Explore lush tea estates and learn the art of Ceylon tea making",
-      image: "https://images.unsplash.com/photo-1564498947595-b5b6d6b6bb66?w=400&h=300&fit=crop",
-      participants: "2-12 people"
-    },
-    {
-      title: "Whale Watching Excursion",
-      description: "Witness majestic blue whales and dolphins in Mirissa waters",
-      image: "https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=400&h=300&fit=crop",
-      participants: "4-15 people"
-    },
-    {
-      title: "Cultural Heritage Walk",
-      description: "Discover ancient temples, palaces, and UNESCO World Heritage sites",
-      image: "https://images.unsplash.com/photo-1591176931475-e6a5d7e9fef6?w=400&h=300&fit=crop",
-      participants: "2-10 people"
+  const [experiences, setExperiences] = useState<UiListing[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    async function fetchExperiences() {
+      try {
+        const response = await searchListings({
+          listing_type: 'experience',
+          per_page: 4
+        });
+        
+        const normalizedExperiences = response.listings.map(listing => normalizeListing(listing));
+        setExperiences(normalizedExperiences);
+      } catch (error) {
+        console.error('Failed to fetch experiences:', error);
+      } finally {
+        setIsLoading(false);
+      }
     }
-  ];
+
+    fetchExperiences();
+  }, []);
 
   return (
     <section className="py-20 px-8 bg-white">
@@ -43,31 +44,50 @@ export function ExperiencesCards() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-          {experiences.map((exp, index) => (
-            <Link
-              key={index}
-              href="/browse?tab=Experiences"
-              className="bg-white rounded-2xl overflow-hidden hover:shadow-xl hover:-translate-y-2 transition-all duration-300 group text-left border border-primary/5 block"
-            >
-              <div className="h-48 overflow-hidden relative">
-                <ImageWithFallback
-                  src={exp.image}
-                  alt={exp.title}
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                />
-              </div>
-              <div className="p-6">
-                <h3 className="text-primary text-lg mb-2 font-bold group-hover:text-primary/80 transition-colors">{exp.title}</h3>
-                <p className="text-foreground text-sm leading-relaxed mb-4">{exp.description}</p>
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Users className="w-4 h-4" />
-                  <span className="font-bold">{exp.participants}</span>
+        {isLoading ? (
+          <div className="flex flex-col items-center justify-center py-20 min-h-[400px]">
+            <Loader2 className="w-10 h-10 text-primary animate-spin mb-4" />
+            <p className="text-muted-foreground animate-pulse font-medium">Discovering experiences...</p>
+          </div>
+        ) : experiences.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
+            {experiences.map((exp, index) => (
+              <Link
+                key={exp.id || index}
+                href={`/browse?tab=Experiences&listingId=${exp.id}`}
+                className="bg-white rounded-2xl overflow-hidden hover:shadow-xl hover:-translate-y-2 transition-all duration-300 group text-left border border-primary/5 block h-full flex flex-col"
+              >
+                <div className="h-48 overflow-hidden relative">
+                  <ImageWithFallback
+                    src={exp.image}
+                    alt={exp.title}
+                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                  />
                 </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+                <div className="p-6 flex flex-col flex-grow">
+                  <h3 className="text-primary text-lg mb-2 font-bold group-hover:text-primary/80 transition-colors line-clamp-1">{exp.title}</h3>
+                  <p className="text-foreground text-sm leading-relaxed mb-4 line-clamp-2">{exp.description}</p>
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground mt-auto">
+                    <Users className="w-4 h-4" />
+                    <span className="font-bold">
+                      {exp.groupSize ? `Up to ${exp.groupSize} people` : 'Group activity'}
+                    </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-20 bg-gray-50 rounded-2xl border-2 border-dashed border-primary/10">
+            <p className="text-muted-foreground mb-4">No experiences found at the moment.</p>
+            <button 
+              onClick={() => window.location.reload()}
+              className="text-primary font-bold hover:underline"
+            >
+              Try refreshing the page
+            </button>
+          </div>
+        )}
 
         <div className="text-center">
           <Link href="/browse?tab=Experiences" className="bg-primary text-white px-12 py-4 rounded-full hover:bg-primary/90 transition-colors text-sm uppercase tracking-wide font-bold inline-block">
