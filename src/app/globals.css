@@ -1,15 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
-
-body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
-}
-
-@import 'tailwindcss' source(none);
-@source '../**/*.{js,ts,jsx,tsx}';
-
+@import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'slick-carousel/slick/slick.css';
 @import 'slick-carousel/slick/slick-theme.css';
+
 
 @custom-variant dark (&:is(.dark *));
 
@@ -139,6 +133,7 @@ body {
 
   body {
     @apply bg-background text-foreground;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
   }
 
   html {
@@ -192,11 +187,14 @@ body {
   }
 
   .maplibregl-popup-content {
-    @apply bg-transparent ! shadow-none ! p-0 ! rounded-none !;
+    background: transparent !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
   }
 
   .maplibregl-popup-tip {
-    @apply hidden !;
+    display: none !important;
   }
 }
 
