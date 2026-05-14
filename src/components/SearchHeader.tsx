@@ -26,54 +26,103 @@ import type { BrowseTab } from "@/lib/mappers/listings";
 
 interface SearchHeaderProps {
   activeTab: BrowseTab;
-  onSearch?: (params: any) => void;
+  location?: string;
+  date?: DateRange;
+  adults?: number;
+  children?: number;
+  rooms?: number;
+  onSearch?: (params: {
+    location: string;
+    date?: DateRange;
+    adults: number;
+    children: number;
+    rooms: number;
+  }) => void;
   className?: string;
 }
 
 const TAB_CONFIG = {
   Stays: {
-    placeholder: "Search hotels in Sri Lanka...",
+    placeholder: "Search by location or hotel name...",
     icon: Globe,
     showGuests: true,
   },
   Safaris: {
-    placeholder: "Find safaris in Yala, Udawalawe...",
+    placeholder: "Search by park or safari name...",
     icon: Navigation,
     showGuests: true,
   },
   Experiences: {
-    placeholder: "Book tours and experiences...",
+    placeholder: "Search by location or experience...",
     icon: Globe,
     showGuests: true,
   },
   Transport: {
-    placeholder: "Find airport transfers...",
+    placeholder: "Search by origin or destination...",
     icon: Navigation,
     showGuests: false,
   },
   Packages: {
-    placeholder: "Search tour packages...",
+    placeholder: "Search by location or package...",
     icon: Globe,
     showGuests: true,
   },
   Guides: {
-    placeholder: "Search for local guides...",
+    placeholder: "Search by location or guide name...",
     icon: Globe,
     showGuests: false,
   }
 };
 
-export function SearchHeader({ activeTab, onSearch, className }: SearchHeaderProps) {
-  const [location, setLocation] = React.useState("");
-  const [date, setDate] = React.useState<DateRange | undefined>();
-  const [adults, setAdults] = React.useState(2);
-  const [children, setChildren] = React.useState(0);
-  const [rooms, setRooms] = React.useState(1);
+export function SearchHeader({ 
+  activeTab, 
+  location: initialLocation = "",
+  date: initialDate,
+  adults: initialAdults = 2,
+  children: initialChildren = 0,
+  rooms: initialRooms = 1,
+  onSearch, 
+  className 
+}: SearchHeaderProps) {
+  const [location, setLocation] = React.useState(initialLocation);
+  const [date, setDate] = React.useState<DateRange | undefined>(initialDate);
+  const [adults, setAdults] = React.useState(initialAdults);
+  const [children, setChildren] = React.useState(initialChildren);
+  const [rooms, setRooms] = React.useState(initialRooms);
+  
+  const inputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    setLocation(initialLocation);
+  }, [initialLocation]);
+
+  React.useEffect(() => {
+    setDate(initialDate);
+  }, [initialDate]);
+
+  React.useEffect(() => {
+    setAdults(initialAdults);
+  }, [initialAdults]);
+
+  React.useEffect(() => {
+    setChildren(initialChildren);
+  }, [initialChildren]);
+
+  React.useEffect(() => {
+    setRooms(initialRooms);
+  }, [initialRooms]);
+
   const config = TAB_CONFIG[activeTab] || TAB_CONFIG.Stays;
   const isStay = activeTab === "Stays";
 
   const handleSearch = () => {
     onSearch?.({ location, date, adults, children, rooms });
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      handleSearch();
+    }
   };
 
   const getGuestLabel = () => {
@@ -96,15 +145,20 @@ export function SearchHeader({ activeTab, onSearch, className }: SearchHeaderPro
         <div className="bg-white rounded-2xl md:rounded-[2rem] shadow-2xl shadow-primary/5 border border-border/80 flex flex-row items-stretch p-1 gap-1 h-[68px] md:h-[72px]">
           
           {/* Location */}
-          <div className="flex-[1.5] px-3 md:px-6 flex items-center border-r border-border/50 group cursor-pointer hover:bg-muted/30 rounded-l-xl md:rounded-l-[1.8rem] transition-all">
+          <div 
+            onClick={() => inputRef.current?.focus()}
+            className="flex-[1.5] px-3 md:px-6 flex items-center border-r border-border/50 group cursor-pointer hover:bg-muted/30 rounded-l-xl md:rounded-l-[1.8rem] transition-all"
+          >
             <config.icon className="h-4 w-4 md:h-5 md:w-5 text-primary mr-2 md:mr-4 shrink-0 opacity-70" />
             <div className="flex flex-col justify-center w-full">
               <span className="hidden md:block text-[10px] font-black uppercase tracking-widest text-muted-foreground/60 mb-0.5">Location</span>
               <input 
+                ref={inputRef}
                 type="text"
                 placeholder={config.placeholder}
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
+                onKeyDown={handleKeyDown}
                 className="bg-transparent border-none focus:outline-none text-[12px] md:text-sm font-black text-[#1A1A1A] placeholder:text-muted-foreground/40 w-full"
               />
             </div>
