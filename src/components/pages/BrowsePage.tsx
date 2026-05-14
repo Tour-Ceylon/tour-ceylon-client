@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { DateRange } from "react-day-picker";
 import { ResultCard } from "@/components/ResultCard";
 import { useTrip } from "@/context/TripContext";
 import { X, ChevronDown, ArrowUpDown, SlidersHorizontal, LayoutGrid, List } from "lucide-react";
@@ -56,7 +57,7 @@ export function BrowsePage() {
 
   // Search Header State
   const [searchLocation, setSearchLocation] = useState("");
-  const [searchDateRange, setSearchDateRange] = useState<{ from?: Date; to?: Date } | undefined>();
+  const [searchDateRange, setSearchDateRange] = useState<DateRange | undefined>();
   const [searchAdults, setSearchAdults] = useState(2);
   const [searchChildren, setSearchChildren] = useState(0);
   const [searchRooms, setSearchRooms] = useState(1);
@@ -67,6 +68,28 @@ export function BrowsePage() {
 
   useEffect(() => {
     if (!isMounted) return;
+    
+    // Sync state from URL params
+    const location = searchParams.get("location") || "";
+    const from = searchParams.get("from");
+    const to = searchParams.get("to");
+    const adults = parseInt(searchParams.get("adults") || "2");
+    const children = parseInt(searchParams.get("children") || "0");
+    const rooms = parseInt(searchParams.get("rooms") || "1");
+
+    setSearchLocation(location);
+    if (from || to) {
+      setSearchDateRange({
+        from: from ? new Date(from) : undefined,
+        to: to ? new Date(to) : undefined,
+      });
+    } else {
+      setSearchDateRange(undefined);
+    }
+    setSearchAdults(adults);
+    setSearchChildren(children);
+    setSearchRooms(rooms);
+
     const tabParam = searchParams.get("tab");
     setActiveTab(searchParamToBrowseTab(tabParam));
   }, [searchParams, isMounted]);
@@ -105,14 +128,20 @@ export function BrowsePage() {
               rooms: searchRooms,
               is_active: true,
               page: 1,
-              per_page: 40,
+              per_page: 100,
             })
           )
         );
 
         const combinedResults = responses.flatMap((response) => response.listings);
+        
+        // Deduplicate by ID
+        const uniqueResults = Array.from(
+          new Map(combinedResults.map((item) => [item.id, item])).values()
+        );
+
         setResults(
-          combinedResults.filter((listing) =>
+          uniqueResults.filter((listing) =>
             shouldIncludeListingInBrowseTab(listing, activeTab)
           )
         );
@@ -129,6 +158,7 @@ export function BrowsePage() {
 
   const filteredResults = useMemo(() => {
     return results.filter((listing) => {
+      // 2. Existing filters
       const fromPrice = listing.from_price?.amount ?? 0;
       if (fromPrice > 0) {
         if (fromPrice < filters.priceRange[0] || fromPrice > filters.priceRange[1]) return false;
@@ -179,17 +209,36 @@ export function BrowsePage() {
       }
       return 0;
     });
-  }, [filters, results, activeTab, sortBy]);
+  }, [filters, results, activeTab, sortBy, searchLocation]);
 
   const handleFilterChange = (newFilters: FiltersState) => setFilters(newFilters);
   const handleClearAll = () => setFilters(DEFAULT_FILTERS);
 
-  const handleHeaderSearch = (params: { location: string; date?: { from?: Date; to?: Date }; adults: number; children: number; rooms: number }) => {
+  const handleHeaderSearch = (params: { location: string; date?: DateRange; adults: number; children: number; rooms: number }) => {
+    // Update local state to trigger fetchListings effect
     setSearchLocation(params.location);
     setSearchDateRange(params.date);
     setSearchAdults(params.adults);
     setSearchChildren(params.children);
     setSearchRooms(params.rooms);
+
+    // Update URL params
+    const newParams = new URLSearchParams(searchParams.toString());
+    
+    if (params.location) newParams.set("location", params.location);
+    else newParams.delete("location");
+    
+    if (params.date?.from) newParams.set("from", params.date.from.toISOString());
+    else newParams.delete("from");
+    
+    if (params.date?.to) newParams.set("to", params.date.to.toISOString());
+    else newParams.delete("to");
+    
+    newParams.set("adults", params.adults.toString());
+    newParams.set("children", params.children.toString());
+    newParams.set("rooms", params.rooms.toString());
+    
+    router.push(`/browse?${newParams.toString()}`, { scroll: false });
   };
 
   if (!isMounted) {
@@ -228,6 +277,11 @@ export function BrowsePage() {
 
       <SearchHeader 
         activeTab={activeTab} 
+        location={searchLocation}
+        date={searchDateRange}
+        adults={searchAdults}
+        children={searchChildren}
+        rooms={searchRooms}
         onSearch={handleHeaderSearch}
         className="py-2" 
       />
