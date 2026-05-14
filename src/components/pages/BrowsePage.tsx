@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { DateRange } from "react-day-picker";
 import { ResultCard } from "@/components/ResultCard";
 import { useTrip } from "@/context/TripContext";
-import { X, ChevronDown, ArrowUpDown, SlidersHorizontal } from "lucide-react";
+import { X, ChevronDown, ArrowUpDown, SlidersHorizontal, LayoutGrid, List } from "lucide-react";
 import { SearchHeader } from "@/components/SearchHeader";
 import { DynamicFiltersPanel, type FiltersState } from "@/components/DynamicFiltersPanel";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -49,13 +50,14 @@ export function BrowsePage() {
   const [activeTab, setActiveTab] = useState<BrowseTab>("Stays");
   const [filters, setFilters] = useState<FiltersState>(DEFAULT_FILTERS);
   const [sortBy, setSortBy] = useState<string>("recommended");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [results, setResults] = useState<ListingResponse[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Search Header State
   const [searchLocation, setSearchLocation] = useState("");
-  const [searchDateRange, setSearchDateRange] = useState<{ from?: Date; to?: Date } | undefined>();
+  const [searchDateRange, setSearchDateRange] = useState<DateRange | undefined>();
   const [searchAdults, setSearchAdults] = useState(2);
   const [searchChildren, setSearchChildren] = useState(0);
   const [searchRooms, setSearchRooms] = useState(1);
@@ -66,6 +68,28 @@ export function BrowsePage() {
 
   useEffect(() => {
     if (!isMounted) return;
+    
+    // Sync state from URL params
+    const location = searchParams.get("location") || "";
+    const from = searchParams.get("from");
+    const to = searchParams.get("to");
+    const adults = parseInt(searchParams.get("adults") || "2");
+    const children = parseInt(searchParams.get("children") || "0");
+    const rooms = parseInt(searchParams.get("rooms") || "1");
+
+    setSearchLocation(location);
+    if (from || to) {
+      setSearchDateRange({
+        from: from ? new Date(from) : undefined,
+        to: to ? new Date(to) : undefined,
+      });
+    } else {
+      setSearchDateRange(undefined);
+    }
+    setSearchAdults(adults);
+    setSearchChildren(children);
+    setSearchRooms(rooms);
+
     const tabParam = searchParams.get("tab");
     setActiveTab(searchParamToBrowseTab(tabParam));
   }, [searchParams, isMounted]);
@@ -104,14 +128,20 @@ export function BrowsePage() {
               rooms: searchRooms,
               is_active: true,
               page: 1,
-              per_page: 40,
+              per_page: 100,
             })
           )
         );
 
         const combinedResults = responses.flatMap((response) => response.listings);
+        
+        // Deduplicate by ID
+        const uniqueResults = Array.from(
+          new Map(combinedResults.map((item) => [item.id, item])).values()
+        );
+
         setResults(
-          combinedResults.filter((listing) =>
+          uniqueResults.filter((listing) =>
             shouldIncludeListingInBrowseTab(listing, activeTab)
           )
         );
@@ -128,6 +158,7 @@ export function BrowsePage() {
 
   const filteredResults = useMemo(() => {
     return results.filter((listing) => {
+      // 2. Existing filters
       const fromPrice = listing.from_price?.amount ?? 0;
       if (fromPrice > 0) {
         if (fromPrice < filters.priceRange[0] || fromPrice > filters.priceRange[1]) return false;
@@ -178,17 +209,36 @@ export function BrowsePage() {
       }
       return 0;
     });
-  }, [filters, results, activeTab, sortBy]);
+  }, [filters, results, activeTab, sortBy, searchLocation]);
 
   const handleFilterChange = (newFilters: FiltersState) => setFilters(newFilters);
   const handleClearAll = () => setFilters(DEFAULT_FILTERS);
 
-  const handleHeaderSearch = (params: { location: string; date?: { from?: Date; to?: Date }; adults: number; children: number; rooms: number }) => {
+  const handleHeaderSearch = (params: { location: string; date?: DateRange; adults: number; children: number; rooms: number }) => {
+    // Update local state to trigger fetchListings effect
     setSearchLocation(params.location);
     setSearchDateRange(params.date);
     setSearchAdults(params.adults);
     setSearchChildren(params.children);
     setSearchRooms(params.rooms);
+
+    // Update URL params
+    const newParams = new URLSearchParams(searchParams.toString());
+    
+    if (params.location) newParams.set("location", params.location);
+    else newParams.delete("location");
+    
+    if (params.date?.from) newParams.set("from", params.date.from.toISOString());
+    else newParams.delete("from");
+    
+    if (params.date?.to) newParams.set("to", params.date.to.toISOString());
+    else newParams.delete("to");
+    
+    newParams.set("adults", params.adults.toString());
+    newParams.set("children", params.children.toString());
+    newParams.set("rooms", params.rooms.toString());
+    
+    router.push(`/browse?${newParams.toString()}`, { scroll: false });
   };
 
   if (!isMounted) {
@@ -227,34 +277,71 @@ export function BrowsePage() {
 
       <SearchHeader 
         activeTab={activeTab} 
+        location={searchLocation}
+        date={searchDateRange}
+        adults={searchAdults}
+        children={searchChildren}
+        rooms={searchRooms}
         onSearch={handleHeaderSearch}
         className="py-2" 
       />
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 md:py-8">
         <section className="mb-4">
-            <div className="flex items-center justify-between border-b border-border/50 pb-6">
-                <div className="flex items-center gap-4">
-                    <button className="text-[10px] font-black uppercase tracking-widest text-primary hover:underline">
-                        View on Map
-                    </button>
-                </div>
+            <div className="flex items-center justify-between border-b border-border/50 pb-4">
+                {/* Left: result count */}
+                <p className="text-[11px] font-black uppercase tracking-widest text-muted-foreground/70">
+                  {filteredResults.length} {filteredResults.length === 1 ? "result" : "results"}
+                </p>
 
-                <DropdownMenu>
+                {/* Right: view toggle + sort */}
+                <div className="flex items-center gap-2">
+                  {/* Grid / List toggle */}
+                  <div className="hidden sm:flex items-center bg-muted/60 rounded-xl p-1 gap-0.5">
+                    <button
+                      id="view-grid-btn"
+                      onClick={() => setViewMode("grid")}
+                      className={cn(
+                        "p-2 rounded-lg transition-all duration-200",
+                        viewMode === "grid"
+                          ? "bg-white shadow-sm text-primary"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                      aria-label="Grid view"
+                    >
+                      <LayoutGrid className="w-4 h-4" />
+                    </button>
+                    <button
+                      id="view-list-btn"
+                      onClick={() => setViewMode("list")}
+                      className={cn(
+                        "p-2 rounded-lg transition-all duration-200",
+                        viewMode === "list"
+                          ? "bg-white shadow-sm text-primary"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                      aria-label="List view"
+                    >
+                      <List className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm" className="rounded-2xl border-2 font-black text-[10px] uppercase tracking-widest px-5 h-10 gap-2">
-                            <ArrowUpDown className="w-3.5 h-3.5" />
-                            Sort By: {sortBy.replace("-", " ")}
-                            <ChevronDown className="w-3.5 h-3.5 opacity-50" />
-                        </Button>
+                      <Button variant="outline" size="sm" className="rounded-xl border-2 font-black text-[10px] uppercase tracking-widest px-4 h-9 gap-2">
+                        <ArrowUpDown className="w-3.5 h-3.5" />
+                        Sort: {sortBy.replace("-", " ")}
+                        <ChevronDown className="w-3.5 h-3.5 opacity-50" />
+                      </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="rounded-2xl p-2 shadow-2xl border-none min-w-[200px]">
-                        <DropdownMenuItem onClick={() => setSortBy("recommended")} className="rounded-xl font-bold text-xs p-3">Recommended</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setSortBy("price-low")} className="rounded-xl font-bold text-xs p-3">Price: Low to High</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setSortBy("price-high")} className="rounded-xl font-bold text-xs p-3">Price: High to Low</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setSortBy("rating")} className="rounded-xl font-bold text-xs p-3">Rating</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setSortBy("recommended")} className="rounded-xl font-bold text-xs p-3">Recommended</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setSortBy("price-low")} className="rounded-xl font-bold text-xs p-3">Price: Low to High</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setSortBy("price-high")} className="rounded-xl font-bold text-xs p-3">Price: High to Low</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setSortBy("rating")} className="rounded-xl font-bold text-xs p-3">Rating</DropdownMenuItem>
                     </DropdownMenuContent>
-                </DropdownMenu>
+                  </DropdownMenu>
+                </div>
             </div>
         </section>
 
@@ -312,12 +399,25 @@ export function BrowsePage() {
 
           <div className="lg:col-span-4">
             {isLoading && (
-              <div className="grid sm:grid-cols-2 gap-6">
+              <div className={cn(
+                "gap-6",
+                viewMode === "grid"
+                  ? "grid sm:grid-cols-2 xl:grid-cols-3"
+                  : "flex flex-col"
+              )}>
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="space-y-4">
-                    <Skeleton className="aspect-[4/3] rounded-[2rem]" />
-                    <Skeleton className="h-4 w-2/3" />
-                    <Skeleton className="h-4 w-full" />
+                  <div key={i} className={cn(
+                    "space-y-4",
+                    viewMode === "list" && "flex gap-5"
+                  )}>
+                    <Skeleton className={cn(
+                      viewMode === "grid" ? "aspect-[4/3] rounded-[2rem]" : "w-56 h-40 shrink-0 rounded-2xl"
+                    )} />
+                    <div className="flex-1 space-y-3 pt-1">
+                      <Skeleton className="h-4 w-2/3" />
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-4/5" />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -330,11 +430,17 @@ export function BrowsePage() {
             )}
 
             {!isLoading && !error && (
-              <div className="grid sm:grid-cols-2 gap-6">
+              <div className={cn(
+                "gap-6",
+                viewMode === "grid"
+                  ? "grid sm:grid-cols-2 xl:grid-cols-3"
+                  : "flex flex-col"
+              )}>
                 {filteredResults.map((listing) => (
                   <ResultCard
                     key={listing.id}
                     listing={listing}
+                    viewMode={viewMode}
                     onClick={() => router.push(`/detail/${listing.id}`)}
                   />
                 ))}
