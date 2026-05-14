@@ -45,18 +45,14 @@ export function SafariShowcase() {
   };
 
   return (
-    <section className="relative py-32 px-8 bg-gradient-to-br from-[#0A192F] via-[#0A192F] to-[#052035] overflow-hidden">
-      {/* Decorative elements */}
-      <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-white/5 rounded-full blur-3xl -translate-x-1/2 -translate-y-1/2" />
-      <div className="absolute bottom-0 right-0 w-[600px] h-[600px] bg-white/5 rounded-full blur-3xl translate-x-1/2 translate-y-1/2" />
-
+    <section className="relative py-32 px-8 bg-transparent overflow-hidden">
       <div className="max-w-[1440px] mx-auto relative z-10">
         <div className="text-center mb-16">
-          <p className="text-xs uppercase tracking-[0.2em] text-white/60 mb-4 font-bold">Wildlife Adventures</p>
-          <h2 className="text-white mb-6 font-bold" style={{ fontSize: 'clamp(2.5rem, 4vw, 4.5rem)', lineHeight: 1.2 }}>
+          <p className="text-xs uppercase tracking-[0.2em] text-primary/60 mb-4 font-bold">Wildlife Adventures</p>
+          <h2 className="text-primary mb-6 font-bold" style={{ fontSize: 'clamp(2.5rem, 4vw, 4.5rem)', lineHeight: 1.2 }}>
             Safari Expeditions
           </h2>
-          <p className="text-white/80 max-w-2xl mx-auto text-lg">
+          <p className="text-foreground max-w-2xl mx-auto text-lg">
             Embark on unforgettable wildlife encounters in Sri Lanka's pristine national parks
           </p>
         </div>
@@ -74,28 +70,28 @@ export function SafariShowcase() {
                 className="space-y-6"
               >
                 <div>
-                  <h3 className="text-white text-4xl mb-2 font-bold" style={{ fontWeight: 700 }}>
+                  <h3 className="text-primary text-4xl mb-2 font-bold" style={{ fontWeight: 700 }}>
                     {safaris[activeIndex].title}
                   </h3>
-                  <p className="text-white/70 text-xl italic font-medium">{safaris[activeIndex].subtitle}</p>
+                  <p className="text-primary/70 text-xl italic font-medium">{safaris[activeIndex].subtitle}</p>
                 </div>
 
                 <div className="space-y-3">
-                  <div className="flex items-center gap-3 text-white/80">
-                    <MapPin className="w-5 h-5" />
+                  <div className="flex items-center gap-3 text-foreground">
+                    <MapPin className="w-5 h-5 text-primary" />
                     <span className="font-bold">{safaris[activeIndex].location}</span>
                   </div>
-                  <div className="flex items-center gap-3 text-white/80">
-                    <Clock className="w-5 h-5" />
+                  <div className="flex items-center gap-3 text-foreground">
+                    <Clock className="w-5 h-5 text-primary" />
                     <span className="font-bold">{safaris[activeIndex].duration}</span>
                   </div>
                 </div>
 
-                <p className="text-white/70 text-lg leading-relaxed">
+                <p className="text-foreground text-lg leading-relaxed">
                   {safaris[activeIndex].description}
                 </p>
 
-                <Link href="/browse?tab=Safaris" className="bg-white text-primary px-10 py-4 rounded-full hover:bg-white/90 transition-colors font-bold mt-6 inline-block">
+                <Link href="/browse?tab=Safaris" className="bg-primary text-white px-10 py-4 rounded-full hover:bg-primary/90 transition-colors font-bold mt-6 inline-block shadow-md">
                   Book Safari
                 </Link>
               </motion.div>
@@ -108,7 +104,7 @@ export function SafariShowcase() {
                   key={index}
                   onClick={() => setActiveIndex(index)}
                   className={`h-2 rounded-full transition-all ${
-                    index === activeIndex ? 'w-8 bg-white' : 'w-2 bg-white/30'
+                    index === activeIndex ? 'w-8 bg-primary' : 'w-2 bg-primary/20'
                   }`}
                   aria-label={`Go to safari ${index + 1}`}
                 />
@@ -130,7 +126,7 @@ export function SafariShowcase() {
                 <div
                   className="rounded-3xl overflow-hidden"
                   style={{
-                    boxShadow: '0 30px 60px rgba(0, 0, 0, 0.3)'
+                    boxShadow: '0 20px 50px rgba(5, 31, 54, 0.15)'
                   }}
                 >
                   <div className="relative h-[300px] sm:h-[500px]">
@@ -140,24 +136,24 @@ export function SafariShowcase() {
                       className="w-full h-full object-cover"
                     />
                     {/* Gradient overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
                   </div>
                 </div>
               </motion.div>
             </AnimatePresence>
 
             {/* Navigation Arrows */}
-            <div className="absolute top-1/2 -translate-y-1/2 left-0 right-0 flex justify-between px-4">
+            <div className="absolute top-1/2 -translate-y-1/2 left-0 right-0 flex justify-between px-4 z-10">
               <button
                 onClick={prevSafari}
-                className="w-10 h-10 sm:w-14 sm:h-14 rounded-full bg-white/20 backdrop-blur-sm border border-white/30 flex items-center justify-center hover:bg-white/30 transition-all text-white"
+                className="w-10 h-10 sm:w-14 sm:h-14 rounded-full bg-white shadow-xl flex items-center justify-center hover:bg-gray-50 transition-all text-primary -ml-4 sm:-ml-7"
                 aria-label="Previous safari"
               >
                 <ChevronLeft className="w-6 h-6" />
               </button>
               <button
                 onClick={nextSafari}
-                className="w-10 h-10 sm:w-14 sm:h-14 rounded-full bg-white/90 flex items-center justify-center hover:bg-white transition-all text-primary"
+                className="w-10 h-10 sm:w-14 sm:h-14 rounded-full bg-white shadow-xl flex items-center justify-center hover:bg-gray-50 transition-all text-primary -mr-4 sm:-mr-7"
                 aria-label="Next safari"
               >
                 <ChevronRight className="w-6 h-6" />

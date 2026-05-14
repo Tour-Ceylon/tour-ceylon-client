@@ -27,7 +27,7 @@ export function Testimonials() {
   ];
 
   return (
-    <section id="testimonials" className="relative py-20 px-8 bg-white overflow-hidden">
+    <section id="testimonials" className="relative py-20 px-8 bg-transparent overflow-hidden">
       {/* Decorative elements */}
       <div className="absolute top-20 right-20 w-72 h-72 bg-primary/3 rounded-full blur-3xl" />
       <div className="absolute bottom-20 left-20 w-96 h-96 bg-primary/3 rounded-full blur-3xl" />

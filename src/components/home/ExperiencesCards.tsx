@@ -31,7 +31,7 @@ export function ExperiencesCards() {
   ];
 
   return (
-    <section className="py-20 px-8 bg-white">
+    <section className="py-20 px-8 bg-transparent">
       <div className="max-w-[1440px] mx-auto">
         <div className="text-center mb-14">
           <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground mb-3 font-bold">Unique Activities</p>
