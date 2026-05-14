@@ -41,9 +41,10 @@ interface ResultCardProps {
   listing: ListingResponse;
   onClick?: () => void;
   isAdmin?: boolean;
+  viewMode?: "grid" | "list";
 }
 
-export function ResultCard({ listing, onClick, isAdmin }: ResultCardProps) {
+export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: ResultCardProps) {
   const { addToShortlist, removeFromShortlist, shortlist, addToCart, removeFromCart, cart } = useTrip();
   const isSaved = shortlist.some((s) => s.id === listing.id);
   const inCart = cart.some((c) => c.id === listing.id);
@@ -127,9 +128,136 @@ export function ResultCard({ listing, onClick, isAdmin }: ResultCardProps) {
     return chips.slice(0, 4);
   };
 
+  // ── LIST (horizontal) layout ──────────────────────────────────────
+  if (viewMode === "list") {
+    return (
+      <div
+        className="card-interactive group overflow-hidden cursor-pointer flex flex-row h-auto"
+        onClick={onClick}
+      >
+        {/* Left: fixed-width image */}
+        <div className="relative w-52 sm:w-64 shrink-0 overflow-hidden bg-muted">
+          <ImageWithFallback
+            src={cover_image?.url || getListingPlaceholderImage(listing_type)}
+            alt={cover_image?.alt_text || title}
+            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+          />
+          {/* Type badge */}
+          <div className="absolute top-3 left-3 flex gap-1.5">
+            <Badge className="bg-white/95 hover:bg-white text-foreground font-black shadow-xl backdrop-blur-md border-none px-2.5 py-1 text-[9px] uppercase tracking-widest rounded-lg">
+              {displayType}
+            </Badge>
+            {isAdmin && status !== "published" && (
+              <Badge variant="secondary" className="bg-black/40 text-white backdrop-blur-md border-none text-[9px] hover:bg-black/60 rounded-lg">
+                {status}
+              </Badge>
+            )}
+          </div>
+        </div>
+
+        {/* Right: all details */}
+        <div className="flex-1 flex flex-col p-5 min-w-0">
+          {/* Header row */}
+          <div className="flex items-start justify-between gap-3 mb-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5 text-muted-foreground mb-1">
+                <MapPin className="w-3 h-3 text-primary/70 shrink-0" />
+                <span className="text-[10px] font-bold uppercase tracking-widest truncate">
+                  {destination.name}
+                </span>
+              </div>
+              <h3 className="font-black text-[#1A1A1A] line-clamp-1 leading-tight group-hover:text-primary transition-colors text-base md:text-lg tracking-tight">
+                {title}
+              </h3>
+            </div>
+            {/* Save button */}
+            <button
+              onClick={handleSave}
+              className={cn(
+                "shrink-0 p-2 rounded-full transition-all duration-300",
+                isSaved
+                  ? "bg-primary text-white"
+                  : "bg-muted text-muted-foreground hover:bg-primary/10 hover:text-primary"
+              )}
+            >
+              <Heart className={cn("w-4 h-4", isSaved && "fill-current")} fill={isSaved ? "currentColor" : "none"} />
+            </button>
+          </div>
+
+          {/* Description */}
+          <p className="text-muted-foreground text-sm line-clamp-2 leading-relaxed mb-3 font-medium opacity-80">
+            {description || "No description available."}
+          </p>
+
+          {/* Info chips */}
+          <div className="flex flex-wrap gap-1.5 mb-4">
+            {getChips().map((chip, idx) => (
+              <div
+                key={idx}
+                className={cn(
+                  "flex items-center gap-1 px-2.5 py-1 rounded-full border text-[9px] font-black uppercase tracking-wider whitespace-nowrap",
+                  chip.variant === "trust"
+                    ? "bg-primary/5 border-primary/20 text-primary"
+                    : "bg-muted/40 border-transparent text-foreground/70"
+                )}
+              >
+                <chip.icon className={cn("w-3 h-3", chip.color || "text-primary")} />
+                {chip.text}
+              </div>
+            ))}
+          </div>
+
+          {/* Pricing + CTA — pinned to bottom */}
+          <div className="mt-auto flex items-center justify-between pt-3 border-t border-border/50">
+            <div className="flex flex-col">
+              {price > 0 ? (
+                <>
+                  <div className="flex items-baseline gap-1">
+                    <span className="text-xl font-black text-primary leading-none tracking-tighter">
+                      {currency === "USD" ? formatCurrency(price, "USD") : formatCurrencyLKR(price)}
+                    </span>
+                    {bookingUnit && (
+                      <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">
+                        / {formatBookingUnitHuman(bookingUnit)}
+                      </span>
+                    )}
+                  </div>
+                  {currency !== "USD" && (
+                    <span className="text-[10px] text-muted-foreground font-bold tracking-tight">
+                      approx. {formatCurrencyUSD(price)}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="text-sm font-black text-muted-foreground uppercase tracking-widest opacity-60">Price on request</span>
+              )}
+            </div>
+
+            <Button
+              onClick={handleAddToCart}
+              className={cn(
+                "rounded-[10px] h-10 px-5 font-bold text-xs shadow-md transition-all active:scale-95 border-none",
+                inCart
+                  ? "bg-secondary text-primary hover:bg-secondary/80"
+                  : "bg-primary text-white hover:-translate-y-[2px] hover:shadow-[0_8px_24px_rgba(10,25,47,0.25)] hover:bg-[#112240]"
+              )}
+            >
+              {inCart ? (
+                <span className="flex items-center gap-2"><Check className="w-4 h-4" /> IN TRIP</span>
+              ) : (
+                <span className="flex items-center gap-2"><Plus className="w-4 h-4" /> ADD TO TRIP</span>
+              )}
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ── GRID (vertical) layout — default ─────────────────────────────
   return (
     <div 
-      className="group bg-white rounded-3xl border border-border overflow-hidden hover:shadow-2xl hover:-translate-y-1.5 transition-all duration-500 cursor-pointer flex flex-col h-full shadow-sm"
+      className="card-interactive group overflow-hidden cursor-pointer flex flex-col h-full"
       onClick={onClick}
     >
       {/* Top Image Area */}
@@ -234,10 +362,10 @@ export function ResultCard({ listing, onClick, isAdmin }: ResultCardProps) {
              <Button
                 onClick={handleAddToCart}
                 className={cn(
-                    "rounded-2xl h-12 px-6 font-black text-xs shadow-xl transition-all active:scale-95 border-none",
+                    "rounded-[10px] h-11 px-5 font-bold text-xs shadow-md transition-all active:scale-95 border-none",
                     inCart 
                         ? "bg-secondary text-primary hover:bg-secondary/80" 
-                        : "bg-primary text-white hover:shadow-primary/30 hover:shadow-2xl"
+                        : "bg-primary text-white hover:-translate-y-[3px] hover:scale-[1.03] hover:shadow-[0_10px_32px_rgba(10,25,47,0.28)] hover:bg-[#112240]"
                 )}
              >
                 {inCart ? (

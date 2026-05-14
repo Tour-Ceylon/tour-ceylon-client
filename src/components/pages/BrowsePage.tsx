@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ResultCard } from "@/components/ResultCard";
 import { useTrip } from "@/context/TripContext";
-import { X, ChevronDown, ArrowUpDown, SlidersHorizontal } from "lucide-react";
+import { X, ChevronDown, ArrowUpDown, SlidersHorizontal, LayoutGrid, List } from "lucide-react";
 import { SearchHeader } from "@/components/SearchHeader";
 import { DynamicFiltersPanel, type FiltersState } from "@/components/DynamicFiltersPanel";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -49,6 +49,7 @@ export function BrowsePage() {
   const [activeTab, setActiveTab] = useState<BrowseTab>("Stays");
   const [filters, setFilters] = useState<FiltersState>(DEFAULT_FILTERS);
   const [sortBy, setSortBy] = useState<string>("recommended");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [results, setResults] = useState<ListingResponse[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -233,28 +234,60 @@ export function BrowsePage() {
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 md:py-8">
         <section className="mb-4">
-            <div className="flex items-center justify-between border-b border-border/50 pb-6">
-                <div className="flex items-center gap-4">
-                    <button className="text-[10px] font-black uppercase tracking-widest text-primary hover:underline">
-                        View on Map
-                    </button>
-                </div>
+            <div className="flex items-center justify-between border-b border-border/50 pb-4">
+                {/* Left: result count */}
+                <p className="text-[11px] font-black uppercase tracking-widest text-muted-foreground/70">
+                  {filteredResults.length} {filteredResults.length === 1 ? "result" : "results"}
+                </p>
 
-                <DropdownMenu>
+                {/* Right: view toggle + sort */}
+                <div className="flex items-center gap-2">
+                  {/* Grid / List toggle */}
+                  <div className="hidden sm:flex items-center bg-muted/60 rounded-xl p-1 gap-0.5">
+                    <button
+                      id="view-grid-btn"
+                      onClick={() => setViewMode("grid")}
+                      className={cn(
+                        "p-2 rounded-lg transition-all duration-200",
+                        viewMode === "grid"
+                          ? "bg-white shadow-sm text-primary"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                      aria-label="Grid view"
+                    >
+                      <LayoutGrid className="w-4 h-4" />
+                    </button>
+                    <button
+                      id="view-list-btn"
+                      onClick={() => setViewMode("list")}
+                      className={cn(
+                        "p-2 rounded-lg transition-all duration-200",
+                        viewMode === "list"
+                          ? "bg-white shadow-sm text-primary"
+                          : "text-muted-foreground hover:text-foreground"
+                      )}
+                      aria-label="List view"
+                    >
+                      <List className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm" className="rounded-2xl border-2 font-black text-[10px] uppercase tracking-widest px-5 h-10 gap-2">
-                            <ArrowUpDown className="w-3.5 h-3.5" />
-                            Sort By: {sortBy.replace("-", " ")}
-                            <ChevronDown className="w-3.5 h-3.5 opacity-50" />
-                        </Button>
+                      <Button variant="outline" size="sm" className="rounded-xl border-2 font-black text-[10px] uppercase tracking-widest px-4 h-9 gap-2">
+                        <ArrowUpDown className="w-3.5 h-3.5" />
+                        Sort: {sortBy.replace("-", " ")}
+                        <ChevronDown className="w-3.5 h-3.5 opacity-50" />
+                      </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="rounded-2xl p-2 shadow-2xl border-none min-w-[200px]">
-                        <DropdownMenuItem onClick={() => setSortBy("recommended")} className="rounded-xl font-bold text-xs p-3">Recommended</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setSortBy("price-low")} className="rounded-xl font-bold text-xs p-3">Price: Low to High</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setSortBy("price-high")} className="rounded-xl font-bold text-xs p-3">Price: High to Low</DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => setSortBy("rating")} className="rounded-xl font-bold text-xs p-3">Rating</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setSortBy("recommended")} className="rounded-xl font-bold text-xs p-3">Recommended</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setSortBy("price-low")} className="rounded-xl font-bold text-xs p-3">Price: Low to High</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setSortBy("price-high")} className="rounded-xl font-bold text-xs p-3">Price: High to Low</DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => setSortBy("rating")} className="rounded-xl font-bold text-xs p-3">Rating</DropdownMenuItem>
                     </DropdownMenuContent>
-                </DropdownMenu>
+                  </DropdownMenu>
+                </div>
             </div>
         </section>
 
@@ -312,12 +345,25 @@ export function BrowsePage() {
 
           <div className="lg:col-span-4">
             {isLoading && (
-              <div className="grid sm:grid-cols-2 gap-6">
+              <div className={cn(
+                "gap-6",
+                viewMode === "grid"
+                  ? "grid sm:grid-cols-2 xl:grid-cols-3"
+                  : "flex flex-col"
+              )}>
                 {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className="space-y-4">
-                    <Skeleton className="aspect-[4/3] rounded-[2rem]" />
-                    <Skeleton className="h-4 w-2/3" />
-                    <Skeleton className="h-4 w-full" />
+                  <div key={i} className={cn(
+                    "space-y-4",
+                    viewMode === "list" && "flex gap-5"
+                  )}>
+                    <Skeleton className={cn(
+                      viewMode === "grid" ? "aspect-[4/3] rounded-[2rem]" : "w-56 h-40 shrink-0 rounded-2xl"
+                    )} />
+                    <div className="flex-1 space-y-3 pt-1">
+                      <Skeleton className="h-4 w-2/3" />
+                      <Skeleton className="h-4 w-full" />
+                      <Skeleton className="h-4 w-4/5" />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -330,11 +376,17 @@ export function BrowsePage() {
             )}
 
             {!isLoading && !error && (
-              <div className="grid sm:grid-cols-2 gap-6">
+              <div className={cn(
+                "gap-6",
+                viewMode === "grid"
+                  ? "grid sm:grid-cols-2 xl:grid-cols-3"
+                  : "flex flex-col"
+              )}>
                 {filteredResults.map((listing) => (
                   <ResultCard
                     key={listing.id}
                     listing={listing}
+                    viewMode={viewMode}
                     onClick={() => router.push(`/detail/${listing.id}`)}
                   />
                 ))}
