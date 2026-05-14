@@ -26,9 +26,11 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
             {/* Brand Section */}
             <div className="space-y-6">
               <div>
-                <h3 className="text-2xl font-black tracking-tighter text-foreground mb-2">
-                  TRAVEL READY <span className="text-primary">TOURS</span>
-                </h3>
+                <img 
+                  src="https://res.cloudinary.com/dzpcned7u/image/upload/v1778790446/a1b65fc2-bf24-42b4-a5df-6af1cb9c7038_cyvk3h.png" 
+                  alt="Tour Ceylon Logo"
+                  className="h-40 w-auto object-contain mb-8"
+                />
                 <p className="text-muted-foreground text-sm leading-relaxed font-medium opacity-80 max-w-xs">
                   Your premium companion for exploring the soul of Sri Lanka. 
                   Curating authentic journeys with local heart and global standards.

@@ -51,14 +51,18 @@ function HeaderContent() {
     <header className="nav-glass sticky top-0 z-50">
       {/* ── ROW 1: Brand + Utility actions ── */}
       <div className="nav-row-top">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-14">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-28">
 
           {/* Logo */}
-          <Link href="/" className="flex items-center gap-2.5 no-underline shrink-0 group">
-            <div className="nav-logo-icon group-hover:scale-105 transition-transform">
-              <Compass className="w-5 h-5 text-white" />
-            </div>
-            <span className="nav-brand-name">Travel Ready Tours</span>
+          <Link href="/" className="flex items-center gap-4 no-underline shrink-0 group">
+            <img 
+              src="https://res.cloudinary.com/dzpcned7u/image/upload/v1778790446/a1b65fc2-bf24-42b4-a5df-6af1cb9c7038_cyvk3h.png" 
+              alt="Tour Ceylon Logo"
+              className="h-16 w-auto object-contain transition-transform group-hover:scale-105"
+            />
+            <span className="text-2xl font-black tracking-tighter text-foreground uppercase hidden sm:block">
+              Travel Ready <span className="text-primary">Tours</span>
+            </span>
           </Link>
 
           {/* Top-row right cluster */}

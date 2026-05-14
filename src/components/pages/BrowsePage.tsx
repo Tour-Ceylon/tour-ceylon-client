@@ -266,7 +266,9 @@ export function BrowsePage() {
             </span>
             <h1 className="text-4xl md:text-7xl font-black text-[#1A1A1A] tracking-tighter leading-[1] md:leading-[0.85] max-w-4xl">
               Find your perfect <br/>
-              <span className="text-primary uppercase">{activeTab.toLowerCase()}</span>
+              <span className={cn("uppercase", activeTab === "Safaris" ? "text-[#051f36]" : "text-primary")}>
+                {activeTab.toLowerCase()}
+              </span>
             </h1>
             <p className="mt-2 md:mt-4 text-muted-foreground font-bold uppercase text-[10px] tracking-[0.2em] opacity-60 line-clamp-1">
               Curated by local experts for unforgettable journeys
