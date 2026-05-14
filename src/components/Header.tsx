@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   Heart, Globe, DollarSign, User, Compass, LogOut,
-  Home, Navigation, Star, Car, Users, Menu, X, ChevronDown, Briefcase, Package
+  Home, Navigation, Star, Car, X, ChevronDown, Briefcase, Package
 } from "lucide-react";
 import { useTrip } from "@/context/TripContext";
 import { useUser, UserButton, useClerk } from '@clerk/nextjs';
@@ -18,7 +18,6 @@ const navItems = [
   { label: "Safari", path: "/browse?tab=safaris", icon: Navigation },
   { label: "Experiences", path: "/browse?tab=experiences", icon: Star },
   { label: "Transport", path: "/browse?tab=transport", icon: Car },
-  // { label: "Guides", path: "/browse?tab=guides", icon: Users },
 ];
 
 function HeaderContent() {
@@ -42,115 +41,96 @@ function HeaderContent() {
 
   const isItemActive = (path: string) => {
     const [itemPath, itemQuery] = path.split("?");
-
-    if (pathname !== itemPath) {
-      return false;
-    }
-
-    if (!itemQuery) {
-      return true;
-    }
-
+    if (pathname !== itemPath) return false;
+    if (!itemQuery) return true;
     const params = new URLSearchParams(itemQuery);
     return params.get("tab") === activeTab;
   };
 
   return (
-    <header className="sticky top-0 z-50 bg-card/95 backdrop-blur-md border-b border-border shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="flex items-center justify-between h-16">
+    <header className="nav-glass sticky top-0 z-50">
+      {/* ── ROW 1: Brand + Utility actions ── */}
+      <div className="nav-row-top">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-14">
+
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2.5 no-underline shrink-0 group">
-            <div className="w-9 h-9 bg-primary rounded-lg flex items-center justify-center group-hover:scale-105 transition-transform shadow-sm">
-              <Compass className="w-5 h-5 text-primary-foreground" />
+            <div className="nav-logo-icon group-hover:scale-105 transition-transform">
+              <Compass className="w-5 h-5 text-white" />
             </div>
-            <span className="text-foreground font-bold tracking-tight" style={{ fontSize: "1.125rem" }}>
-              Travel Ready Tours
-            </span>
+            <span className="nav-brand-name">Travel Ready Tours</span>
           </Link>
 
-          {/* Desktop Navigation */}
-          <nav className="hidden lg:flex items-center gap-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = isItemActive(item.path);
+          {/* Top-row right cluster */}
+          <div className="flex items-center gap-1">
 
-              return (
-                <Link
-                  key={item.label}
-                  href={item.path}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-lg no-underline transition-all duration-200 ${
-                    active
-                      ? "bg-secondary text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
-                  <span className="font-medium" style={{ fontSize: "0.875rem" }}>
-                    {item.label}
-                  </span>
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Right Actions */}
-          <div className="flex items-center gap-2">
-            {/* Language & Currency - Hidden on mobile */}
-            <div className="hidden md:flex items-center gap-1">
-              <button className="flex items-center gap-1.5 px-3 py-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
-                <Globe className="w-4 h-4" />
-                <span style={{ fontSize: "0.875rem" }}>EN</span>
-                <ChevronDown className="w-3.5 h-3.5" />
-              </button>
-              <button className="flex items-center gap-1.5 px-3 py-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
-                <DollarSign className="w-4 h-4" />
-                <span style={{ fontSize: "0.875rem" }}>USD</span>
-                <ChevronDown className="w-3.5 h-3.5" />
-              </button>
-            </div>
-
-            {/* Wishlist */}
-            <button 
-              onClick={() => setShortlistOpen(true)}
-              className="relative p-2.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            {/* Language picker */}
+            <button
+              id="lang-picker"
+              className="nav-util-btn hidden md:flex"
+              aria-label="Change language"
             >
-              <Heart className="w-5 h-5 transition-transform active:scale-95" />
+              <Globe className="w-4 h-4" />
+              <span>EN</span>
+              <ChevronDown className="w-3 h-3 opacity-60" />
+            </button>
+
+            {/* Currency picker */}
+            <button
+              id="currency-picker"
+              className="nav-util-btn hidden md:flex"
+              aria-label="Change currency"
+            >
+              <DollarSign className="w-4 h-4" />
+              <span>USD</span>
+              <ChevronDown className="w-3 h-3 opacity-60" />
+            </button>
+
+            {/* Trip Planner link */}
+            <Link
+              href="/cart"
+              id="trip-planner-link"
+              className="nav-util-btn relative hidden sm:flex items-center gap-1.5 no-underline"
+            >
+              <Briefcase className="w-4 h-4" />
+              <span>Trip Planner</span>
+              {cart.length > 0 && (
+                <span className="nav-badge">{cart.length}</span>
+              )}
+            </Link>
+
+            {/* Shortlist / Wishlist */}
+            <button
+              id="shortlist-btn"
+              onClick={() => setShortlistOpen(true)}
+              className="nav-util-btn relative hidden sm:flex"
+              aria-label="Open shortlist"
+            >
+              <Heart className="w-4 h-4" />
+              <span className="hidden lg:inline">Saved</span>
               {shortlist.length > 0 && (
-                <span className="absolute top-0 right-0 w-5 h-5 bg-primary text-primary-foreground rounded-full flex items-center justify-center font-semibold shadow-sm" style={{ fontSize: "0.625rem" }}>
-                  {shortlist.length}
-                </span>
+                <span className="nav-badge">{shortlist.length}</span>
               )}
             </button>
 
             <ShortlistSheet open={shortlistOpen} onOpenChange={setShortlistOpen} />
 
-            {/* Trip Planner */}
-            <Link href="/cart" className="relative p-2.5 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground no-underline transition-colors">
-              <Briefcase className="w-5 h-5" />
-              {cart.length > 0 && (
-                <span className="absolute top-0 right-0 w-5 h-5 bg-primary text-primary-foreground rounded-full flex items-center justify-center font-semibold shadow-sm" style={{ fontSize: "0.625rem" }}>
-                  {cart.length}
-                </span>
-              )}
-            </Link>
-
-            {/* Auth Buttons */}
+            {/* Auth */}
             {isLoaded && !isSignedIn && (
-              <div className="hidden sm:flex items-center gap-2">
+              <div className="hidden sm:flex items-center gap-1.5 ml-2">
                 <button
                   type="button"
+                  id="sign-in-btn"
                   onClick={() => openAuthModal({ mode: "sign-in" })}
-                  className="px-4 py-2 rounded-lg text-foreground hover:bg-muted font-medium transition-colors"
-                  style={{ fontSize: "0.875rem" }}
+                  className="nav-auth-ghost"
                 >
                   Sign in
                 </button>
                 <button
                   type="button"
+                  id="sign-up-btn"
                   onClick={() => openAuthModal({ mode: "sign-up" })}
-                  className="px-4 py-2 rounded-lg bg-primary text-primary-foreground hover:opacity-90 font-medium transition-all shadow-sm"
-                  style={{ fontSize: "0.875rem" }}
+                  className="nav-auth-solid"
                 >
                   Sign up
                 </button>
@@ -158,7 +138,7 @@ function HeaderContent() {
             )}
 
             {isLoaded && isSignedIn && (
-              <div className="hidden sm:flex items-center gap-2">
+              <div className="hidden sm:flex items-center ml-2">
                 <UserButton
                   appearance={{
                     elements: {
@@ -172,24 +152,40 @@ function HeaderContent() {
                 />
               </div>
             )}
-
-            {/* Mobile Menu Button */}
-            <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="lg:hidden p-2 rounded-lg hover:bg-muted text-muted-foreground"
-            >
-              {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
-            </button>
           </div>
         </div>
+      </div>
 
-        {/* Mobile Menu */}
-        {mobileMenuOpen && (
-          <div className="lg:hidden border-t border-border py-4 space-y-1">
+      {/* ── ROW 2: Primary navigation links (desktop only) ── */}
+      <div className="nav-row-bottom">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <nav className="hidden lg:flex items-center gap-0.5 h-11" aria-label="Main navigation">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = isItemActive(item.path);
+              return (
+                <Link
+                  key={item.label}
+                  href={item.path}
+                  className={`nav-bottom-link ${active ? "nav-bottom-link--active" : ""}`}
+                >
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+      </div>
 
+      {/* ── Mobile slide-down menu ── */}
+      {mobileMenuOpen && (
+        <div className="lg:hidden border-t border-[rgba(10,25,47,0.1)] py-3 space-y-1 bg-white/95 backdrop-blur-md">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6">
+            {/* Nav links */}
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = isItemActive(item.path);
               return (
                 <Link
                   key={item.label}
@@ -197,27 +193,51 @@ function HeaderContent() {
                   onClick={() => setMobileMenuOpen(false)}
                   className={`flex items-center gap-3 px-4 py-3 rounded-lg no-underline transition-all ${
                     active
-                      ? "bg-secondary text-primary"
-                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      ? "bg-primary text-white font-semibold"
+                      : "text-muted-foreground hover:bg-primary/8 hover:text-primary"
                   }`}
                 >
                   <Icon className="w-5 h-5" />
-                  <span className="font-medium">
-                    {item.label}
-                  </span>
+                  <span className="font-medium">{item.label}</span>
                 </Link>
               );
             })}
 
+            {/* Mobile Trip Planner */}
+            <Link
+              href="/cart"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-3 px-4 py-3 rounded-lg no-underline text-muted-foreground hover:bg-primary/8 hover:text-primary transition-all"
+            >
+              <Briefcase className="w-5 h-5" />
+              <span className="font-medium">Trip Planner</span>
+              {cart.length > 0 && (
+                <span className="ml-auto w-5 h-5 bg-primary text-white rounded-full flex items-center justify-center text-[10px] font-bold">
+                  {cart.length}
+                </span>
+              )}
+            </Link>
+
+            {/* Mobile Saved */}
+            <button
+              onClick={() => { setShortlistOpen(true); setMobileMenuOpen(false); }}
+              className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-muted-foreground hover:bg-primary/8 hover:text-primary transition-all"
+            >
+              <Heart className="w-5 h-5" />
+              <span className="font-medium">Saved</span>
+              {shortlist.length > 0 && (
+                <span className="ml-auto w-5 h-5 bg-primary text-white rounded-full flex items-center justify-center text-[10px] font-bold">
+                  {shortlist.length}
+                </span>
+              )}
+            </button>
+
             {/* Mobile Auth */}
             {isLoaded && !isSignedIn && (
-              <div className="pt-4 border-t border-border mt-4 space-y-2 sm:hidden">
+              <div className="pt-3 border-t border-[rgba(10,25,47,0.08)] mt-3 space-y-2 sm:hidden">
                 <button
                   type="button"
-                  onClick={() => {
-                    openAuthModal({ mode: "sign-in" });
-                    setMobileMenuOpen(false);
-                  }}
+                  onClick={() => { openAuthModal({ mode: "sign-in" }); setMobileMenuOpen(false); }}
                   className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border text-foreground hover:bg-muted font-medium transition-colors"
                 >
                   <User className="w-4 h-4" />
@@ -225,11 +245,8 @@ function HeaderContent() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    openAuthModal({ mode: "sign-up" });
-                    setMobileMenuOpen(false);
-                  }}
-                  className="w-full px-4 py-3 rounded-lg bg-primary text-primary-foreground hover:opacity-90 font-medium transition-all shadow-sm"
+                  onClick={() => { openAuthModal({ mode: "sign-up" }); setMobileMenuOpen(false); }}
+                  className="w-full px-4 py-3 rounded-lg bg-primary text-white hover:opacity-90 font-medium transition-all shadow-sm"
                 >
                   Sign up
                 </button>
@@ -237,7 +254,7 @@ function HeaderContent() {
             )}
 
             {isLoaded && isSignedIn && (
-              <div className="pt-4 border-t border-border mt-4 sm:hidden">
+              <div className="pt-3 border-t border-[rgba(10,25,47,0.08)] mt-3 sm:hidden">
                 <button
                   onClick={handleSignOut}
                   className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border text-foreground hover:bg-muted font-medium transition-colors"
@@ -249,19 +266,19 @@ function HeaderContent() {
             )}
 
             {/* Mobile Language & Currency */}
-            <div className="pt-4 border-t border-border mt-4 grid grid-cols-2 gap-2 md:hidden">
-              <button className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
+            <div className="pt-3 border-t border-[rgba(10,25,47,0.08)] mt-3 grid grid-cols-2 gap-2 md:hidden">
+              <button className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border text-muted-foreground hover:bg-muted transition-colors">
                 <Globe className="w-4 h-4" />
                 <span>EN</span>
               </button>
-              <button className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border text-muted-foreground hover:bg-muted hover:text-foreground transition-colors">
+              <button className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border text-muted-foreground hover:bg-muted transition-colors">
                 <DollarSign className="w-4 h-4" />
                 <span>USD</span>
               </button>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </header>
   );
 }
