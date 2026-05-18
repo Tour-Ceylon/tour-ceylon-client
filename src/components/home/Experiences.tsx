@@ -1,21 +1,46 @@
 "use client";
 
-import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { useEffect, useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import Link from 'next/link';
 import { ImageWithFallback } from '@/components/figma/ImageWithFallback';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, MapPin } from 'lucide-react';
+import { searchListings } from '@/lib/api/services';
+import { normalizeListing, type UiListing } from '@/lib/mappers/listings';
 
 export function Experiences() {
-  const [stackOrder, setStackOrder] = useState([0, 1, 2]);
+  const [experiences, setExperiences] = useState<UiListing[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [stackOrder, setStackOrder] = useState<number[]>([]);
 
-  const images = [
-    "https://images.unsplash.com/photo-1591176931475-e6a5d7e9fef6?w=700&h=450&fit=crop",
-    "https://images.unsplash.com/photo-1549318993-218c4c0d2694?w=700&h=450&fit=crop",
-    "https://images.unsplash.com/photo-1588416936097-41850ab3d86d?w=700&h=450&fit=crop"
-  ];
+  useEffect(() => {
+    async function fetchExperiences() {
+      try {
+        const response = await searchListings({
+          listing_type: 'experience',
+          is_active: true,
+          per_page: 3
+        });
+        
+        const normalizedExperiences = response.listings.map(listing => normalizeListing(listing));
+        setExperiences(normalizedExperiences);
+        
+        // Initialize stack order based on number of experiences
+        if (normalizedExperiences.length > 0) {
+          setStackOrder(Array.from({ length: normalizedExperiences.length }, (_, i) => i));
+        }
+      } catch (error) {
+        console.error('Failed to fetch experiences for stack:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    fetchExperiences();
+  }, []);
 
   const nextImage = () => {
+    if (stackOrder.length === 0) return;
     setStackOrder(prev => {
       const newOrder = [...prev];
       const first = newOrder.shift()!;
@@ -25,6 +50,7 @@ export function Experiences() {
   };
 
   const prevImage = () => {
+    if (stackOrder.length === 0) return;
     setStackOrder(prev => {
       const newOrder = [...prev];
       const last = newOrder.pop()!;
@@ -52,7 +78,7 @@ export function Experiences() {
         opacity: 1,
         zIndex: 20
       };
-    } else {
+    } else if (position === 2) {
       return {
         rotate: 2,
         x: 140,
@@ -60,6 +86,15 @@ export function Experiences() {
         scale: 0.92,
         opacity: 1,
         zIndex: 10
+      };
+    } else {
+      return {
+        rotate: 5,
+        x: 180,
+        y: 0,
+        scale: 0.85,
+        opacity: 0,
+        zIndex: 0
       };
     }
   };
@@ -107,59 +142,89 @@ export function Experiences() {
             }}
           >
             <div className="relative w-full h-full">
-              {stackOrder.map((imageIndex, position) => {
-                const styles = getImageStyles(position);
+              {isLoading ? (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-50/50 rounded-2xl border-2 border-dashed border-primary/10">
+                  <Loader2 className="w-8 h-8 text-primary animate-spin mb-3" />
+                  <p className="text-primary/60 text-sm font-medium">Loading adventures...</p>
+                </div>
+              ) : experiences.length > 0 ? (
+                <AnimatePresence mode="popLayout">
+                  {stackOrder.map((experienceIndex, position) => {
+                    const styles = getImageStyles(position);
+                    const experience = experiences[experienceIndex];
 
-                return (
-                  <motion.div
-                    key={imageIndex}
-                    className="absolute top-0 left-0 w-full rounded-sm bg-white"
-                    style={{
-                      aspectRatio: '16 / 10',
-                      padding: '20px',
-                      transformOrigin: 'center center',
-                      boxShadow: position === 0
-                        ? '0 14px 32px -2px rgba(0, 0, 0, 0.08), 0 6px 16px rgba(0, 0, 0, 0.05)'
-                        : position === 1
-                        ? '0 8px 20px rgba(0, 0, 0, 0.06)'
-                        : '0 4px 12px rgba(0, 0, 0, 0.05)'
-                    }}
-                    animate={styles}
-                    transition={{
-                      duration: 0.55,
-                      ease: [0.34, 1.56, 0.64, 1]
-                    }}
-                  >
-                    <div className="w-full h-full rounded-sm overflow-hidden">
-                      <ImageWithFallback
-                        src={images[imageIndex]}
-                        alt="Sri Lanka experience"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
+                    return (
+                      <motion.div
+                        key={experience.id}
+                        className="absolute top-0 left-0 w-full rounded-sm bg-white"
+                        style={{
+                          aspectRatio: '16 / 10',
+                          padding: '20px',
+                          transformOrigin: 'center center',
+                          boxShadow: position === 0
+                            ? '0 14px 32px -2px rgba(0, 0, 0, 0.08), 0 6px 16px rgba(0, 0, 0, 0.05)'
+                            : position === 1
+                            ? '0 8px 20px rgba(0, 0, 0, 0.06)'
+                            : '0 4px 12px rgba(0, 0, 0, 0.05)'
+                        }}
+                        initial={position === stackOrder.length - 1 ? { opacity: 0, scale: 0.8 } : false}
+                        animate={styles}
+                        exit={{ opacity: 0, scale: 0.8, x: 200 }}
+                        transition={{
+                          duration: 0.55,
+                          ease: [0.34, 1.56, 0.64, 1]
+                        }}
+                      >
+                        <div className="w-full h-full rounded-sm overflow-hidden relative group">
+                          <ImageWithFallback
+                            src={experience.image}
+                            alt={experience.title}
+                            className="w-full h-full object-cover"
+                          />
+                          
+                          {/* Info Overlay (Visible on top card) */}
+                          {position === 0 && (
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex flex-col justify-end p-6 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
+                              <h3 className="text-white font-bold text-lg mb-1">{experience.title}</h3>
+                              <div className="flex items-center gap-2 text-white/90 text-xs">
+                                <MapPin className="w-3.5 h-3.5" />
+                                <span>{experience.location}</span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
 
-                    {/* Navigation controls - only on top card, bottom-right corner */}
-                    {position === 0 && (
-                      <div className="absolute bottom-5 right-5 flex gap-2 z-50">
-                        <button
-                          onClick={prevImage}
-                          className="w-10 h-10 rounded-full bg-white/95 backdrop-blur-sm border border-primary/10 flex items-center justify-center hover:bg-white hover:border-primary/30 transition-all shadow-lg"
-                          aria-label="Previous image"
-                        >
-                          <ChevronLeft className="w-5 h-5 text-primary" />
-                        </button>
-                        <button
-                          onClick={nextImage}
-                          className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center hover:bg-primary/90 transition-all shadow-lg"
-                          aria-label="Next image"
-                        >
-                          <ChevronRight className="w-5 h-5" />
-                        </button>
-                      </div>
-                    )}
-                  </motion.div>
-                );
-              })}
+                        {/* Navigation controls - only on top card, bottom-right corner */}
+                        {position === 0 && (
+                          <div className="absolute bottom-5 right-5 flex gap-2 z-50">
+                            <button
+                              onClick={prevImage}
+                              className="w-10 h-10 rounded-full bg-white/95 backdrop-blur-sm border border-primary/10 flex items-center justify-center hover:bg-white hover:border-primary/30 transition-all shadow-lg"
+                              aria-label="Previous image"
+                            >
+                              <ChevronLeft className="w-5 h-5 text-primary" />
+                            </button>
+                            <button
+                              onClick={nextImage}
+                              className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center hover:bg-primary/90 transition-all shadow-lg"
+                              aria-label="Next image"
+                            >
+                              <ChevronRight className="w-5 h-5" />
+                            </button>
+                          </div>
+                        )}
+                      </motion.div>
+                    );
+                  })}
+                </AnimatePresence>
+              ) : (
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-50 rounded-2xl border-2 border-dashed border-primary/10 p-8 text-center">
+                  <p className="text-primary/40 text-sm mb-4">No experiences found.</p>
+                  <Link href="/browse?tab=Experiences" className="text-primary text-xs font-bold hover:underline">
+                    Browse all catalog
+                  </Link>
+                </div>
+              )}
             </div>
           </div>
         </div>

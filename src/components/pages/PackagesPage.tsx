@@ -49,6 +49,13 @@ export function PackagesPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  // Search Header State
+  const [searchLocation, setSearchLocation] = useState("");
+  const [searchDateRange, setSearchDateRange] = useState<{ from?: Date; to?: Date } | undefined>();
+  const [searchAdults, setSearchAdults] = useState(2);
+  const [searchChildren, setSearchChildren] = useState(0);
+  const [searchRooms, setSearchRooms] = useState(1);
+
   useEffect(() => {
     setIsMounted(true);
   }, []);
@@ -85,6 +92,16 @@ export function PackagesPage() {
         }
       }
 
+      // Location Filter (Search Header)
+      if (searchLocation) {
+        const loc = searchLocation.toLowerCase();
+        const matchesLocation = 
+            pkg.name?.toLowerCase().includes(loc) || 
+            pkg.route?.toLowerCase().includes(loc) ||
+            pkg.destinations?.some(d => d.name?.toLowerCase().includes(loc));
+        if (!matchesLocation) return false;
+      }
+
       return true;
     }).sort((a, b) => {
       if (sortBy === "price-low") {
@@ -95,10 +112,18 @@ export function PackagesPage() {
       }
       return 0;
     });
-  }, [filters, packages, sortBy]);
+  }, [filters, packages, sortBy, searchLocation, searchDateRange, searchAdults, searchChildren, searchRooms]);
 
   const handleFilterChange = (newFilters: FiltersState) => setFilters(newFilters);
   const handleClearAll = () => setFilters(DEFAULT_FILTERS);
+
+  const handleHeaderSearch = (params: { location: string; date?: { from?: Date; to?: Date }; adults: number; children: number; rooms: number }) => {
+    setSearchLocation(params.location);
+    setSearchDateRange(params.date);
+    setSearchAdults(params.adults);
+    setSearchChildren(params.children);
+    setSearchRooms(params.rooms);
+  };
 
   if (!isMounted) {
     return (
@@ -134,7 +159,11 @@ export function PackagesPage() {
         </div>
       </div>
 
-      <SearchHeader activeTab="Packages" className="py-2" />
+      <SearchHeader 
+        activeTab="Packages" 
+        onSearch={handleHeaderSearch}
+        className="py-2" 
+      />
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 md:py-8">
         <section className="mb-4">

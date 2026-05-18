@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { DateRange } from "react-day-picker";
 import { ResultCard } from "@/components/ResultCard";
 import { useTrip } from "@/context/TripContext";
 import { X, ChevronDown, ArrowUpDown, SlidersHorizontal, LayoutGrid, List } from "lucide-react";
@@ -54,12 +55,41 @@ export function BrowsePage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Search Header State
+  const [searchLocation, setSearchLocation] = useState("");
+  const [searchDateRange, setSearchDateRange] = useState<DateRange | undefined>();
+  const [searchAdults, setSearchAdults] = useState(2);
+  const [searchChildren, setSearchChildren] = useState(0);
+  const [searchRooms, setSearchRooms] = useState(1);
+
   useEffect(() => {
     setIsMounted(true);
   }, []);
 
   useEffect(() => {
     if (!isMounted) return;
+    
+    // Sync state from URL params
+    const location = searchParams.get("location") || "";
+    const from = searchParams.get("from");
+    const to = searchParams.get("to");
+    const adults = parseInt(searchParams.get("adults") || "2");
+    const children = parseInt(searchParams.get("children") || "0");
+    const rooms = parseInt(searchParams.get("rooms") || "1");
+
+    setSearchLocation(location);
+    if (from || to) {
+      setSearchDateRange({
+        from: from ? new Date(from) : undefined,
+        to: to ? new Date(to) : undefined,
+      });
+    } else {
+      setSearchDateRange(undefined);
+    }
+    setSearchAdults(adults);
+    setSearchChildren(children);
+    setSearchRooms(rooms);
+
     const tabParam = searchParams.get("tab");
     setActiveTab(searchParamToBrowseTab(tabParam));
   }, [searchParams, isMounted]);
@@ -90,16 +120,28 @@ export function BrowsePage() {
           listingTypes.map((listingType) =>
             searchListings({
               listing_type: listingType,
+              location: searchLocation || undefined,
+              start_date: searchDateRange?.from?.toISOString(),
+              end_date: searchDateRange?.to?.toISOString(),
+              adults: searchAdults,
+              children: searchChildren,
+              rooms: searchRooms,
               is_active: true,
               page: 1,
-              per_page: 40,
+              per_page: 100,
             })
           )
         );
 
         const combinedResults = responses.flatMap((response) => response.listings);
+        
+        // Deduplicate by ID
+        const uniqueResults = Array.from(
+          new Map(combinedResults.map((item) => [item.id, item])).values()
+        );
+
         setResults(
-          combinedResults.filter((listing) =>
+          uniqueResults.filter((listing) =>
             shouldIncludeListingInBrowseTab(listing, activeTab)
           )
         );
@@ -112,10 +154,11 @@ export function BrowsePage() {
     };
 
     void fetchListings();
-  }, [activeTab, isMounted]);
+  }, [activeTab, isMounted, searchLocation, searchDateRange, searchAdults, searchChildren, searchRooms]);
 
   const filteredResults = useMemo(() => {
     return results.filter((listing) => {
+      // 2. Existing filters
       const fromPrice = listing.from_price?.amount ?? 0;
       if (fromPrice > 0) {
         if (fromPrice < filters.priceRange[0] || fromPrice > filters.priceRange[1]) return false;
@@ -166,10 +209,37 @@ export function BrowsePage() {
       }
       return 0;
     });
-  }, [filters, results, activeTab, sortBy]);
+  }, [filters, results, activeTab, sortBy, searchLocation]);
 
   const handleFilterChange = (newFilters: FiltersState) => setFilters(newFilters);
   const handleClearAll = () => setFilters(DEFAULT_FILTERS);
+
+  const handleHeaderSearch = (params: { location: string; date?: DateRange; adults: number; children: number; rooms: number }) => {
+    // Update local state to trigger fetchListings effect
+    setSearchLocation(params.location);
+    setSearchDateRange(params.date);
+    setSearchAdults(params.adults);
+    setSearchChildren(params.children);
+    setSearchRooms(params.rooms);
+
+    // Update URL params
+    const newParams = new URLSearchParams(searchParams.toString());
+    
+    if (params.location) newParams.set("location", params.location);
+    else newParams.delete("location");
+    
+    if (params.date?.from) newParams.set("from", params.date.from.toISOString());
+    else newParams.delete("from");
+    
+    if (params.date?.to) newParams.set("to", params.date.to.toISOString());
+    else newParams.delete("to");
+    
+    newParams.set("adults", params.adults.toString());
+    newParams.set("children", params.children.toString());
+    newParams.set("rooms", params.rooms.toString());
+    
+    router.push(`/browse?${newParams.toString()}`, { scroll: false });
+  };
 
   if (!isMounted) {
     return (
@@ -196,7 +266,9 @@ export function BrowsePage() {
             </span>
             <h1 className="text-4xl md:text-7xl font-black text-[#1A1A1A] tracking-tighter leading-[1] md:leading-[0.85] max-w-4xl">
               Find your perfect <br/>
-              <span className="text-primary uppercase">{activeTab.toLowerCase()}</span>
+              <span className={cn("uppercase", activeTab === "Safaris" ? "text-[#051f36]" : "text-primary")}>
+                {activeTab.toLowerCase()}
+              </span>
             </h1>
             <p className="mt-2 md:mt-4 text-muted-foreground font-bold uppercase text-[10px] tracking-[0.2em] opacity-60 line-clamp-1">
               Curated by local experts for unforgettable journeys
@@ -205,7 +277,16 @@ export function BrowsePage() {
         </div>
       </div>
 
-      <SearchHeader activeTab={activeTab} className="py-2" />
+      <SearchHeader 
+        activeTab={activeTab} 
+        location={searchLocation}
+        date={searchDateRange}
+        adults={searchAdults}
+        children={searchChildren}
+        rooms={searchRooms}
+        onSearch={handleHeaderSearch}
+        className="py-2" 
+      />
       
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 md:py-8">
         <section className="mb-4">
