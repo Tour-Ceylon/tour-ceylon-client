@@ -152,5 +152,6 @@ export function PackageCarousel() {
         </button>
       </div>
     </div>
+  </div>
   );
 }
