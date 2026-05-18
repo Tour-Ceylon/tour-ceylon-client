@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import { useTrip } from "@/context/TripContext";
 import useEmblaCarousel from "embla-carousel-react";
 import * as Accordion from "@radix-ui/react-accordion";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
@@ -125,6 +126,7 @@ export function PackageDetailPage() {
   const params = useParams();
   const id = params?.id as string;
   const router = useRouter();
+  const { addToCart } = useTrip();
 
   const [pkg, setPkg] = useState<PackageResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -619,7 +621,18 @@ export function PackageDetailPage() {
 
               <div className="space-y-3">
                 <button
-                  onClick={() => router.push("/listings")}
+                  onClick={() => {
+                    addToCart({
+                      id: pkg.id,
+                      type: "tour",
+                      title: pkg.name,
+                      baseCurrency: "USD",
+                      price: pkg.basePrice,
+                      image: normalizedPackage.image,
+                      location: pkg.route || "Sri Lanka"
+                    });
+                    router.push("/booking/contact?type=package");
+                  }}
                   className="w-full h-14 flex items-center justify-center gap-3 bg-primary text-primary-foreground rounded-2xl font-bold hover:shadow-lg hover:shadow-primary/20 transition-all active:scale-[0.98]"
                 >
                   <Navigation className="w-5 h-5" /> Book It Now

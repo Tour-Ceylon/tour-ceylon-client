@@ -25,18 +25,21 @@ export function PackageCarousel() {
       } finally {
         setIsLoading(false);
       }
+
     }
 
     fetchPackages();
   }, []);
 
   const settings = {
+
     dots: true,
     infinite: packages.length > 1,
     speed: 500,
     slidesToShow: 1,
     slidesToScroll: 1,
     arrows: false,
+
     autoplay: packages.length > 1,
     autoplaySpeed: 4000,
     dotsClass: "slick-dots custom-dots",
@@ -56,52 +59,99 @@ export function PackageCarousel() {
   if (packages.length === 0) return null;
 
   return (
-    <div className="relative group">
-      <div
-        className="bg-white rounded-xl overflow-hidden relative"
-        style={{
-          boxShadow: '0 8px 24px rgba(10, 25, 47, 0.06)'
-        }}
-      >
-        <Slider ref={sliderRef} {...settings}>
-          {packages.map((pkg, index) => (
-            <Link key={index} href={`/detail/${pkg.id}`} className="block relative h-[280px]">
-              <ImageWithFallback
-                src={pkg.image}
-                alt={pkg.name}
-                className="w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/40 to-transparent" />
-              <div className="absolute bottom-0 left-0 right-0 p-6 text-left">
-                <h4 className="mb-2 text-lg font-bold text-white drop-shadow-lg group-hover:text-white/90 transition-colors">{pkg.name}</h4>
-                <div className="flex items-center gap-1 mb-3">
-                  {[...Array(5)].map((_, i) => (
-                    <Star key={i} className="w-3 h-3 fill-white text-white" />
-                  ))}
-                  <span className="text-xs ml-1 text-white/90 drop-shadow-sm font-medium">5.0 (1k+ reviews)</span>
-                </div>
-                <p className="text-2xl font-bold text-white drop-shadow-2xl">${pkg.basePrice.toLocaleString()}</p>
-              </div>
-            </Link>
-          ))}
-        </Slider>
+<div className="h-full w-full">
+  <style jsx global>{`
+    .package-slider,
+    .package-slider .slick-list,
+    .package-slider .slick-track,
+    .package-slider .slick-slide > div {
+      height: 100% !important;
+    }
+  `}</style>
 
-        {/* Navigation Arrows */}
+  <div className="h-full w-full relative">
+    <Slider ref={sliderRef} {...settings} className="h-full package-slider">
+      {packages.map((pkg, index) => (
+        <Link
+          key={index}
+          href={`/detail/${pkg.id}`}
+          className="block relative h-full group transition-all duration-500"
+        >
+          <div className="relative h-full w-full overflow-hidden transition-all duration-500 group-hover:shadow-[0_20px_60px_-15px_rgba(5,31,54,0.5)] group-hover:-translate-y-1">
+            <ImageWithFallback
+              src={pkg.image}
+              alt={pkg.name}
+              className="w-full h-full object-cover transition-transform duration-[1.5s] ease-out group-hover:scale-110"
+            />
+
+            <div className="absolute inset-0 bg-gradient-to-t from-black via-black/10 to-transparent opacity-90" />
+
+            <div className="absolute bottom-0 left-0 right-0 p-6 text-white text-left z-10">
+              <p className="text-[10px] uppercase tracking-widest text-white/70 mb-1 font-bold">
+                Featured Package
+              </p>
+
+              <h4 className="mb-2 text-lg font-black text-white leading-tight uppercase">
+                {pkg.name}
+              </h4>
+
+              <div className="flex items-center gap-1.5 mb-3">
+                <div className="flex gap-0.5">
+                  {[...Array(5)].map((_, i) => (
+                    <Star
+                      key={i}
+                      className="w-3 h-3 fill-yellow-400 text-yellow-400"
+                    />
+                  ))}
+                </div>
+
+                <span className="text-[10px] text-white/80 font-medium">
+                  5.0
+                </span>
+              </div>
+
+              <div className="flex items-baseline gap-1">
+                <span className="text-[10px] font-medium text-white/60">
+                  From
+                </span>
+
+                <p className="text-xl font-black text-white">
+                  ${pkg.basePrice.toLocaleString()}
+                </p>
+              </div>
+            </div>
+          </div>
+        </Link>
+      ))}
+    </Slider>
+
+      {/* Floating Navigation Controls */}
+      <div className="absolute top-4 right-4 flex gap-2 z-20">
         <button
-          onClick={() => sliderRef.current?.slickPrev()}
-          className="absolute left-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-all z-10 shadow-lg opacity-0 group-hover:opacity-100"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            sliderRef.current?.slickPrev();
+          }}
+          className="w-8 h-8 rounded-full bg-black/40 backdrop-blur-md border border-white/10 flex items-center justify-center hover:bg-white hover:text-black transition-all shadow-xl text-white"
           aria-label="Previous package"
         >
-          <ChevronLeft className="w-4 h-4 text-primary" />
+          <ChevronLeft className="w-4 h-4" />
         </button>
+
         <button
-          onClick={() => sliderRef.current?.slickNext()}
-          className="absolute right-4 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-white/90 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-all z-10 shadow-lg opacity-0 group-hover:opacity-100"
+          onClick={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            sliderRef.current?.slickNext();
+          }}
+          className="w-8 h-8 rounded-full bg-black/40 backdrop-blur-md border border-white/10 flex items-center justify-center hover:bg-white hover:text-black transition-all shadow-xl text-white"
           aria-label="Next package"
         >
-          <ChevronRight className="w-4 h-4 text-primary" />
+          <ChevronRight className="w-4 h-4" />
         </button>
       </div>
     </div>
+  </div>
   );
 }

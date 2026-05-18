@@ -100,39 +100,34 @@ export function Experiences() {
   };
 
   return (
-    <section id="experiences" className="relative py-32 px-8 bg-white overflow-visible hidden lg:block">
+    <section id="experiences" className="relative py-32 px-8 bg-transparent overflow-visible hidden lg:block">
       <div className="max-w-[1440px] mx-auto">
         <div className="relative inline-block ml-8">
           {/* Left: Horizontal Deep Blue Gradient Banner */}
           <div
-            className="relative z-0"
+            className="relative z-0 backdrop-blur-xl border border-primary/20"
             style={{
-              width: '750px',
+              width: '900px',
               height: '380px',
               borderRadius: '32px',
-              background: 'linear-gradient(90deg, #052035 0%, #052035 100%)',
+              background: 'linear-gradient(135deg, rgba(5, 31, 54, 0.8) 0%, rgba(5, 31, 54, 0.4) 100%)',
               padding: '56px 64px 48px 56px',
-              boxShadow: '0 8px 24px rgba(10, 25, 47, 0.08)'
+              boxShadow: '0 20px 40px rgba(5, 31, 54, 0.15)'
             }}
           >
-            <div className="flex flex-col justify-center h-full max-w-md text-left">
-              <h2 className="text-white mb-5 font-bold" style={{ fontSize: 'clamp(2.2rem, 3.8vw, 3.2rem)', lineHeight: 1.15 }}>
-                One Island.<br />
-                A Thousand<br />
-                Adventures.
+            <div className="flex flex-col justify-center h-full max-w-lg text-left">
+              <h2 className="text-white mb-6 font-extrabold tracking-tight" style={{ fontSize: 'clamp(2.5rem, 4vw, 3.5rem)', lineHeight: 1.1 }}>
+                Unveil the Magic<br />of Ceylon
               </h2>
-              <p className="text-white/95 text-sm leading-relaxed mb-8">
-                From pristine beaches to ancient ruins, wildlife safaris to mountain treks—Sri Lanka offers diverse experiences that captivate every traveler's heart.
+              <p className="text-white/90 text-base leading-relaxed mb-8 max-w-md">
+                Immerse yourself in authentic cultural encounters, breathtaking wildlife, and experiences that will stay with you forever.
               </p>
               <Link
                 href="/browse?tab=Experiences"
-                className="bg-white text-primary px-10 py-3.5 hover:bg-white/95 transition-all self-start font-bold"
-                style={{
-                  borderRadius: '50px',
-                  fontSize: '15px'
-                }}
+                className="bg-transparent border-2 border-white text-white px-8 py-3 hover:bg-white hover:text-primary transition-colors self-start font-bold rounded-full shadow-lg inline-flex items-center gap-2 group"
               >
-                View Experiences
+                <span>Discover Activities</span>
+                <span className="group-hover:translate-x-1 transition-transform">→</span>
               </Link>
             </div>
           </div>

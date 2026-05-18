@@ -1,113 +1,141 @@
 "use client";
 
-import { useEffect, useState } from 'react';
-import { ImageWithFallback } from '@/components/figma/ImageWithFallback';
-import { Users, Star, Loader2 } from 'lucide-react';
-import Link from 'next/link';
-import { searchListings } from '@/lib/api/services';
-import { normalizeListing, type UiListing, formatCurrency } from '@/lib/mappers/listings';
+import { useState } from 'react';
+import { MapPin, Calendar as CalendarIcon, Users, Search, Briefcase } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 
 export function TransportSection() {
-  const [transports, setTransports] = useState<UiListing[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const router = useRouter();
+  
+  const [pickup, setPickup] = useState("");
+  const [destination, setDestination] = useState("");
+  const [date, setDate] = useState("");
+  const [time, setTime] = useState("12:00");
+  const [passengers, setPassengers] = useState(2);
+  const [luggage, setLuggage] = useState(2);
 
-  useEffect(() => {
-    async function fetchTransports() {
-      try {
-        const response = await searchListings({
-          listing_type: 'transfer',
-          is_active: true,
-          per_page: 3
-        });
-        
-        const normalizedTransports = response.listings.map(listing => normalizeListing(listing));
-        setTransports(normalizedTransports);
-      } catch (error) {
-        console.error('Failed to fetch transports:', error);
-      } finally {
-        setIsLoading(false);
-      }
-    }
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!pickup || !destination) return;
+    
+    const params = new URLSearchParams();
+    params.set('tab', 'Transport');
+    params.set('pickup', pickup);
+    params.set('destination', destination);
+    if (date) params.set('date', date);
+    if (time) params.set('time', time);
+    params.set('passengers', passengers.toString());
+    params.set('luggage', luggage.toString());
 
-    fetchTransports();
-  }, []);
+    router.push(`/browse?${params.toString()}`);
+  };
 
   return (
-    <section className="py-20 px-8 bg-white">
-      <div className="max-w-[1440px] mx-auto">
-        <div className="text-center mb-14">
-          <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground mb-3 font-bold">Getting Around</p>
-          <h2 className="text-primary mb-3 font-bold" style={{ fontSize: 'clamp(2.5rem, 4vw, 3.5rem)' }}>
-            Transport
+    <section className="py-20 px-8 bg-transparent">
+      <div className="max-w-5xl mx-auto">
+        <div className="text-center mb-10">
+          <p className="text-xs uppercase tracking-[0.2em] text-[#051f36] mb-3 font-black">Getting Around</p>
+          <h2 className="text-[#051f36] mb-3 font-black" style={{ fontSize: 'clamp(2.5rem, 4vw, 3.5rem)' }}>
+            Private Transfers
           </h2>
-          <p className="text-foreground text-sm max-w-2xl mx-auto">
-            Comfortable and reliable transportation options for your Sri Lankan journey
+          <p className="text-slate-600 font-medium text-sm max-w-2xl mx-auto">
+            Book reliable, comfortable private vehicles with trusted local drivers for your journey across Sri Lanka.
           </p>
         </div>
 
-        {isLoading ? (
-          <div className="flex flex-col items-center justify-center py-20 min-h-[400px]">
-            <Loader2 className="w-10 h-10 text-primary animate-spin mb-4" />
-            <p className="text-muted-foreground animate-pulse font-medium">Arranging transport options...</p>
-          </div>
-        ) : transports.length > 0 ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-12 max-w-5xl mx-auto">
-            {transports.map((transport, index) => (
-              <Link
-                key={transport.id || index}
-                href={`/browse?tab=Transport&listingId=${transport.id}`}
-                className="bg-white rounded-xl overflow-hidden border border-primary/10 hover:shadow-xl hover:-translate-y-2 transition-all duration-300 text-left block h-full flex flex-col"
-              >
-                <div className="h-48 overflow-hidden relative">
-                  <ImageWithFallback
-                    src={transport.image}
-                    alt={transport.title}
-                    className="w-full h-full object-cover"
+        <div className="bg-white rounded-3xl border border-[#051f36]/10 shadow-xl p-6 md:p-8">
+          <form onSubmit={handleSearch} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              
+              {/* Pickup Location */}
+              <div className="relative space-y-1.5">
+                <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#051f36]" /> Pickup Location
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="E.g. Airport, Colombo City..."
+                  value={pickup}
+                  onChange={(e) => setPickup(e.target.value)}
+                  className="w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-sm font-bold text-slate-900 focus:outline-none transition-all placeholder:text-slate-400"
+                />
+              </div>
+
+              {/* Destination Location */}
+              <div className="relative space-y-1.5">
+                <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#051f36]" /> Destination Location
+                </label>
+                <input
+                  type="text"
+                  required
+                  placeholder="E.g. Hotel name, Kandy Fort..."
+                  value={destination}
+                  onChange={(e) => setDestination(e.target.value)}
+                  className="w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-sm font-bold text-slate-900 focus:outline-none transition-all placeholder:text-slate-400"
+                />
+              </div>
+
+              {/* Travel Date & Time */}
+              <div className="space-y-1.5">
+                <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider flex items-center gap-1.5">
+                  <CalendarIcon className="w-3.5 h-3.5 text-[#051f36]" /> Date & Time
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    min={new Date().toISOString().split("T")[0]}
+                    className="h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-2 text-[11px] font-bold text-slate-950 focus:outline-none transition-all"
+                  />
+                  <input
+                    type="time"
+                    value={time}
+                    onChange={(e) => setTime(e.target.value)}
+                    className="h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-2 text-[11px] font-bold text-slate-950 focus:outline-none transition-all"
                   />
                 </div>
-                <div className="p-5 flex flex-col flex-grow">
-                  <h3 className="text-primary text-lg mb-2 font-bold group-hover:text-primary/80 transition-colors line-clamp-1">{transport.title}</h3>
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground mb-3">
-                    <Users className="w-4 h-4" />
-                    <span className="font-bold">
-                      {transport.groupSize ? `Up to ${transport.groupSize} passengers` : 'Private Transfer'}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1 mb-4">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} className={`w-3 h-3 ${(transport.rating && i < Math.floor(transport.rating)) || i < 4 ? 'fill-primary text-primary' : 'text-primary/20'}`} />
-                    ))}
-                    <span className="text-sm text-primary ml-1 font-bold">{transport.rating ?? '4.8'}</span>
-                  </div>
-                  <div className="flex items-center justify-between pt-3 border-t border-primary/10 mt-auto">
-                    <div>
-                      <p className="text-xs text-muted-foreground font-bold">Starting from</p>
-                      <p className="text-xl text-primary font-bold">{formatCurrency(transport.price, transport.baseCurrency)}</p>
-                    </div>
-                    <div className="bg-primary text-white px-5 py-2 rounded-lg hover:bg-primary/90 transition-colors text-sm font-bold">
-                      Reserve
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-20 bg-gray-50 rounded-2xl border-2 border-dashed border-primary/10 max-w-2xl mx-auto">
-            <p className="text-muted-foreground mb-4">No transport options available at the moment.</p>
-            <Link 
-              href="/browse?tab=Transport"
-              className="text-primary font-bold hover:underline"
-            >
-              Contact support for custom transfers
-            </Link>
-          </div>
-        )}
+              </div>
 
-        <div className="text-center">
-          <Link href="/browse?tab=Transport" className="bg-primary text-white px-12 py-4 rounded-full hover:bg-primary/90 transition-colors text-sm uppercase tracking-wide font-bold inline-block">
-            More Transport Options
-          </Link>
+              {/* Passengers & Luggage */}
+              <div className="space-y-1.5">
+                <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-[#051f36]" /> Pax & Bags
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="number"
+                    min="1"
+                    max="15"
+                    value={passengers}
+                    onChange={(e) => setPassengers(Number(e.target.value))}
+                    className="h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-3 text-xs font-bold text-slate-950 focus:outline-none transition-all"
+                  />
+                  <input
+                    type="number"
+                    min="0"
+                    max="15"
+                    value={luggage}
+                    onChange={(e) => setLuggage(Number(e.target.value))}
+                    className="h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-3 text-xs font-bold text-slate-950 focus:outline-none transition-all"
+                  />
+                </div>
+              </div>
+
+            </div>
+
+            <div className="pt-4 border-t border-slate-100 flex justify-end">
+              <button
+                type="submit"
+                className="h-14 px-10 bg-[#051f36] hover:bg-[#0a2e4c] text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-[#051f36]/20 transition-all flex items-center justify-center gap-2 w-full md:w-auto"
+              >
+                <Search className="w-4 h-4" />
+                Search Transfers
+              </button>
+            </div>
+          </form>
         </div>
       </div>
     </section>
