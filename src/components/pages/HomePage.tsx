@@ -12,16 +12,30 @@ import { Testimonials } from "@/components/home/Testimonials";
 
 export function HomePage() {
   return (
-    <div className="min-h-screen bg-white overflow-x-hidden">
-      <Hero />
-      <PackagesSection />
-      <WhyChooseUs />
-      <Experiences />
-      <ExperiencesCards />
-      <SafariShowcase />
-      <StaysSection />
-      <TransportSection />
-      <Testimonials />
+    <div 
+      className="min-h-screen relative overflow-x-hidden"
+      style={{
+        background: `
+          radial-gradient(circle at 85% 20%, rgba(5, 31, 54, 0.18) 0%, rgba(5, 31, 54, 0) 50vw),
+          radial-gradient(circle at 15% 40%, rgba(5, 31, 54, 0.14) 0%, rgba(5, 31, 54, 0) 50vw),
+          radial-gradient(circle at 85% 60%, rgba(5, 31, 54, 0.22) 0%, rgba(5, 31, 54, 0) 50vw),
+          radial-gradient(circle at 15% 80%, rgba(5, 31, 54, 0.18) 0%, rgba(5, 31, 54, 0) 50vw),
+          radial-gradient(circle at 50% 95%, rgba(5, 31, 54, 0.14) 0%, rgba(5, 31, 54, 0) 50vw),
+          #ffffff
+        `
+      }}
+    >
+      <div className="relative z-10">
+        <Hero />
+        <PackagesSection />
+        <WhyChooseUs />
+        <Experiences />
+        <ExperiencesCards />
+        <SafariShowcase />
+        <StaysSection />
+        <TransportSection />
+        <Testimonials />
+      </div>
     </div>
   );
 }

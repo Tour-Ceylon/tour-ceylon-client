@@ -4,15 +4,15 @@ import Link from 'next/link';
 export function SearchBar() {
   return (
     <div
-      className="bg-white rounded-full px-8 py-6 flex items-center gap-8"
+      className="bg-white rounded-full px-8 py-6 flex items-center gap-8 relative z-20"
       style={{
-        boxShadow: '0 12px 32px rgba(10, 25, 47, 0.12), 0 4px 12px rgba(10, 25, 47, 0.06)'
+        boxShadow: '0 20px 50px rgba(5, 31, 54, 0.12), 0 8px 20px rgba(5, 31, 54, 0.05)',
+        border: '1px solid rgba(5, 31, 54, 0.05)'
       }}
     >
-      {/* ... (rest of search bar) */}
       {/* Location */}
       <div className="flex items-center gap-4 flex-1 text-left">
-        <Globe className="w-6 h-6 text-primary" />
+        <Globe className="w-6 h-6" style={{ color: '#051f36' }} />
         <div>
           <label className="block text-xs uppercase tracking-wide text-muted-foreground mb-1">Location</label>
           <input
@@ -28,7 +28,7 @@ export function SearchBar() {
 
       {/* When */}
       <div className="flex items-center gap-4 flex-1 text-left hidden md:flex">
-        <Calendar className="w-6 h-6 text-primary" />
+        <Calendar className="w-6 h-6" style={{ color: '#051f36' }} />
         <div>
           <label className="block text-xs uppercase tracking-wide text-muted-foreground mb-1">When</label>
           <input
@@ -44,7 +44,7 @@ export function SearchBar() {
 
       {/* Travelers */}
       <div className="flex items-center gap-4 flex-1 text-left hidden md:flex">
-        <Users className="w-6 h-6 text-primary" />
+        <Users className="w-6 h-6" style={{ color: '#051f36' }} />
         <div>
           <label className="block text-xs uppercase tracking-wide text-muted-foreground mb-1">Travelers</label>
           <input
@@ -58,9 +58,10 @@ export function SearchBar() {
       {/* Search Button */}
       <Link
         href="/packages"
-        className="bg-primary hover:bg-primary/90 text-white px-10 py-4 rounded-full flex items-center gap-2 transition-colors"
+        className="text-white px-10 h-14 rounded-full flex items-center justify-center gap-2 transition-all hover:scale-[1.02] active:scale-[0.98] flex-shrink-0"
         style={{
-          boxShadow: '0 4px 12px rgba(10, 25, 47, 0.3)'
+          backgroundColor: '#051f36',
+          boxShadow: '0 8px 20px rgba(5, 31, 54, 0.3)'
         }}
       >
         <Search className="w-5 h-5" />
