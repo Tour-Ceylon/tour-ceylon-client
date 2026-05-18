@@ -31,7 +31,6 @@ import {
   shouldIncludeListingInBrowseTab,
   type BrowseTab,
 } from "@/lib/mappers/listings";
-import { TransportPage } from "@/components/pages/TransportPage";
 
 const DEFAULT_FILTERS: FiltersState = {
   priceRange: [0, 100000],
@@ -254,10 +253,6 @@ export function BrowsePage() {
             </div>
         </div>
     );
-  }
-
-  if (activeTab === "Transport") {
-    return <TransportPage />;
   }
 
   return (
