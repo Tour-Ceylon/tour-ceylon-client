@@ -309,7 +309,7 @@ export function StayDetailTemplate({
           <div className="lg:col-span-2 space-y-8">
 
             {/* 3. Overview Section */}
-            <div id="overview" className="scroll-mt-32 space-y-6">
+            <div id="overview" className="scroll-mt-44 lg:scroll-mt-56 space-y-6">
               <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
                 <h2 className="text-xl font-bold text-slate-900 mb-4">About this property</h2>
                 {normalizedListing.description && (
@@ -362,12 +362,12 @@ export function StayDetailTemplate({
             </div>
 
             {/* 4. Amenities Section */}
-            <div id="amenities" className="scroll-mt-32">
+            <div id="amenities" className="scroll-mt-44 lg:scroll-mt-56">
               <StayCategorizedAmenities />
             </div>
 
             {/* 5. Room Types Section */}
-            <div id="rooms" className="scroll-mt-32 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
+            <div id="rooms" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
               <h2 className="text-xl font-bold text-slate-900 mb-2">Available Rooms</h2>
               <p className="text-sm text-slate-500 mb-6 font-medium">Select your room option below. All options are fully inclusive of taxes & stay benefits.</p>
 
@@ -454,7 +454,7 @@ export function StayDetailTemplate({
             </div>
 
             {/* 8. Reviews Section */}
-            <div id="reviews" className="scroll-mt-32 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
+            <div id="reviews" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-xl font-bold text-slate-900">Guest Reviews</h2>
                 {typeof normalizedListing.rating === "number" && (
@@ -505,7 +505,7 @@ export function StayDetailTemplate({
             </div>
 
             {/* 6. Location Section */}
-            <div id="location" className="scroll-mt-32 space-y-6">
+            <div id="location" className="scroll-mt-44 lg:scroll-mt-56 space-y-6">
               <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
                 <h2 className="text-xl font-bold text-slate-900 mb-6">Location</h2>
                 {typeof listing.latitude === "number" && typeof listing.longitude === "number" && (
@@ -530,7 +530,7 @@ export function StayDetailTemplate({
             </div>
 
             {/* 7. Policies Section */}
-            <div id="policies" className="scroll-mt-32 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
+            <div id="policies" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
               <h2 className="text-xl font-bold text-slate-900 mb-6">House Rules & Policies</h2>
               <div className="space-y-6">
                 {(cancellationPolicy.length > 0 || groupSize !== null) && (
@@ -550,7 +550,7 @@ export function StayDetailTemplate({
             </div>
 
             {/* 9. Similar Stays Section */}
-            <div id="similar" className="scroll-mt-32 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
+            <div id="similar" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
               <h2 className="text-xl font-bold text-slate-900 mb-6">Similar Properties You Might Like</h2>
               <div className="grid sm:grid-cols-3 gap-4">
                 {mockSimilarStays.map((item) => {
@@ -665,12 +665,23 @@ export function StayDetailTemplate({
                 <button
                   onClick={() => {
                     if (!tripItem) return;
-                    addToCart(tripItem);
-                    router.push("/booking/contact?type=stay");
+                    if (inCart) removeFromCart(tripItem.id);
+                    else addToCart(tripItem);
                   }}
-                  className="w-full h-12 rounded-lg flex items-center justify-center gap-2 font-bold transition-all shadow-md active:scale-[0.98] bg-[#051f36] text-white hover:bg-[#0a2f4c] shadow-[#051f36]/20"
+                  className={cn(
+                    "w-full h-12 rounded-lg flex items-center justify-center gap-2 font-bold transition-all shadow-md active:scale-[0.98]",
+                    inCart
+                      ? "bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-100"
+                      : "bg-[#051f36] text-white hover:bg-[#0a2f4c] shadow-[#051f36]/20"
+                  )}
                 >
-                  Reserve Room
+                  {inCart ? (
+                    <>
+                      <Check className="w-4 h-4 stroke-[3px]" /> Added to Booking
+                    </>
+                  ) : (
+                    "Reserve Now"
+                  )}
                 </button>
                 <div className="text-center text-xs font-medium text-slate-500">
                   You won't be charged yet

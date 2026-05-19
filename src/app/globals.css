@@ -15,7 +15,7 @@
   --card-foreground: #333333;
   --popover: #ffffff;
   --popover-foreground: #333333;
-  --primary: #051f36;
+  --primary: #0A192F;
   --primary-foreground: #ffffff;
   --secondary: #f0f4f8;
   --secondary-foreground: #0A192F;
@@ -40,7 +40,7 @@
   --radius: 0.5rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: #051f36;
+  --sidebar-primary: #0A192F;
   --sidebar-primary-foreground: oklch(0.985 0 0);
   --sidebar-accent: oklch(0.97 0 0);
   --sidebar-accent-foreground: oklch(0.205 0 0);

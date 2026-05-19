@@ -13,9 +13,9 @@ export function Hero() {
       <div className="max-w-[1440px] mx-auto px-8 relative z-10">
         <div className="grid grid-cols-12 gap-6 lg:gap-8 items-stretch mb-16">
           {/* Left: Header Block (No Card Background) */}
-          <div className="col-span-12 lg:col-span-7 text-left flex flex-col justify-center py-6 lg:pr-12">
+          <div className="col-span-12 lg:col-span-8 text-left flex flex-col justify-center py-4 lg:pr-8">
             <h1 className="text-[#051f36] mb-4" style={{ 
-              fontSize: 'clamp(2.2rem, 4vw, 4rem)', 
+              fontSize: 'clamp(2rem, 3.5vw, 3.5rem)', 
               fontWeight: 900, 
               lineHeight: 1.1,
               textShadow: '0 0 15px white, 0 0 10px white, 0 0 5px white'
@@ -23,39 +23,39 @@ export function Hero() {
               Ayubowan! Welcome to<br />
               Travel Ready Tours.
             </h1>
-            <p className="text-[#051f36] text-base md:text-lg leading-relaxed mb-8 max-w-xl font-bold" style={{
+            <p className="text-[#051f36] text-base leading-relaxed mb-6 max-w-xl font-bold" style={{
               textShadow: '0 0 10px white, 0 0 5px white'
             }}>
-              Plan your unforgettable journey through lush landscapes, golden coasts, and timeless heritage.
+              Plan unforgettable Sri Lankan journeys with trusted local experts.
             </p>
             <div>
               <Link
                 href="/packages"
-                className="inline-flex items-center justify-center gap-3 px-10 py-4 rounded-full border-2 border-[#051f36] bg-white/10 backdrop-blur-sm text-[#051f36] font-bold uppercase tracking-widest hover:bg-[#051f36] hover:text-white transition-all duration-300 shadow-xl"
+                className="inline-flex items-center justify-center gap-2.5 px-7 py-3 rounded-full border-2 border-[#051f36] bg-white/10 backdrop-blur-sm text-[#051f36] text-sm font-bold uppercase tracking-widest hover:bg-[#051f36] hover:text-white transition-all duration-300 shadow-lg"
               >
                 <span>Explore Packages</span>
-                <span className="text-xl">→</span>
+                <span className="text-lg">→</span>
               </Link>
             </div>
           </div>
 
-          {/* Right: Floating Cards */}
-          <div className="col-span-12 lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-6 mt-8 lg:mt-0 items-stretch">
+          {/* Right: Floating Cards (reduced by ~15-25%) */}
+          <div className="col-span-12 lg:col-span-4 lg:col-start-9 flex flex-col sm:flex-row lg:flex-col gap-4 mt-6 lg:mt-0 items-center justify-center">
             {/* Featured Package Carousel */}
-            <div className="w-full h-full rounded-2xl overflow-hidden bg-slate-900 shadow-lg relative group">
+            <div className="w-full max-w-[280px] h-[220px] rounded-2xl overflow-hidden bg-slate-900 shadow-md relative group shrink-0">
               <PackageCarousel />
             </div>
 
             {/* Trusted Partner Card */}
             <div
-              className="w-full h-full bg-white p-5 rounded-2xl flex flex-col items-center justify-center text-center shadow-lg"
+              className="w-full max-w-[280px] h-[220px] bg-white p-4 rounded-2xl flex flex-col items-center justify-center text-center shadow-md border border-slate-100 shrink-0"
             >
-              <div className="w-12 h-12 rounded-full flex items-center justify-center mb-3 flex-shrink-0" style={{ backgroundColor: 'rgba(5, 31, 54, 0.05)' }}>
-                <Shield className="w-6 h-6" style={{ color: '#0070f3' }} />
+              <div className="w-10 h-10 rounded-full flex items-center justify-center mb-2.5 flex-shrink-0" style={{ backgroundColor: 'rgba(5, 31, 54, 0.05)' }}>
+                <Shield className="w-5 h-5" style={{ color: '#051f36' }} />
               </div>
-              <h3 className="mb-2 text-base font-bold" style={{ color: '#051f36' }}>Your Trusted Travel Partner</h3>
-              <p className="text-[11px] leading-relaxed text-gray-500">
-                Licensed and certified by the Sri Lanka Tourism Board with over 15 years of experience.
+              <h3 className="mb-1.5 text-sm font-bold" style={{ color: '#051f36' }}>Trusted Travel Partner</h3>
+              <p className="text-[10px] leading-relaxed text-slate-500 font-medium">
+                Certified Sri Lanka travel experts with 15+ years of experience.
               </p>
             </div>
           </div>

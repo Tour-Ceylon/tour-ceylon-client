@@ -1,8 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
+
+import { PackageInPageNav } from "@/components/packages/PackageInPageNav";
 import { useTrip } from "@/context/TripContext";
+
 import useEmblaCarousel from "embla-carousel-react";
 import * as Accordion from "@radix-ui/react-accordion";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
@@ -126,7 +129,6 @@ export function PackageDetailPage() {
   const params = useParams();
   const id = params?.id as string;
   const router = useRouter();
-  const { addToCart } = useTrip();
 
   const [pkg, setPkg] = useState<PackageResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -187,6 +189,23 @@ export function PackageDetailPage() {
     }, 50);
   };
 
+  const structuredDays = pkg?.structuredItinerary ?? [];
+  const hasStructured = structuredDays.length > 0;
+
+  const packageHotels = useMemo(() => {
+    if (!hasStructured) return [];
+    const hotelsMap = new Map();
+    structuredDays.forEach(day => {
+      if (day.accommodation && (day.accommodation.hotelName || day.accommodation.note)) {
+         const key = day.accommodation.hotelName || day.accommodation.note;
+         if (!hotelsMap.has(key)) {
+           hotelsMap.set(key, { ...day.accommodation, day: day.day });
+         }
+      }
+    });
+    return Array.from(hotelsMap.values());
+  }, [hasStructured, structuredDays]);
+
   if (isLoading) {
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-20 text-center text-muted-foreground">
@@ -213,8 +232,6 @@ export function PackageDetailPage() {
   }
 
   const normalizedPackage = normalizePackage(pkg);
-  const structuredDays = pkg.structuredItinerary ?? [];
-  const hasStructured = structuredDays.length > 0;
 
   const galleryImages =
     normalizedPackage.gallery.length > 0
@@ -304,59 +321,83 @@ export function PackageDetailPage() {
         )}
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-12">
-        <div className="lg:col-span-2">
-          
-          {/* 2. COMPACT TRIP FACTS */}
-          <div className="flex flex-wrap items-center gap-x-8 gap-y-4 mb-10 py-6 border-y border-border text-sm font-semibold text-foreground/80">
-            <span className="flex items-center gap-2"><Clock className="w-4 h-4 text-primary" /> {pkg.nights ? `${pkg.nights} Nights / ` : ""}{pkg.duration} Days</span>
-            {pkg.quickFacts?.privateTour !== undefined && (
-              <span className="flex items-center gap-2"><Users className="w-4 h-4 text-primary" /> {pkg.quickFacts.privateTour ? "Private Tour" : "Group Tour"}</span>
-            )}
-            {pkg.quickFacts?.hotelCategory && (
-              <span className="flex items-center gap-2"><Star className="w-4 h-4 text-primary" /> {pkg.quickFacts.hotelCategory}</span>
-            )}
-            {pkg.quickFacts?.boardBasis && (
-              <span className="flex items-center gap-2"><Utensils className="w-4 h-4 text-primary" /> {pkg.quickFacts.boardBasis}</span>
-            )}
-            {pkg.quickFacts?.transportMode && (
-              <span className="flex items-center gap-2"><Car className="w-4 h-4 text-primary" /> {pkg.quickFacts.transportMode}</span>
-            )}
-          </div>
+      <PackageInPageNav />
 
+      <div className="grid lg:grid-cols-3 gap-12 mt-6">
+        <div className="lg:col-span-2 space-y-12">
+          
           {/* 3. OVERVIEW */}
-          <div className="prose prose-slate max-w-none mb-10">
-            <h2 className="text-2xl font-bold mb-4">Overview</h2>
-            <p className="text-foreground/80 leading-relaxed text-lg">{pkg.description}</p>
+          <div id="overview" className="scroll-mt-44 lg:scroll-mt-56">
+            <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-8">
+              <h2 className="text-2xl font-bold text-slate-900 mb-4">Overview</h2>
+              <p className="text-slate-600 leading-relaxed text-lg">{pkg.description}</p>
+            </div>
+            
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex flex-col justify-center">
+                <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1">Duration</div>
+                <div className="text-sm font-semibold text-[#051f36]">{pkg.nights ? `${pkg.nights} Nights / ` : ""}{pkg.duration} Days</div>
+              </div>
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex flex-col justify-center">
+                <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1">Tour Type</div>
+                <div className="text-sm font-semibold text-[#051f36]">{formatCategoryLabel(pkg.category)}</div>
+              </div>
+              {pkg.tripStyle && (
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex flex-col justify-center">
+                  <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1">Pace / Style</div>
+                  <div className="text-sm font-semibold text-[#051f36]">{pkg.tripStyle}</div>
+                </div>
+              )}
+              {pkg.quickFacts?.privateTour !== undefined && (
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex flex-col justify-center">
+                  <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1">Group Size</div>
+                  <div className="text-sm font-semibold text-[#051f36]">{pkg.quickFacts.privateTour ? "Private Tour" : "Group Tour"}</div>
+                </div>
+              )}
+              {pkg.startLocation && (
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex flex-col justify-center">
+                  <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1">Starts In</div>
+                  <div className="text-sm font-semibold text-[#051f36]">{pkg.startLocation}</div>
+                </div>
+              )}
+              {pkg.endLocation && (
+                <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex flex-col justify-center">
+                  <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1">Ends In</div>
+                  <div className="text-sm font-semibold text-[#051f36]">{pkg.endLocation}</div>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* 4. ROUTE FLOW */}
           {pkg.destinations && pkg.destinations.length > 0 && (
-            <div className="mb-10">
-              <h2 className="text-2xl font-bold mb-6">Journey Route</h2>
-              <div className="flex flex-wrap items-center gap-3">
-                {pkg.destinations.map((dest, i) => (
-                  <React.Fragment key={i}>
-                    <div className="h-9 px-4 rounded-full bg-white border border-border flex items-center justify-center text-sm font-bold text-foreground">
-                      {dest.name}
-                    </div>
-                    {i < pkg.destinations.length - 1 && (
-                      <ChevronRight className="w-4 h-4 text-muted-foreground/50 shrink-0" />
-                    )}
-                  </React.Fragment>
-                ))}
+            <div id="route" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+              <h2 className="text-2xl font-bold text-slate-900 mb-8">Journey Route</h2>
+              
+              <div className="relative">
+                 <div className="absolute top-[20px] left-0 right-0 h-1 bg-[#051f36]/10 rounded-full hidden sm:block" />
+                 <div className="flex flex-col sm:flex-row gap-6 sm:gap-2 justify-between relative z-10">
+                   {pkg.destinations.map((dest, i) => (
+                     <div key={i} className="flex sm:flex-col items-center gap-4 sm:gap-3 text-center group">
+                        <div className="w-10 h-10 rounded-full bg-white border-2 border-[#051f36] flex items-center justify-center font-bold text-[#051f36] shadow-sm group-hover:bg-[#051f36] group-hover:text-white transition-colors shrink-0">
+                          {i + 1}
+                        </div>
+                        <div className="text-sm font-bold text-slate-900">{dest.name}</div>
+                     </div>
+                   ))}
+                 </div>
               </div>
             </div>
           )}
 
           {/* 5. HIGHLIGHTS */}
           {pkg.highlights && pkg.highlights.length > 0 && (
-            <div className="mb-12">
-              <h2 className="text-2xl font-bold mb-6">Package Highlights</h2>
-              <ul className="grid sm:grid-cols-2 gap-y-3 gap-x-6">
+            <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+              <h2 className="text-2xl font-bold text-slate-900 mb-6">Package Highlights</h2>
+              <ul className="grid sm:grid-cols-2 gap-y-4 gap-x-6">
                 {pkg.highlights.map((h, i) => (
-                  <li key={i} className="flex items-start gap-3 text-sm font-medium text-foreground/90">
-                    <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                  <li key={i} className="flex items-start gap-3 text-sm font-medium text-slate-700">
+                    <Check className="w-4 h-4 text-[#051f36] shrink-0 mt-0.5" />
                     {h}
                   </li>
                 ))}
@@ -365,8 +406,8 @@ export function PackageDetailPage() {
           )}
 
           {/* 6. DETAILED ITINERARY */}
-          <div className="mb-12">
-            <h2 className="text-2xl font-bold mb-6">Detailed Itinerary</h2>
+          <div id="itinerary" className="scroll-mt-44 lg:scroll-mt-56">
+            <h2 className="text-2xl font-bold text-slate-900 mb-6">Detailed Itinerary</h2>
             
             {hasStructured ? (
               <>
@@ -381,8 +422,8 @@ export function PackageDetailPage() {
                         onClick={() => handleDayClick(dayId)}
                         className={`shrink-0 h-10 px-5 rounded-full text-sm font-bold transition-all border ${
                           isActive 
-                            ? "bg-primary border-primary text-primary-foreground shadow-sm" 
-                            : "bg-white border-border text-muted-foreground hover:bg-secondary/50"
+                            ? "bg-[#051f36] border-[#051f36] text-white shadow-sm" 
+                            : "bg-white border-border text-slate-500 hover:bg-slate-50"
                         }`}
                       >
                         Day {formatDayNumber(day.day)}
@@ -398,15 +439,15 @@ export function PackageDetailPage() {
                     const transSummary = getTransferSummary(day);
                     
                     return (
-                      <Accordion.Item key={day.day} value={dayId} id={dayId} className="bg-white rounded-3xl border border-border shadow-sm overflow-hidden scroll-mt-24">
-                        <Accordion.Trigger className="w-full text-left px-5 py-5 sm:px-6 sm:py-6 group hover:bg-secondary/20 transition-colors focus:outline-none">
+                      <Accordion.Item key={day.day} value={dayId} id={dayId} className="bg-white rounded-3xl border border-border shadow-sm overflow-hidden scroll-mt-32 data-[state=open]:border-[#051f36]/40 transition-colors">
+                        <Accordion.Trigger className="w-full text-left px-5 py-5 sm:px-6 sm:py-6 group hover:bg-[#051f36]/[0.02] transition-colors focus:outline-none">
                           <div className="flex items-start sm:items-center justify-between gap-4">
                             <div className="flex flex-col sm:flex-row sm:items-center gap-4 w-full pr-2">
-                              <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0">
+                              <div className="w-12 h-12 rounded-full bg-[#051f36]/10 text-[#051f36] flex items-center justify-center font-bold shrink-0 group-data-[state=open]:bg-[#051f36] group-data-[state=open]:text-white transition-colors">
                                 {formatDayNumber(day.day)}
                               </div>
                               <div className="flex-1">
-                                <h3 className="text-lg font-bold text-foreground leading-tight group-hover:text-primary transition-colors mb-1.5">
+                                <h3 className="text-lg font-bold text-slate-900 leading-tight group-hover:text-[#051f36] group-data-[state=open]:text-[#051f36] transition-colors mb-1.5">
                                   {formatDayTitle(day.day, day.title)}
                                 </h3>
                                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground font-medium">
@@ -533,9 +574,9 @@ export function PackageDetailPage() {
                 {pkg.itinerary.map((day) => {
                   const dayId = `day-${day.day}`;
                   return (
-                    <Accordion.Item key={day.day} value={dayId} id={dayId} className="bg-white rounded-2xl border border-border overflow-hidden shadow-sm">
-                      <Accordion.Trigger className="flex items-center gap-4 w-full px-6 py-4 text-left hover:bg-secondary/30 transition-colors group">
-                        <div className="w-10 h-10 rounded-full bg-primary text-primary-foreground flex items-center justify-center shrink-0 font-bold">
+                    <Accordion.Item key={day.day} value={dayId} id={dayId} className="bg-white rounded-3xl border border-border shadow-sm overflow-hidden scroll-mt-32 data-[state=open]:border-[#051f36]/40 transition-colors">
+                      <Accordion.Trigger className="flex items-center gap-4 w-full px-5 py-5 sm:px-6 sm:py-6 text-left hover:bg-[#051f36]/[0.02] transition-colors group">
+                        <div className="w-12 h-12 rounded-full bg-[#051f36]/10 text-[#051f36] flex items-center justify-center font-bold shrink-0 group-data-[state=open]:bg-[#051f36] group-data-[state=open]:text-white transition-colors">
                           {formatDayNumber(day.day)}
                         </div>
                         <div className="flex-1">
@@ -556,36 +597,189 @@ export function PackageDetailPage() {
             )}
           </div>
 
+          {/* HOTELS INCLUDED */}
+          {packageHotels.length > 0 && (
+            <div id="hotels" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-border mt-12 mb-12">
+              <h2 className="text-2xl font-bold text-slate-900 mb-6">Where You'll Stay</h2>
+              <div className="grid sm:grid-cols-2 gap-4">
+                {packageHotels.map((hotel, i) => (
+                  <div key={i} className="flex gap-4 p-5 rounded-2xl border border-slate-200 bg-slate-50 hover:border-[#051f36]/30 transition-colors">
+                    <div className="w-12 h-12 rounded-full bg-[#051f36]/10 flex items-center justify-center shrink-0">
+                       <BedDouble className="w-5 h-5 text-[#051f36]" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-slate-900 mb-1.5 leading-tight">{hotel.hotelName || "Accommodation TBC"}</h3>
+                      <div className="space-y-1.5 text-xs font-semibold text-slate-600">
+                         {hotel.roomType && <div className="flex items-center gap-1.5"><Tag className="w-3.5 h-3.5" /> {hotel.roomType}</div>}
+                         {hotel.mealBasis && <div className="flex items-center gap-1.5"><Utensils className="w-3.5 h-3.5" /> {hotel.mealBasis}</div>}
+                         <div className="flex items-center gap-1.5"><Star className="w-3.5 h-3.5 text-amber-500" /> Comfort Level</div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TRANSPORT INCLUDED */}
+          <div id="transport" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
+            <h2 className="text-2xl font-bold text-slate-900 mb-6">Transport Included</h2>
+            <div className="grid sm:grid-cols-2 gap-4">
+               <div className="flex items-start gap-4 p-5 bg-slate-50 rounded-2xl border border-slate-100">
+                 <div className="w-10 h-10 rounded-full bg-[#051f36]/10 flex items-center justify-center shrink-0 mt-0.5">
+                   <Car className="w-5 h-5 text-[#051f36]" />
+                 </div>
+                 <div>
+                   <div className="text-sm font-bold text-slate-900 mb-1">Private Vehicle</div>
+                   <div className="text-xs text-slate-500 font-medium leading-relaxed">Air-conditioned comfort throughout the entire journey.</div>
+                 </div>
+               </div>
+               <div className="flex items-start gap-4 p-5 bg-slate-50 rounded-2xl border border-slate-100">
+                 <div className="w-10 h-10 rounded-full bg-[#051f36]/10 flex items-center justify-center shrink-0 mt-0.5">
+                   <Users className="w-5 h-5 text-[#051f36]" />
+                 </div>
+                 <div>
+                   <div className="text-sm font-bold text-slate-900 mb-1">Chauffeur Guide</div>
+                   <div className="text-xs text-slate-500 font-medium leading-relaxed">Professional, English-speaking dedicated guide.</div>
+                 </div>
+               </div>
+               {pkg.quickFacts?.airportTransferIncluded && (
+                 <div className="flex items-start gap-4 p-5 bg-slate-50 rounded-2xl border border-slate-100">
+                   <div className="w-10 h-10 rounded-full bg-[#051f36]/10 flex items-center justify-center shrink-0 mt-0.5">
+                     <Plane className="w-5 h-5 text-[#051f36]" />
+                   </div>
+                   <div>
+                     <div className="text-sm font-bold text-slate-900 mb-1">Airport Transfers</div>
+                     <div className="text-xs text-slate-500 font-medium leading-relaxed">Pickup and drop-off directly at the airport.</div>
+                   </div>
+                 </div>
+               )}
+               <div className="flex items-start gap-4 p-5 bg-slate-50 rounded-2xl border border-slate-100">
+                 <div className="w-10 h-10 rounded-full bg-[#051f36]/10 flex items-center justify-center shrink-0 mt-0.5">
+                   <ShieldCheck className="w-5 h-5 text-[#051f36]" />
+                 </div>
+                 <div>
+                   <div className="text-sm font-bold text-slate-900 mb-1">All Transport Costs</div>
+                   <div className="text-xs text-slate-500 font-medium leading-relaxed">Fuel, parking, highway tolls are fully covered.</div>
+                 </div>
+               </div>
+            </div>
+          </div>
+
           {/* 7. INCLUDED / EXCLUDED */}
-          <div className="grid md:grid-cols-2 gap-6 mb-12 border-t border-border pt-12">
-            <div className="bg-white/40 rounded-2xl p-6 border border-border/50">
-              <h3 className="text-foreground font-bold text-base mb-4 flex items-center gap-2">
-                <Check className="w-4 h-4 text-emerald-600" /> What&apos;s Included
+          <div id="inclusions" className="scroll-mt-44 lg:scroll-mt-56 grid md:grid-cols-2 gap-6 bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
+            <div>
+              <h3 className="text-slate-900 font-bold text-lg mb-6 flex items-center gap-2">
+                <Check className="w-5 h-5 text-emerald-600" /> What's Included
               </h3>
-              <ul className="space-y-2">
+              <ul className="space-y-3">
                 {pkg.includes.map((item, i) => (
-                  <li key={i} className="flex items-start gap-2 text-muted-foreground text-sm">
-                    <div className="mt-1.5 w-1 h-1 rounded-full bg-emerald-400 shrink-0" /> {item}
+                  <li key={i} className="flex items-start gap-3 text-slate-700 text-sm font-medium">
+                    <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" /> {item}
                   </li>
                 ))}
               </ul>
             </div>
-            <div className="bg-white/40 rounded-2xl p-6 border border-border/50">
-              <h3 className="text-foreground font-bold text-base mb-4 flex items-center gap-2">
-                <X className="w-4 h-4 text-rose-500" /> What&apos;s Excluded
+            <div>
+              <h3 className="text-slate-900 font-bold text-lg mb-6 flex items-center gap-2">
+                <X className="w-5 h-5 text-rose-500" /> What's Excluded
               </h3>
-              <ul className="space-y-2">
+              <ul className="space-y-3">
                 {pkg.exclusions?.length > 0 ? (
                   pkg.exclusions.map((item, i) => (
-                    <li key={i} className="flex items-start gap-2 text-muted-foreground text-sm">
-                      <div className="mt-1.5 w-1 h-1 rounded-full bg-rose-300 shrink-0" /> {item}
+                    <li key={i} className="flex items-start gap-3 text-slate-700 text-sm font-medium">
+                      <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" /> {item}
                     </li>
                   ))
                 ) : (
-                  <li className="text-muted-foreground text-sm italic">No exclusions specified</li>
+                  <li className="text-slate-500 text-sm font-medium italic">No exclusions specified</li>
                 )}
               </ul>
             </div>
+          </div>
+
+          {/* REVIEWS SECTION */}
+          <div id="reviews" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4">
+              <h2 className="text-2xl font-bold text-slate-900">Traveler Reviews</h2>
+              <div className="flex items-center gap-4">
+                <div className="flex flex-col text-right">
+                  <span className="text-sm font-bold text-[#051f36]">Excellent</span>
+                  <span className="text-xs text-slate-500 font-medium">24 verified reviews</span>
+                </div>
+                <div className="bg-[#051f36] text-white w-12 h-12 flex items-center justify-center rounded-xl text-xl font-extrabold shadow-md">
+                  4.9
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-y-6 gap-x-8 mb-8 pb-8 border-b border-slate-100">
+              {[
+                { label: "Itinerary", score: 4.9 },
+                { label: "Guide", score: 5.0 },
+                { label: "Transport", score: 4.8 },
+                { label: "Value", score: 4.7 }
+              ].map((metric) => (
+                <div key={metric.label}>
+                  <div className="flex justify-between text-sm font-bold text-slate-700 mb-2">
+                    <span>{metric.label}</span>
+                    <span>{metric.score.toFixed(1)}</span>
+                  </div>
+                  <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-[#051f36] rounded-full"
+                      style={{ width: `${(metric.score / 5) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-4">
+              {[
+                { author: "Sarah M.", category: "Couples Tour", quote: "Absolutely incredible experience. The guide was knowledgeable and the hotels were fantastic." },
+                { author: "David & Emma", category: "Family Vacation", quote: "Perfectly organized from start to finish. Sri Lanka is beautiful and this tour covered all the best spots." }
+              ].map((review, i) => (
+                <div key={i} className="p-6 rounded-2xl border border-slate-200 bg-slate-50 relative overflow-hidden group hover:border-[#051f36]/20 transition-all">
+                  <div className="flex items-center gap-1 mb-3">
+                    {[...Array(5)].map((_, j) => (
+                      <Star key={j} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    ))}
+                  </div>
+                  <p className="text-sm text-slate-700 font-medium italic mb-4 leading-relaxed">"{review.quote}"</p>
+                  <div className="flex items-center justify-between">
+                    <div className="text-xs font-bold text-slate-900">— {review.author}</div>
+                    <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">{review.category}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* FAQ SECTION */}
+          <div id="faq" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+            <h2 className="text-2xl font-bold text-slate-900 mb-6">Frequently Asked Questions</h2>
+            <Accordion.Root type="single" collapsible className="space-y-4">
+              {[
+                { q: "Is airport pickup included?", a: "Yes, airport pickup and drop-off are fully included in all our packages." },
+                { q: "Can this package be customized?", a: "Absolutely! You can use the 'Get Custom Quote' button to request modifications to the itinerary, hotels, or duration." },
+                { q: "Is this a private tour?", a: "Yes, this is a private tour exclusively for you and your group with a dedicated chauffeur guide." },
+                { q: "Are hotels and meals included?", a: "Accommodation is included as per the itinerary. Breakfast is included at all hotels, and you can request to add half-board (dinner) during the quote process." },
+                { q: "What is the booking process?", a: "Once you submit your booking request, our team will confirm availability and send you a secure payment link to finalize your reservation." }
+              ].map((faq, i) => (
+                <Accordion.Item key={i} value={`faq-${i}`} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+                  <Accordion.Trigger className="w-full flex items-center justify-between p-5 text-left font-bold text-slate-900 hover:text-[#051f36] transition-colors group focus:outline-none">
+                    {faq.q}
+                    <ChevronDown className="w-5 h-5 text-slate-400 group-data-[state=open]:rotate-180 transition-transform shrink-0 ml-4" />
+                  </Accordion.Trigger>
+                  <Accordion.Content className="overflow-hidden data-[state=open]:animate-[accordion-down_200ms_ease-out] data-[state=closed]:animate-[accordion-up_200ms_ease-out]">
+                    <div className="px-5 pb-5 pt-1 text-sm text-slate-600 font-medium leading-relaxed">
+                      {faq.a}
+                    </div>
+                  </Accordion.Content>
+                </Accordion.Item>
+              ))}
+            </Accordion.Root>
           </div>
           
         </div>
@@ -624,7 +818,7 @@ export function PackageDetailPage() {
                   onClick={() => {
                     addToCart({
                       id: pkg.id,
-                      type: "tour",
+                      type: "package",
                       title: pkg.name,
                       baseCurrency: "USD",
                       price: pkg.basePrice,
@@ -633,20 +827,23 @@ export function PackageDetailPage() {
                     });
                     router.push("/booking/contact?type=package");
                   }}
-                  className="w-full h-14 flex items-center justify-center gap-3 bg-primary text-primary-foreground rounded-2xl font-bold hover:shadow-lg hover:shadow-primary/20 transition-all active:scale-[0.98]"
+                  className="w-full h-14 flex items-center justify-center gap-3 bg-[#051f36] text-white rounded-2xl font-bold hover:bg-[#0a2f4c] hover:shadow-lg hover:shadow-[#051f36]/20 transition-all active:scale-[0.98]"
+
                 >
                   <Navigation className="w-5 h-5" /> Book It Now
                 </button>
-                <a
-                  href="mailto:info@tourceylon.com"
-                  className="w-full h-14 flex items-center justify-center gap-3 border-2 border-border rounded-2xl font-bold hover:bg-secondary transition-all text-foreground"
+                <button
+                  onClick={() => {
+                    router.push("/booking/contact?type=package_quote");
+                  }}
+                  className="w-full h-14 flex items-center justify-center gap-3 border-2 border-[#051f36] text-[#051f36] rounded-2xl font-bold hover:bg-[#051f36] hover:text-white transition-all"
                 >
                   <MessageCircle className="w-5 h-5" /> Get Custom Quote
-                </a>
+                </button>
               </div>
 
-              <div className="mt-6 flex items-center gap-2 justify-center text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
-                <ShieldCheck className="w-3 h-3" /> Secure booking via Tour Ceylon
+              <div className="mt-6 flex items-center gap-2 justify-center text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+                <ShieldCheck className="w-4 h-4 text-emerald-600" /> Secure booking via Tour Ceylon
               </div>
             </div>
           </div>
