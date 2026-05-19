@@ -645,11 +645,10 @@ export function DetailPage() {
                     <div className="space-y-3 relative">
                         <button
                             onClick={() => {
-                                if (inCart) {
-                                    removeFromCart(tripItem.id);
-                                } else {
-                                    addToCart(tripItem);
-                                }
+                                if (!tripItem) return;
+                                addToCart(tripItem);
+                                const bookingType = listing.listing_type === "safari" ? "safari" : listing.listing_type === "experience" ? "experience" : "package";
+                                router.push(`/booking/contact?type=${bookingType}`);
                             }}
                             className={cn(
                                 "w-full h-14 rounded-2xl flex items-center justify-center gap-3 font-black uppercase text-xs tracking-[0.2em] transition-all transform active:scale-95 shadow-xl",

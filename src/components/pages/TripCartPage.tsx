@@ -45,10 +45,10 @@ export function TripCartPage() {
 
   const handleContinueToCheckout = () => {
     if (!isSignedIn) {
-      dispatchOpenAuthModal({ mode: "sign-in", redirectTo: "/checkout" });
+      dispatchOpenAuthModal({ mode: "sign-in", redirectTo: "/booking/contact" });
       return;
     }
-    router.push("/checkout");
+    router.push("/booking/contact");
   };
 
   const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
