@@ -665,12 +665,23 @@ export function StayDetailTemplate({
                 <button
                   onClick={() => {
                     if (!tripItem) return;
-                    addToCart(tripItem);
-                    router.push("/booking/contact?type=stay");
+                    if (inCart) removeFromCart(tripItem.id);
+                    else addToCart(tripItem);
                   }}
-                  className="w-full h-12 rounded-lg flex items-center justify-center gap-2 font-bold transition-all shadow-md active:scale-[0.98] bg-[#051f36] text-white hover:bg-[#0a2f4c] shadow-[#051f36]/20"
+                  className={cn(
+                    "w-full h-12 rounded-lg flex items-center justify-center gap-2 font-bold transition-all shadow-md active:scale-[0.98]",
+                    inCart
+                      ? "bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-100"
+                      : "bg-[#051f36] text-white hover:bg-[#0a2f4c] shadow-[#051f36]/20"
+                  )}
                 >
-                  Reserve Room
+                  {inCart ? (
+                    <>
+                      <Check className="w-4 h-4 stroke-[3px]" /> Added to Booking
+                    </>
+                  ) : (
+                    "Reserve Now"
+                  )}
                 </button>
                 <div className="text-center text-xs font-medium text-slate-500">
                   You won't be charged yet

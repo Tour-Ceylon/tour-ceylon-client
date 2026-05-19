@@ -2,8 +2,10 @@
 
 import React, { useCallback, useEffect, useState, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
+
 import { PackageInPageNav } from "@/components/packages/PackageInPageNav";
 import { useTrip } from "@/context/TripContext";
+
 import useEmblaCarousel from "embla-carousel-react";
 import * as Accordion from "@radix-ui/react-accordion";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
@@ -127,7 +129,6 @@ export function PackageDetailPage() {
   const params = useParams();
   const id = params?.id as string;
   const router = useRouter();
-  const { addToCart } = useTrip();
 
   const [pkg, setPkg] = useState<PackageResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -827,6 +828,7 @@ export function PackageDetailPage() {
                     router.push("/booking/contact?type=package");
                   }}
                   className="w-full h-14 flex items-center justify-center gap-3 bg-[#051f36] text-white rounded-2xl font-bold hover:bg-[#0a2f4c] hover:shadow-lg hover:shadow-[#051f36]/20 transition-all active:scale-[0.98]"
+
                 >
                   <Navigation className="w-5 h-5" /> Book It Now
                 </button>
