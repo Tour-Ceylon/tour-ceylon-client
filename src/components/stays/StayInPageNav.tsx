@@ -61,14 +61,14 @@ export function StayInPageNav() {
     const el = document.getElementById(id);
     if (!el) return;
     const isDesktop = typeof window !== "undefined" && window.innerWidth >= 1024;
-    const offset = isDesktop ? 160 : 116; // account for top nav + this nav bar
+    const offset = isDesktop ? 224 : 176; // matches scroll-margin-top classes
     const top = el.getBoundingClientRect().top + window.scrollY - offset;
     window.scrollTo({ top, behavior: "smooth" });
     setActiveId(id);
   };
 
   return (
-    <div ref={navRef} className="sticky top-[56px] lg:top-[100px] z-30 -mx-4 sm:-mx-6">
+    <div ref={navRef} className="sticky top-[112px] lg:top-[156px] z-30 -mx-4 sm:-mx-6">
       <div
         className={cn(
           "bg-white border-b border-slate-200 transition-shadow",

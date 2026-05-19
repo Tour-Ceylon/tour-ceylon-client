@@ -50,7 +50,7 @@ export function PackageCarousel() {
 
   if (isLoading) {
     return (
-      <div className="bg-white rounded-xl h-[280px] flex items-center justify-center shadow-md">
+      <div className="bg-white rounded-xl h-[220px] flex items-center justify-center shadow-md">
         <Loader2 className="w-8 h-8 text-primary animate-spin" />
       </div>
     );
@@ -86,36 +86,36 @@ export function PackageCarousel() {
 
             <div className="absolute inset-0 bg-gradient-to-t from-black via-black/10 to-transparent opacity-90" />
 
-            <div className="absolute bottom-0 left-0 right-0 p-6 text-white text-left z-10">
-              <p className="text-[10px] uppercase tracking-widest text-white/70 mb-1 font-bold">
+            <div className="absolute bottom-0 left-0 right-0 p-4 text-white text-left z-10">
+              <p className="text-[9px] uppercase tracking-widest text-white/75 mb-0.5 font-bold">
                 Featured Package
               </p>
 
-              <h4 className="mb-2 text-lg font-black text-white leading-tight uppercase">
+              <h4 className="mb-1 text-sm font-extrabold text-white leading-tight uppercase line-clamp-2">
                 {pkg.name}
               </h4>
 
-              <div className="flex items-center gap-1.5 mb-3">
+              <div className="flex items-center gap-1.5 mb-2">
                 <div className="flex gap-0.5">
                   {[...Array(5)].map((_, i) => (
                     <Star
                       key={i}
-                      className="w-3 h-3 fill-yellow-400 text-yellow-400"
+                      className="w-2.5 h-2.5 fill-yellow-400 text-yellow-400"
                     />
                   ))}
                 </div>
 
-                <span className="text-[10px] text-white/80 font-medium">
+                <span className="text-[9px] text-white/80 font-medium">
                   5.0
                 </span>
               </div>
 
               <div className="flex items-baseline gap-1">
-                <span className="text-[10px] font-medium text-white/60">
+                <span className="text-[9px] font-medium text-white/60">
                   From
                 </span>
 
-                <p className="text-xl font-black text-white">
+                <p className="text-base font-black text-white">
                   ${pkg.basePrice.toLocaleString()}
                 </p>
               </div>
@@ -126,17 +126,17 @@ export function PackageCarousel() {
     </Slider>
 
       {/* Floating Navigation Controls */}
-      <div className="absolute top-4 right-4 flex gap-2 z-20">
+      <div className="absolute top-3 right-3 flex gap-1.5 z-20">
         <button
           onClick={(e) => {
             e.preventDefault();
             e.stopPropagation();
             sliderRef.current?.slickPrev();
           }}
-          className="w-8 h-8 rounded-full bg-black/40 backdrop-blur-md border border-white/10 flex items-center justify-center hover:bg-white hover:text-black transition-all shadow-xl text-white"
+          className="w-6 h-6 rounded-full bg-black/40 backdrop-blur-md border border-white/10 flex items-center justify-center hover:bg-white hover:text-black transition-all shadow-xl text-white"
           aria-label="Previous package"
         >
-          <ChevronLeft className="w-4 h-4" />
+          <ChevronLeft className="w-3.5 h-3.5" />
         </button>
 
         <button
@@ -145,10 +145,10 @@ export function PackageCarousel() {
             e.stopPropagation();
             sliderRef.current?.slickNext();
           }}
-          className="w-8 h-8 rounded-full bg-black/40 backdrop-blur-md border border-white/10 flex items-center justify-center hover:bg-white hover:text-black transition-all shadow-xl text-white"
+          className="w-6 h-6 rounded-full bg-black/40 backdrop-blur-md border border-white/10 flex items-center justify-center hover:bg-white hover:text-black transition-all shadow-xl text-white"
           aria-label="Next package"
         >
-          <ChevronRight className="w-4 h-4" />
+          <ChevronRight className="w-3.5 h-3.5" />
         </button>
       </div>
     </div>
