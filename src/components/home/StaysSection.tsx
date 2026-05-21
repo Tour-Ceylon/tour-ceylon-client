@@ -70,22 +70,31 @@ export function StaysSection() {
                     <MapPin className="w-4 h-4 shrink-0" />
                     <span className="line-clamp-1">{stay.location}</span>
                   </div>
-                  <div className="flex items-center gap-1 mb-3">
-                    {[...Array(5)].map((_, i) => (
-                      <Star key={i} className={`w-3 h-3 ${i < 5 ? 'fill-primary text-primary' : 'text-primary/20'}`} />
-                    ))}
-                    <span className="text-sm text-primary ml-1 font-bold">5.0</span>
-                  </div>
-                  <div className="flex items-center gap-3 mb-4 text-sm text-muted-foreground">
-                    <div className="flex items-center gap-1">
-                      <Wifi className="w-3 h-3" />
-                      <span>WiFi</span>
+                  {typeof stay.rating === "number" && (
+                    <div className="flex items-center gap-1 mb-3">
+                      {[...Array(5)].map((_, i) => (
+                        <Star key={i} className={`w-3 h-3 ${i < Math.round(stay.rating!) ? 'fill-primary text-primary' : 'text-primary/20'}`} />
+                      ))}
+                      <span className="text-sm text-primary ml-1 font-bold">{stay.rating.toFixed(1)}</span>
                     </div>
-                    <div className="flex items-center gap-1">
-                      <Coffee className="w-3 h-3" />
-                      <span>Breakfast</span>
+                  )}
+                  {(stay.policies.some(p => p.toLowerCase().includes('wi-fi')) ||
+                    stay.includes.some(i => i.toLowerCase().includes('breakfast') || i.toLowerCase().includes('meal'))) && (
+                    <div className="flex items-center gap-3 mb-4 text-sm text-muted-foreground">
+                      {stay.policies.some(p => p.toLowerCase().includes('wi-fi')) && (
+                        <div className="flex items-center gap-1">
+                          <Wifi className="w-3 h-3" />
+                          <span>WiFi</span>
+                        </div>
+                      )}
+                      {stay.includes.some(i => i.toLowerCase().includes('breakfast') || i.toLowerCase().includes('meal')) && (
+                        <div className="flex items-center gap-1">
+                          <Coffee className="w-3 h-3" />
+                          <span>Breakfast</span>
+                        </div>
+                      )}
                     </div>
-                  </div>
+                  )}
                   <div className="flex items-center justify-between pt-3 border-t border-primary/10 mt-auto">
                     <div>
                       <p className="text-xs text-muted-foreground font-bold">From</p>
