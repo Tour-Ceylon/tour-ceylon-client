@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
@@ -18,7 +18,11 @@ import {
   listingHighlights,
   listingToTripItem,
   getSelectedVariant,
+  toTitleCase,
+  normalizeListing,
+  type UiListing,
 } from "@/lib/mappers/listings";
+import { searchListings } from "@/lib/api/services";
 import type {
   ListingResponse,
   GuestReviewResponse,
@@ -127,35 +131,20 @@ export function StayDetailTemplate({
     return normalizedListing.mediaGallery;
   }, [normalizedListing, activePhotoTab]);
 
-  // Mock similar stays
-  const mockSimilarStays = useMemo(() => {
-    return [
-      {
-        id: "stay-sim-1",
-        title: "Ceylon Vista Beach Resort",
-        city: "Galle",
-        from_price: { amount: 145, currency: "USD" },
-        average_rating: 4.8,
-        media: [{ url: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=600&q=80" }]
-      },
-      {
-        id: "stay-sim-2",
-        title: "The Colonial Palms Villa",
-        city: "Bentota",
-        from_price: { amount: 190, currency: "USD" },
-        average_rating: 4.9,
-        media: [{ url: "https://images.unsplash.com/photo-1540555700478-4be289fbecef?auto=format&fit=crop&w=600&q=80" }]
-      },
-      {
-        id: "stay-sim-3",
-        title: "Ella Heritage Valley Escape",
-        city: "Ella",
-        from_price: { amount: 110, currency: "USD" },
-        average_rating: 4.6,
-        media: [{ url: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?auto=format&fit=crop&w=600&q=80" }]
-      }
-    ] as unknown as ListingResponse[];
-  }, []);
+  // Real similar stays from DB
+  const [similarStays, setSimilarStays] = useState<UiListing[]>([]);
+
+  useEffect(() => {
+    searchListings({ listing_type: "hotel", per_page: 4 })
+      .then((res) => {
+        const filtered = res.listings
+          .filter((l) => l.id !== listing.id)
+          .slice(0, 3)
+          .map(normalizeListing);
+        setSimilarStays(filtered);
+      })
+      .catch(() => {});
+  }, [listing.id]);
 
   return (
     <div className="min-h-screen bg-white font-sans text-slate-800 antialiased">
@@ -197,7 +186,9 @@ export function StayDetailTemplate({
             <div>
               <div className="flex flex-wrap items-center gap-2 mb-2">
                 <span className="px-2.5 py-1 bg-[#051f36]/10 text-[#051f36] text-xs font-bold uppercase tracking-wider rounded-md">
-                  Hotel
+                  {listing.hotel_detail?.property_type
+                    ? toTitleCase(listing.hotel_detail.property_type)
+                    : "Stay"}
                 </span>
                 {typeof normalizedListing.rating === "number" && (
                   <div className="flex items-center gap-1 bg-[#051f36] text-white px-2 py-1 rounded-md text-sm font-bold">
@@ -309,7 +300,7 @@ export function StayDetailTemplate({
           <div className="lg:col-span-2 space-y-8">
 
             {/* 3. Overview Section */}
-            <div id="overview" className="scroll-mt-44 lg:scroll-mt-56 space-y-6">
+            <div id="overview" className="scroll-mt-32 space-y-6">
               <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
                 <h2 className="text-xl font-bold text-slate-900 mb-4">About this property</h2>
                 {normalizedListing.description && (
@@ -362,12 +353,12 @@ export function StayDetailTemplate({
             </div>
 
             {/* 4. Amenities Section */}
-            <div id="amenities" className="scroll-mt-44 lg:scroll-mt-56">
-              <StayCategorizedAmenities />
+            <div id="amenities" className="scroll-mt-32">
+              <StayCategorizedAmenities amenities={listing.hotel_detail?.amenities ?? []} />
             </div>
 
             {/* 5. Room Types Section */}
-            <div id="rooms" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
+            <div id="rooms" className="scroll-mt-32 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
               <h2 className="text-xl font-bold text-slate-900 mb-2">Available Rooms</h2>
               <p className="text-sm text-slate-500 mb-6 font-medium">Select your room option below. All options are fully inclusive of taxes & stay benefits.</p>
 
@@ -454,7 +445,7 @@ export function StayDetailTemplate({
             </div>
 
             {/* 8. Reviews Section */}
-            <div id="reviews" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
+            <div id="reviews" className="scroll-mt-32 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="text-xl font-bold text-slate-900">Guest Reviews</h2>
                 {typeof normalizedListing.rating === "number" && (
@@ -505,7 +496,7 @@ export function StayDetailTemplate({
             </div>
 
             {/* 6. Location Section */}
-            <div id="location" className="scroll-mt-44 lg:scroll-mt-56 space-y-6">
+            <div id="location" className="scroll-mt-32 space-y-6">
               <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
                 <h2 className="text-xl font-bold text-slate-900 mb-6">Location</h2>
                 {typeof listing.latitude === "number" && typeof listing.longitude === "number" && (
@@ -530,7 +521,7 @@ export function StayDetailTemplate({
             </div>
 
             {/* 7. Policies Section */}
-            <div id="policies" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
+            <div id="policies" className="scroll-mt-32 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
               <h2 className="text-xl font-bold text-slate-900 mb-6">House Rules & Policies</h2>
               <div className="space-y-6">
                 {(cancellationPolicy.length > 0 || groupSize !== null) && (
@@ -550,58 +541,53 @@ export function StayDetailTemplate({
             </div>
 
             {/* 9. Similar Stays Section */}
-            <div id="similar" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
-              <h2 className="text-xl font-bold text-slate-900 mb-6">Similar Properties You Might Like</h2>
-              <div className="grid sm:grid-cols-3 gap-4">
-                {mockSimilarStays.map((item) => {
-                  const price = item.from_price?.amount ?? 0;
-                  const currency = item.from_price?.currency ?? "USD";
-                  const rating = (item as any).average_rating ?? null;
-                  const image = ((item as any).media?.[0] as any)?.url ?? "";
-                  const imageAlt = item.title;
-                  return (
+            {similarStays.length > 0 && (
+              <div id="similar" className="scroll-mt-32 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
+                <h2 className="text-xl font-bold text-slate-900 mb-6">Similar Properties You Might Like</h2>
+                <div className="grid sm:grid-cols-3 gap-4">
+                  {similarStays.map((stay) => (
                     <button
-                      key={item.id}
-                      onClick={() => router.push(`/detail/${item.id}`)}
+                      key={stay.id}
+                      onClick={() => router.push(`/detail/${stay.id}`)}
                       className="group text-left rounded-xl border border-slate-200 overflow-hidden hover:border-[#051f36]/30 hover:shadow-md transition-all"
                     >
                       <div className="h-40 overflow-hidden bg-slate-100">
                         <ImageWithFallback
-                          src={image}
-                          alt={imageAlt}
+                          src={stay.image}
+                          alt={stay.imageAlt}
                           className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                         />
                       </div>
                       <div className="p-4">
                         <div className="flex items-start justify-between gap-2 mb-1">
                           <h3 className="text-sm font-bold text-slate-900 leading-tight line-clamp-2">
-                            {item.title}
+                            {stay.title}
                           </h3>
-                          {rating !== null && (
+                          {typeof stay.rating === "number" && (
                             <div className="flex items-center gap-1 bg-[#051f36] text-white px-1.5 py-0.5 rounded text-xs font-bold shrink-0">
-                              {Number(rating).toFixed(1)}
+                              {stay.rating.toFixed(1)}
                               <Star className="w-2.5 h-2.5 fill-white" />
                             </div>
                           )}
                         </div>
-                        {(item as any).city && (
+                        {stay.location && (
                           <div className="flex items-center gap-1 text-xs text-slate-500 font-medium mb-3">
                             <MapPin className="w-3 h-3 text-[#051f36]" />
-                            {(item as any).city}
+                            {stay.location}
                           </div>
                         )}
                         <div className="flex items-baseline gap-1">
                           <span className="text-base font-extrabold text-[#051f36]">
-                            {formatCurrency(price, currency)}
+                            {formatCurrency(stay.price, stay.baseCurrency)}
                           </span>
                           <span className="text-xs text-slate-500 font-medium">/ night</span>
                         </div>
                       </div>
                     </button>
-                  );
-                })}
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
           </div>
 
@@ -665,12 +651,23 @@ export function StayDetailTemplate({
                 <button
                   onClick={() => {
                     if (!tripItem) return;
-                    addToCart(tripItem);
-                    router.push("/booking/contact?type=stay");
+                    if (inCart) removeFromCart(tripItem.id);
+                    else addToCart(tripItem);
                   }}
-                  className="w-full h-12 rounded-lg flex items-center justify-center gap-2 font-bold transition-all shadow-md active:scale-[0.98] bg-[#051f36] text-white hover:bg-[#0a2f4c] shadow-[#051f36]/20"
+                  className={cn(
+                    "w-full h-12 rounded-lg flex items-center justify-center gap-2 font-bold transition-all shadow-md active:scale-[0.98]",
+                    inCart
+                      ? "bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-100"
+                      : "bg-[#051f36] text-white hover:bg-[#0a2f4c] shadow-[#051f36]/20"
+                  )}
                 >
-                  Reserve Room
+                  {inCart ? (
+                    <>
+                      <Check className="w-4 h-4 stroke-[3px]" /> Added to Booking
+                    </>
+                  ) : (
+                    "Reserve Now"
+                  )}
                 </button>
                 <div className="text-center text-xs font-medium text-slate-500">
                   You won't be charged yet
