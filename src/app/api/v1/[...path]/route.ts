@@ -20,14 +20,15 @@ async function handleRequest(req: NextRequest, props: { params: Promise<{ path: 
 
   const executeFetch = async (targetUrl: string) => {
     console.log(`[Proxy] ${req.method} -> ${targetUrl}`);
-    const headers = new Headers(req.headers);
-    headers.delete("host");
-    headers.delete("connection");
+    const headers = new Headers();
+    const contentType = req.headers.get("content-type");
+    const authorization = req.headers.get("authorization");
+    if (contentType) headers.set("content-type", contentType);
+    if (authorization) headers.set("authorization", authorization);
 
     let body: any = undefined;
     if (req.method !== "GET" && req.method !== "HEAD") {
       try {
-        const contentType = req.headers.get("content-type");
         if (contentType?.includes("application/json")) {
           const jsonBody = await req.json();
           body = JSON.stringify(jsonBody);
