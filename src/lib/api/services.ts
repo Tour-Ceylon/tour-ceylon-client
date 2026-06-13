@@ -24,8 +24,13 @@ export async function searchListings(
   payload: ListingSearchRequest
 ): Promise<ListingsPaginatedResponse> {
   const queryParams = new URLSearchParams();
+  const publicPayload: ListingSearchRequest = {
+    ...payload,
+    status: "published",
+    is_active: true,
+  };
   
-  Object.entries(payload).forEach(([key, value]) => {
+  Object.entries(publicPayload).forEach(([key, value]) => {
     if (value !== undefined && value !== null) {
       queryParams.append(key, String(value));
     }
