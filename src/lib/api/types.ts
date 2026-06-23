@@ -463,3 +463,47 @@ export interface BookingInquiryResponse {
   createdAt: string;
   status: "pending_contact";
 }
+
+export interface TransportQuoteRequest {
+  pickup_location: string;
+  destination_location: string;
+  travel_date: string;
+  pickup_time: string;
+  pickup_lat?: number;
+  pickup_lng?: number;
+  destination_lat?: number;
+  destination_lng?: number;
+}
+
+export interface TransportLocationSuggestion {
+  label: string;
+  lat: number;
+  lng: number;
+  place_id: string | null;
+  city: string | null;
+  district: string | null;
+  country: string | null;
+}
+
+export interface TransportVehicleEstimate {
+  category_id: string;
+  category_name: string;
+  image_url: string | null;
+  passenger_capacity: number;
+  luggage_capacity: number;
+  features: string[];
+  base_fare: number;
+  price_per_km: number;
+  route_price: number;
+  surcharges: number;
+  total_price: number;
+  currency: string;
+}
+
+export interface TransportQuoteResponse {
+  pickup_location: string;
+  destination_location: string;
+  distance_km: number;
+  duration_minutes: number;
+  estimates: TransportVehicleEstimate[];
+}

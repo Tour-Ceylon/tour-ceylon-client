@@ -13,6 +13,9 @@ import type {
   PackageResponse,
   ReviewMetricResponse,
   SendVerificationRequest,
+  TransportLocationSuggestion,
+  TransportQuoteRequest,
+  TransportQuoteResponse,
   VerifyCodeRequest,
   VerifyUsernameRequest,
 } from "@/lib/api/types";
@@ -21,8 +24,13 @@ export async function searchListings(
   payload: ListingSearchRequest
 ): Promise<ListingsPaginatedResponse> {
   const queryParams = new URLSearchParams();
+  const publicPayload: ListingSearchRequest = {
+    ...payload,
+    status: "published",
+    is_active: true,
+  };
   
-  Object.entries(payload).forEach(([key, value]) => {
+  Object.entries(publicPayload).forEach(([key, value]) => {
     if (value !== undefined && value !== null) {
       queryParams.append(key, String(value));
     }
@@ -83,6 +91,30 @@ export async function createBookingInquiry(
     requiresAuth: false,
     body: JSON.stringify(payload),
   });
+}
+
+export async function getTransportQuote(
+  payload: TransportQuoteRequest
+): Promise<TransportQuoteResponse> {
+  return apiRequest<TransportQuoteResponse>("/transport/quote", {
+    method: "POST",
+    requiresAuth: false,
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function searchTransportLocations(
+  query: string
+): Promise<TransportLocationSuggestion[]> {
+  const params = new URLSearchParams({ q: query });
+
+  return apiRequest<TransportLocationSuggestion[]>(
+    `/transport/locations/search?${params.toString()}`,
+    {
+      method: "GET",
+      requiresAuth: false,
+    }
+  );
 }
 
 export async function getClientPackages(): Promise<PackageResponse[]> {

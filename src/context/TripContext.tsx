@@ -13,6 +13,7 @@ export interface TripItem {
     | "transfer"
     | "experience"
     | "safari"
+    | "package"
     | "transport"
     | "guide";
   title: string;
