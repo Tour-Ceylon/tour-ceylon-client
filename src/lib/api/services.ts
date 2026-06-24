@@ -5,6 +5,9 @@ import type {
   BookingInquiryRequest,
   BookingInquiryResponse,
   BookingResponse,
+  BookingConfirmationPreview,
+  ClientNotification,
+  ClientNotificationListResponse,
   GuestReviewResponse,
   ListingAddOnResponse,
   ListingResponse,
@@ -153,4 +156,57 @@ export async function verifyCode(
     method: "POST",
     body: JSON.stringify(payload),
   });
+}
+
+// Client Notification Services
+export async function getMyNotifications(
+  limit: number = 20,
+  offset: number = 0
+): Promise<ClientNotificationListResponse> {
+  const params = new URLSearchParams({
+    limit: limit.toString(),
+    offset: offset.toString(),
+  });
+
+  return apiRequest<ClientNotificationListResponse>(
+    `/notifications/?${params.toString()}`,
+    {
+      method: "GET",
+      requiresAuth: true,
+    }
+  );
+}
+
+export async function markNotificationRead(
+  notificationId: string
+): Promise<ClientNotification> {
+  return apiRequest<ClientNotification>(
+    `/notifications/${notificationId}/read`,
+    {
+      method: "PATCH",
+      requiresAuth: true,
+    }
+  );
+}
+
+export async function markAllNotificationsRead(): Promise<{ message: string; updated_count: number }> {
+  return apiRequest<{ message: string; updated_count: number }>(
+    `/notifications/read-all`,
+    {
+      method: "PATCH",
+      requiresAuth: true,
+    }
+  );
+}
+
+export async function getNotificationConfirmationPreview(
+  notificationId: string
+): Promise<BookingConfirmationPreview> {
+  return apiRequest<BookingConfirmationPreview>(
+    `/notifications/${notificationId}/confirmation-preview`,
+    {
+      method: "GET",
+      requiresAuth: true,
+    }
+  );
 }

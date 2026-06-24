@@ -63,7 +63,7 @@ export function PaymentDetailsPage() {
           lastName: contactDetails.lastName,
           email: contactDetails.email,
           phone: contactDetails.phone,
-          nationality: contactDetails.nationality || undefined,
+          nationality: contactDetails.nationality || "",
           emergencyContact: contactDetails.emergencyContact || undefined,
           numberOfTravelers: contactDetails.numberOfTravelers,
           specialRequests: `
@@ -133,7 +133,7 @@ Additional Context: ${contactDetails.specialRequests || "None"}
           lastName: contactDetails.lastName,
           email: contactDetails.email,
           phone: contactDetails.phone,
-          nationality: contactDetails.nationality || undefined,
+          nationality: contactDetails.nationality || "",
           emergencyContact: contactDetails.emergencyContact || undefined,
           numberOfTravelers: contactDetails.numberOfTravelers,
           specialRequests: contactDetails.specialRequests || undefined,
