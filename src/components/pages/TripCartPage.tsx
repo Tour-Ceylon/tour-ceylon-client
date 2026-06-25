@@ -25,7 +25,7 @@ import {
 
 export function TripCartPage() {
   const router = useRouter();
-  const { cart, removeFromCart, reorderCart } = useTrip();
+  const { cart, removeFromCart, updateCartItemDate, reorderCart } = useTrip();
   const { isSignedIn } = useAuth();
 
   const sensors = useSensors(
@@ -103,6 +103,7 @@ export function TripCartPage() {
                       item={item}
                       index={idx}
                       onRemove={removeFromCart}
+                      onDateChange={updateCartItemDate}
                     />
                   ))}
                 </div>

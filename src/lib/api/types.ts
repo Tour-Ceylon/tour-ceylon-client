@@ -507,3 +507,63 @@ export interface TransportQuoteResponse {
   duration_minutes: number;
   estimates: TransportVehicleEstimate[];
 }
+
+// Client Notification Types
+export type NotificationType = 
+  | "booking_confirmed" 
+  | "booking_cancelled" 
+  | "booking_quoted";
+
+export interface ClientNotification {
+  id: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  reference: string | null;
+  bookingInquiryId: string | null;
+  isRead: boolean;
+  createdAt: string;
+  payload: Record<string, any>;
+}
+
+export interface ClientNotificationListResponse {
+  items: ClientNotification[];
+  unreadCount: number;
+  total: number;
+}
+
+export interface BookingConfirmationCustomer {
+  name: string;
+  email: string;
+  phone: string;
+  nationality: string;
+}
+
+export interface BookingConfirmationItem {
+  title: string;
+  listingId: string;
+  type: string;
+  travelDate: string | null;
+  travelers: number;
+  price: number;
+  currency: string;
+}
+
+export interface BookingConfirmationPreview {
+  reference: string;
+  status: string;
+  customer: BookingConfirmationCustomer;
+  items: BookingConfirmationItem[];
+  subtotal: number;
+  total: number;
+  currency: string;
+  specialRequests: string | null;
+  confirmedAt: string | null;
+  updatedAt: string;
+  support: {
+    email: string;
+    phone?: string;
+  };
+  nextSteps: string[];
+  importantNotes: string[];
+}

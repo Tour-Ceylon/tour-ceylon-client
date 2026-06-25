@@ -7,15 +7,23 @@ import { formatCurrency } from "@/lib/mappers/listings";
 import { PolicyChips } from "@/components/PolicyChips";
 import { Trash2, Edit, CalendarDays, GripVertical } from "lucide-react";
 import { useState } from "react";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { format } from "date-fns";
 
 interface SortableCartItemProps {
   item: TripItem;
   index: number;
   onRemove: (id: string) => void;
+  onDateChange?: (id: string, date: Date) => void;
 }
 
-export function SortableCartItem({ item, index, onRemove }: SortableCartItemProps) {
+export function SortableCartItem({ item, index, onRemove, onDateChange }: SortableCartItemProps) {
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(
+    item.travelDate ? new Date(item.travelDate) : undefined
+  );
+  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const {
     attributes,
     listeners,
@@ -36,6 +44,16 @@ export function SortableCartItem({ item, index, onRemove }: SortableCartItemProp
   const handleRemoveClick = () => {
     onRemove(item.id);
     setConfirmRemove(false);
+  };
+
+  const handleDateSelect = (date: Date | undefined) => {
+    if (date) {
+      setSelectedDate(date);
+      if (onDateChange) {
+        onDateChange(item.id, date);
+      }
+      setIsCalendarOpen(false);
+    }
   };
 
   return (
@@ -81,9 +99,25 @@ export function SortableCartItem({ item, index, onRemove }: SortableCartItemProp
             <button className="flex items-center gap-1 text-muted-foreground hover:text-foreground" style={{ fontSize: "0.75rem" }}>
               <Edit className="w-3.5 h-3.5" /> Edit
             </button>
-            <button className="flex items-center gap-1 text-muted-foreground hover:text-foreground" style={{ fontSize: "0.75rem" }}>
-              <CalendarDays className="w-3.5 h-3.5" /> Change date
-            </button>
+            
+            <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
+              <PopoverTrigger asChild>
+                <button className="flex items-center gap-1 text-muted-foreground hover:text-foreground" style={{ fontSize: "0.75rem" }}>
+                  <CalendarDays className="w-3.5 h-3.5" />
+                  {selectedDate ? format(selectedDate, "MMM d") : "Change date"}
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={selectedDate}
+                  onSelect={handleDateSelect}
+                  disabled={(date) => date < new Date(new Date().setHours(0, 0, 0, 0))}
+                  initialFocus
+                />
+              </PopoverContent>
+            </Popover>
+
             <button
               onClick={() => setConfirmRemove(true)}
               className="flex items-center gap-1 text-muted-foreground hover:text-destructive"

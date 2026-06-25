@@ -50,8 +50,8 @@ export function CheckoutPage() {
     }
 
     // Basic form validation
-    if (!form.firstName || !form.lastName || !form.email || !form.phone) {
-      setSubmitError("Please fill in all required fields.");
+    if (!form.firstName || !form.lastName || !form.email || !form.phone || !form.nationality) {
+      setSubmitError("Please fill in all required fields including nationality.");
       return;
     }
 
@@ -73,7 +73,7 @@ export function CheckoutPage() {
         lastName: form.lastName,
         email: form.email,
         phone: form.phone,
-        nationality: form.nationality || undefined,
+        nationality: form.nationality || "",
         emergencyContact: form.emergencyContact || undefined,
         numberOfTravelers: form.numberOfTravelers,
         specialRequests: form.specialRequests || undefined,

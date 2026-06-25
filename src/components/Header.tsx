@@ -11,6 +11,7 @@ import { useUser, UserButton, useClerk } from '@clerk/nextjs';
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { useState } from "react";
 import { ShortlistSheet } from "@/components/ShortlistSheet";
+import { NotificationBell } from "@/components/notifications/NotificationBell";
 
 const navItems = [
   { label: "Packages", path: "/packages", icon: Package },
@@ -118,6 +119,9 @@ function HeaderContent() {
             </button>
 
             <ShortlistSheet open={shortlistOpen} onOpenChange={setShortlistOpen} />
+
+            {/* Notifications */}
+            <NotificationBell />
 
             {/* Auth */}
             {isLoaded && !isSignedIn && (

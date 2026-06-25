@@ -51,7 +51,7 @@ export function ConfirmationPage() {
         </h2>
         <div className="space-y-3">
           {bookingConfirmation.items.map((item, index) => (
-            <div key={item.bookingId} className="flex items-center gap-4">
+            <div key={`${item.bookingId}-${index}`} className="flex items-center gap-4">
               <div className="w-8 h-8 rounded-full bg-secondary text-secondary-foreground flex items-center justify-center shrink-0" style={{ fontSize: "0.75rem", fontWeight: 500 }}>
                 {index + 1}
               </div>
