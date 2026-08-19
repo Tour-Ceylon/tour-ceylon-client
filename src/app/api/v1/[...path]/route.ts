@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-const BACKEND_URL = process.env.BACKEND_URL || "http://13.212.151.179/api/v1";
+const BACKEND_URL = process.env.BACKEND_URL || "https://tour-ceylon-server.vercel.app/api/v1";
 
 async function handleRequest(req: NextRequest, props: { params: Promise<{ path: string[] }> }) {
   const params = await props.params;

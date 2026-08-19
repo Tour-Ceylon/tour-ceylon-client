@@ -44,15 +44,20 @@ export async function searchListings(
 
   return apiRequest<ListingsPaginatedResponse>(path, {
     method: "GET",
+    requiresAuth: false, // Public browsing - no auth required
   });
 }
 
 export async function getListingById(listingId: string): Promise<ListingResponse> {
   try {
-    return await apiRequest<ListingResponse>(`/listings/${listingId}/`);
+    return await apiRequest<ListingResponse>(`/listings/${listingId}/`, {
+      requiresAuth: false, // Public browsing - no auth required
+    });
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
-      return apiRequest<ListingResponse>(`/listings/id/${listingId}/`);
+      return apiRequest<ListingResponse>(`/listings/id/${listingId}/`, {
+        requiresAuth: false, // Public browsing - no auth required
+      });
     }
     throw error;
   }
@@ -61,19 +66,25 @@ export async function getListingById(listingId: string): Promise<ListingResponse
 export async function getGuestReviewsByListing(
   listingId: string
 ): Promise<GuestReviewResponse[]> {
-  return apiRequest<GuestReviewResponse[]>(`/guest-reviews/listing/${listingId}/`);
+  return apiRequest<GuestReviewResponse[]>(`/guest-reviews/listing/${listingId}/`, {
+    requiresAuth: false, // Public browsing - no auth required
+  });
 }
 
 export async function getReviewMetricsByListing(
   listingId: string
 ): Promise<ReviewMetricResponse[]> {
-  return apiRequest<ReviewMetricResponse[]>(`/review-metrics/listing/${listingId}/`);
+  return apiRequest<ReviewMetricResponse[]>(`/review-metrics/listing/${listingId}/`, {
+    requiresAuth: false, // Public browsing - no auth required
+  });
 }
 
 export async function getListingAddOnsByListing(
   listingId: string
 ): Promise<ListingAddOnResponse[]> {
-  return apiRequest<ListingAddOnResponse[]>(`/listing-addons/listing/${listingId}/`);
+  return apiRequest<ListingAddOnResponse[]>(`/listing-addons/listing/${listingId}/`, {
+    requiresAuth: false, // Public browsing - no auth required
+  });
 }
 
 export async function createBooking(
@@ -121,13 +132,17 @@ export async function searchTransportLocations(
 }
 
 export async function getClientPackages(): Promise<PackageResponse[]> {
-  return apiRequest<PackageResponse[]>("/packages/");
+  return apiRequest<PackageResponse[]>("/packages/", {
+    requiresAuth: false, // Public browsing - no auth required
+  });
 }
 
 export async function getClientPackageById(
   packageId: string
 ): Promise<PackageResponse> {
-  return apiRequest<PackageResponse>(`/packages/${packageId}/`);
+  return apiRequest<PackageResponse>(`/packages/${packageId}/`, {
+    requiresAuth: false, // Public browsing - no auth required
+  });
 }
 
 // Manual Auth Services
