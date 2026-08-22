@@ -18,12 +18,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <ClerkProvider
-      signInFallbackRedirectUrl="/"
-      signUpFallbackRedirectUrl="/"
-    >
-      <html lang="en">
-        <body>
+    <html lang="en">
+      <body>
+        <ClerkProvider
+          signInFallbackRedirectUrl="/"
+          signUpFallbackRedirectUrl="/"
+        >
           <TripProvider>
             <AuthModalProvider>
               <ApiTokenProvider />
@@ -31,8 +31,8 @@ export default function RootLayout({
               {children}
             </AuthModalProvider>
           </TripProvider>
-        </body>
-      </html>
-    </ClerkProvider>
+        </ClerkProvider>
+      </body>
+    </html>
   );
 }

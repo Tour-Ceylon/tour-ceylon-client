@@ -7,7 +7,7 @@ import { Stepper } from "@/components/Stepper";
 import { SortableCartItem } from "@/components/SortableCartItem";
 import { ArrowRight, Briefcase } from "lucide-react";
 import { useAuth } from "@clerk/nextjs";
-import { dispatchOpenAuthModal } from "@/components/auth/AuthModalProvider";
+import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import {
   DndContext,
   closestCenter,
@@ -26,7 +26,8 @@ import {
 export function TripCartPage() {
   const router = useRouter();
   const { cart, removeFromCart, updateCartItemDate, reorderCart } = useTrip();
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, isLoaded } = useAuth();
+  const { openAuthModal } = useAuthModal();
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -44,8 +45,9 @@ export function TripCartPage() {
   };
 
   const handleContinueToCheckout = () => {
+    if (!isLoaded) return;
     if (!isSignedIn) {
-      dispatchOpenAuthModal({ mode: "sign-in", redirectTo: "/booking/contact" });
+      openAuthModal({ mode: 'sign-in' });
       return;
     }
     router.push("/booking/contact");

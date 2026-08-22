@@ -109,7 +109,7 @@ export async function apiRequest<T>(
     if (response.status === 401) {
       if (requiresAuth && typeof window !== "undefined") {
         const currentPath = window.location.pathname + window.location.search;
-        dispatchOpenAuthModal({ mode: "sign-in", redirectTo: currentPath });
+        window.location.href = `/sign-in?redirectTo=${encodeURIComponent(currentPath)}`;
       }
 
       throw new ApiError(

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, ReactNode } from 'react';
+import { AuthModal } from './AuthModal';
 
 interface AuthModalState {
   isOpen: boolean;
@@ -46,6 +47,7 @@ export function AuthModalProvider({ children }: { children: ReactNode }) {
       }}
     >
       {children}
+      {state.isOpen && <AuthModal />}
     </AuthModalContext.Provider>
   );
 }
