@@ -6,16 +6,19 @@ import type {
   BookingInquiryResponse,
   BookingResponse,
   BookingConfirmationPreview,
+  BookingReceiptRequest,
   ClientNotification,
   ClientNotificationListResponse,
   GuestReviewResponse,
   ListingAddOnResponse,
+  ListingAvailabilityResponse,
   ListingResponse,
   ListingSearchRequest,
   ListingsPaginatedResponse,
   PackageResponse,
   ReviewMetricResponse,
   SendVerificationRequest,
+  StayPropertyResponse,
   TransportLocationSuggestion,
   TransportQuoteRequest,
   TransportQuoteResponse,
@@ -63,6 +66,12 @@ export async function getListingById(listingId: string): Promise<ListingResponse
   }
 }
 
+export async function getStayPropertyByListingId(listingId: string): Promise<StayPropertyResponse> {
+  return await apiRequest<StayPropertyResponse>(`/stays/public/listing/${listingId}`, {
+    requiresAuth: false,
+  });
+}
+
 export async function getGuestReviewsByListing(
   listingId: string
 ): Promise<GuestReviewResponse[]> {
@@ -91,6 +100,36 @@ export async function createBooking(
   payload: BookingCreateRequest
 ): Promise<BookingResponse> {
   return apiRequest<BookingResponse>("/bookings/", {
+    method: "POST",
+    requiresAuth: true,
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getListingAvailability(
+  listingId: string,
+  startDate: string,
+  endDate: string
+): Promise<ListingAvailabilityResponse> {
+  const params = new URLSearchParams({
+    listingId,
+    startDate,
+    endDate,
+  });
+  return apiRequest<ListingAvailabilityResponse>(
+    `/bookings/availability?${params.toString()}`,
+    {
+      method: "GET",
+      requiresAuth: false,
+    }
+  );
+}
+
+export async function submitBookingReceipt(
+  bookingId: string,
+  payload: BookingReceiptRequest
+): Promise<BookingResponse> {
+  return apiRequest<BookingResponse>(`/bookings/${bookingId}/receipt`, {
     method: "POST",
     requiresAuth: true,
     body: JSON.stringify(payload),

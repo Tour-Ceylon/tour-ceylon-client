@@ -22,12 +22,13 @@ import {
   normalizeListing,
   type UiListing,
 } from "@/lib/mappers/listings";
-import { searchListings } from "@/lib/api/services";
+import { searchListings, getListingAvailability } from "@/lib/api/services";
 import type {
   ListingResponse,
   GuestReviewResponse,
   ReviewMetricResponse,
   ListingAddOnResponse,
+  ListingAvailabilityResponse,
 } from "@/lib/api/types";
 import {
   Star,
@@ -86,6 +87,22 @@ export function StayDetailTemplate({
   const [activePhotoTab, setActivePhotoTab] = useState<string>("all");
   const [checkInDate, setCheckInDate] = useState<string>("2026-05-20");
   const [checkOutDate, setCheckOutDate] = useState<string>("2026-05-25");
+  const [availabilityData, setAvailabilityData] = useState<ListingAvailabilityResponse | null>(null);
+  const [checkingAvailability, setCheckingAvailability] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!listing.id || !checkInDate || !checkOutDate) return;
+    setCheckingAvailability(true);
+    getListingAvailability(listing.id, checkInDate, checkOutDate)
+      .then((res) => setAvailabilityData(res))
+      .catch(() => setAvailabilityData(null))
+      .finally(() => setCheckingAvailability(false));
+  }, [listing.id, checkInDate, checkOutDate]);
+
+  const isSoldOutForSelectedDates = useMemo(() => {
+    if (!availabilityData || !availabilityData.nights || availabilityData.nights.length === 0) return false;
+    return availabilityData.nights.some((n) => n.available_units <= 0 || n.status === "SOLD_OUT");
+  }, [availabilityData]);
 
   const tripItem = useMemo(
     () => listingToTripItem(listing, getSelectedVariant(listing, selectedVariantId)),
@@ -390,13 +407,38 @@ export function StayDetailTemplate({
                           {option.occupancyLabel && (
                             <div className="flex items-center gap-1.5">
                               <Users className="w-4 h-4 text-[#051f36]" />
-                              <span>{option.occupancyLabel}</span>
+                              <span>{option.maxGuests ? `Up to ${option.maxGuests} Guests` : option.occupancyLabel}</span>
                             </div>
                           )}
                           <div className="flex items-center gap-1.5">
                             <BedDouble className="w-4 h-4 text-[#051f36]" />
-                            <span>{option.bookingLabel || "1 Bed"}</span>
+                            <span>
+                              {(() => {
+                                if (!option.bedConfiguration || !option.bedConfiguration.hasBeds) {
+                                  return option.bookingLabel || "1 Bed";
+                                }
+                                const beds = option.bedConfiguration.beds || 0;
+                                const breakdown = option.bedConfiguration.breakdown || {};
+                                const details = Object.entries(breakdown)
+                                  .filter(([_, count]) => (count as number) > 0)
+                                  .map(([type, count]) => `${count} ${type.charAt(0).toUpperCase() + type.slice(1)}`)
+                                  .join(", ");
+                                return details || `${beds} Bed${beds !== 1 ? "s" : ""}`;
+                              })()}
+                            </span>
                           </div>
+                          {option.size && (
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-4 h-4 text-[#051f36] flex items-center justify-center border border-current rounded-sm text-[7px] font-bold">m²</div>
+                              <span>{option.size} {option.sizeUnit || "sqm"}</span>
+                            </div>
+                          )}
+                          {option.bathroom && (option.bathroom.hasPrivateBathroom || option.bathroom.hasSharedBathroom) && (
+                            <div className="flex items-center gap-1.5">
+                              <Droplets className="w-4 h-4 text-[#051f36]" />
+                              <span>{option.bathroom.hasPrivateBathroom ? "Private Bathroom" : "Shared Bathroom"}</span>
+                            </div>
+                          )}
                         </div>
 
                         {/* Availability Calendar Indicators */}

@@ -289,25 +289,61 @@ export interface ListingAddOnResponse {
   is_active?: boolean;
 }
 
-export interface BookingCreateRequest {
+export type PaymentMethod = "pay_at_property" | "bank_transfer" | "online";
+
+export interface BookingItemCreatePayload {
   listing_id: string;
+  variant_id: string;
   travel_date: string;
-  travel_count: number;
-  unit_price_minor: number;
-  total_price_minor: number;
-  status: BookingStatus;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+}
+
+export interface BookingCreateRequest {
+  user_id: string;
+  payment_method?: PaymentMethod;
+  guest_name?: string;
+  guest_email?: string;
+  guest_phone?: string;
+  special_requests?: string;
+  check_in_date?: string;
+  check_out_date?: string;
+  booking_items: BookingItemCreatePayload[];
 }
 
 export interface BookingResponse {
   id: string;
+  booking_reference: string;
   user_id: string;
-  listing_id: string;
-  travel_date: string;
-  travel_count: number;
-  unit_price_minor: number;
-  total_price_minor: number;
-  status: BookingStatus;
+  status: string;
+  payment_method: PaymentMethod;
+  payment_status: string;
+  total_amount: number;
+  currency: string;
   created_at: string;
+}
+
+export interface NightlyAvailability {
+  date: string;
+  available_units: number;
+  total_units: number;
+  booked_units: number;
+  blocked_units: number;
+  price: number | null;
+  status: string;
+}
+
+export interface ListingAvailabilityResponse {
+  listing_id: string;
+  start_date: string;
+  end_date: string;
+  nights: NightlyAvailability[];
+}
+
+export interface BookingReceiptRequest {
+  receipt_reference: string;
+  notes?: string;
 }
 
 export interface PackageItineraryDay {
@@ -566,4 +602,59 @@ export interface BookingConfirmationPreview {
   };
   nextSteps: string[];
   importantNotes: string[];
+}
+
+export interface StayAmenityResponse {
+  id: string;
+  name: string;
+  value: boolean | string | number | any[] | Record<string, any> | null;
+  category: string | null;
+  valueType: string;
+}
+
+export interface StayRoomUnitResponse {
+  id: string;
+  roomNumber: string;
+  floor: string | null;
+  roomName: string | null;
+  status: string;
+}
+
+export interface StayRoomTypeResponse {
+  id: string;
+  name: string;
+  description: string | null;
+  size: string | null;
+  sizeUnit: string | null;
+  maxGuests: string | null;
+  basePrice: number | null;
+  currency: string;
+  bedConfiguration: Record<string, any>;
+  bathroom: Record<string, any>;
+  discounts: any[];
+  roomUnits: StayRoomUnitResponse[];
+}
+
+export interface StayPropertyResponse {
+  id: string;
+  vendorId: string;
+  listingId: string | null;
+  name: string;
+  propertyType: string;
+  description: string | null;
+  address: string | null;
+  city: string | null;
+  district: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  status: string;
+  applicationNote: string | null;
+  contact: Record<string, any>;
+  policies: Record<string, any>;
+  media: any[];
+  metadata: Record<string, any>;
+  amenities: StayAmenityResponse[];
+  roomTypes: StayRoomTypeResponse[];
+  createdAt: string;
+  updatedAt: string;
 }

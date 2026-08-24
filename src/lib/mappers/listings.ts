@@ -6,6 +6,7 @@ import type {
   ListingType,
   ListingVariantResponse,
   MediaGalleryItem,
+  StayPropertyResponse,
 } from "@/lib/api/types";
 
 export interface ListingDetailFact {
@@ -66,6 +67,11 @@ export interface UiHotelRoomOption {
   price: number;
   currency: CurrencyCode;
   isRecommended: boolean;
+  bedConfiguration?: Record<string, any>;
+  bathroom?: Record<string, any>;
+  size?: string | null;
+  sizeUnit?: string | null;
+  maxGuests?: string | null;
 }
 
 export interface UiSafariOption {
@@ -1224,24 +1230,59 @@ export function getListingPlaceholderImage(type: ListingType): string {
   }
 }
 
-export function getHotelRoomOptions(listing: ListingResponse): UiHotelRoomOption[] {
+export function getHotelRoomOptions(
+  listing: ListingResponse,
+  stayProperty?: StayPropertyResponse
+): UiHotelRoomOption[] {
   const variants = Array.isArray(listing.variants) ? listing.variants : [];
 
-  return variants
-    .filter((variant) => variant.pricing)
-    .sort((left, right) => {
-      if (left.is_default !== right.is_default) return left.is_default ? -1 : 1;
-      return (left.pricing?.amount ?? Number.MAX_SAFE_INTEGER) - (right.pricing?.amount ?? Number.MAX_SAFE_INTEGER);
-    })
-    .map((variant) => ({
-      id: variant.id,
-      name: variant.name,
-      occupancyLabel: formatRangeLabel(variant.capacity_min, variant.capacity_max),
-      bookingLabel: formatBookingUnitLabel(variant.booking_unit),
-      price: variant.pricing?.amount ?? 0,
-      currency: variant.pricing?.currency ?? listing.base_currency,
-      isRecommended: variant.is_default,
-    }));
+  if (variants.length > 0) {
+    return variants
+      .filter((variant) => variant.pricing)
+      .sort((left, right) => {
+        if (left.is_default !== right.is_default) return left.is_default ? -1 : 1;
+        return (left.pricing?.amount ?? Number.MAX_SAFE_INTEGER) - (right.pricing?.amount ?? Number.MAX_SAFE_INTEGER);
+      })
+      .map((variant) => {
+        // Find matching room type in stayProperty, if available
+        const roomType = stayProperty?.roomTypes?.find((rt) => rt.name === variant.name);
+        const displayName = !variant.name || variant.name === "BedRoom" || variant.name === "Bedroom" ? "Standard Room" : variant.name;
+
+        return {
+          id: variant.id,
+          name: displayName,
+          occupancyLabel: formatRangeLabel(variant.capacity_min, variant.capacity_max),
+          bookingLabel: formatBookingUnitLabel(variant.booking_unit),
+          price: variant.pricing?.amount ?? 0,
+          currency: variant.pricing?.currency ?? listing.base_currency,
+          isRecommended: variant.is_default,
+          bedConfiguration: roomType?.bedConfiguration,
+          bathroom: roomType?.bathroom,
+          size: roomType?.size,
+          sizeUnit: roomType?.sizeUnit,
+          maxGuests: roomType?.maxGuests,
+        };
+      });
+  }
+
+  const roomTypes = Array.isArray(stayProperty?.roomTypes) ? stayProperty.roomTypes : [];
+  return roomTypes.map((rt, index) => {
+    const displayName = !rt.name || rt.name === "BedRoom" || rt.name === "Bedroom" ? "Standard Room" : rt.name;
+    return {
+      id: rt.id || `rt_${index}`,
+      name: displayName,
+      occupancyLabel: rt.maxGuests ? `Up to ${rt.maxGuests} Guests` : "Per room",
+      bookingLabel: "Per Night",
+      price: typeof rt.basePrice === "number" ? rt.basePrice : Number(rt.basePrice) || 0,
+      currency: rt.currency || listing.base_currency || "USD",
+      isRecommended: index === 0,
+      bedConfiguration: rt.bedConfiguration,
+      bathroom: rt.bathroom,
+      size: rt.size,
+      sizeUnit: rt.sizeUnit,
+      maxGuests: rt.maxGuests,
+    };
+  });
 }
 
 export function getSafariOptions(listing: ListingResponse): UiSafariOption[] {

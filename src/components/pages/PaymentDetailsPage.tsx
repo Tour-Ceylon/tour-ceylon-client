@@ -18,6 +18,7 @@ export function PaymentDetailsPage() {
 
   const [transportDraft, setTransportDraft] = useState<any>(null);
   const [contactDetails, setContactDetails] = useState<any>(null);
+  const [paymentMethod, setPaymentMethod] = useState<"pay_at_property" | "bank_transfer">("pay_at_property");
   const [isLoaded, setIsLoaded] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -326,24 +327,45 @@ Additional Context: ${contactDetails.specialRequests || "None"}
 
             {/* Payment Section */}
             <div>
-              <h3 className="text-lg font-black text-slate-900 tracking-tight mb-4">Payment Information</h3>
+              <h3 className="text-lg font-black text-slate-900 tracking-tight mb-4">Payment Method Selection</h3>
               
-              {typeParam === "transport" ? (
-                <div className="bg-emerald-50 border border-emerald-100 rounded-2xl p-6 flex items-start gap-4">
-                  <div className="p-3 bg-emerald-100 text-emerald-600 rounded-xl shrink-0 mt-0.5">
-                    <Clock className="w-6 h-6" />
+              <div className="grid sm:grid-cols-2 gap-4 mb-4">
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("pay_at_property")}
+                  className={`p-4 rounded-2xl border-2 text-left transition-all ${
+                    paymentMethod === "pay_at_property"
+                      ? "border-[#051f36] bg-[#051f36]/[0.02]"
+                      : "border-slate-200 hover:border-slate-300"
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="font-bold text-slate-900 text-sm">Pay at Property</span>
+                    <span className={`w-4 h-4 rounded-full border-2 ${
+                      paymentMethod === "pay_at_property" ? "border-[#051f36] bg-[#051f36]" : "border-slate-300"
+                    }`} />
                   </div>
-                  <div>
-                    <h4 className="text-sm font-black text-slate-900 uppercase tracking-wide">No Online Payment Required</h4>
-                    <p className="text-xs text-slate-600 font-medium leading-relaxed mt-1">Your request will be checked for route details and driver availability. Once confirmed (typically in 15 minutes), our staff will send driver contact cards. You can pay cash or card directly to the driver upon reaching your destination.</p>
+                  <p className="text-xs text-slate-500 font-medium">Pay cash or card upon check-in at property. Instant reservation confirmation.</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setPaymentMethod("bank_transfer")}
+                  className={`p-4 rounded-2xl border-2 text-left transition-all ${
+                    paymentMethod === "bank_transfer"
+                      ? "border-[#051f36] bg-[#051f36]/[0.02]"
+                      : "border-slate-200 hover:border-slate-300"
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="font-bold text-slate-900 text-sm">Bank Transfer</span>
+                    <span className={`w-4 h-4 rounded-full border-2 ${
+                      paymentMethod === "bank_transfer" ? "border-[#051f36] bg-[#051f36]" : "border-slate-300"
+                    }`} />
                   </div>
-                </div>
-              ) : (
-                <div className="bg-slate-50 border border-slate-200 rounded-2xl p-6 flex flex-col items-center justify-center text-center space-y-3">
-                  <CreditCard className="w-8 h-8 text-slate-400" />
-                  <p className="text-sm text-slate-600 font-medium">Standard bookings may require a deposit after inquiry confirmation. Submit the request now to secure your spot.</p>
-                </div>
-              )}
+                  <p className="text-xs text-slate-500 font-medium">Transfer funds to bank account within 24 hours. Submit receipt to verify.</p>
+                </button>
+              </div>
             </div>
             
             {submitError && (

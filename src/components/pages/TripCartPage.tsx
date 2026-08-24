@@ -7,10 +7,7 @@ import { Stepper } from "@/components/Stepper";
 import { SortableCartItem } from "@/components/SortableCartItem";
 import { ArrowRight, Briefcase } from "lucide-react";
 import { useAuth } from "@clerk/nextjs";
-<<<<<<< Updated upstream
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
-=======
->>>>>>> Stashed changes
 import {
   DndContext,
   closestCenter,
@@ -50,11 +47,7 @@ export function TripCartPage() {
   const handleContinueToCheckout = () => {
     if (!isLoaded) return;
     if (!isSignedIn) {
-<<<<<<< Updated upstream
       openAuthModal({ mode: 'sign-in' });
-=======
-      router.push("/sign-in?redirect_url=/checkout");
->>>>>>> Stashed changes
       return;
     }
     router.push("/checkout");

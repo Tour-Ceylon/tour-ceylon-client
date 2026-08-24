@@ -23,8 +23,8 @@ function getFirstClerkErrorCode(error: unknown): string | undefined {
 export function AuthModal() {
   const { isOpen, mode, closeAuthModal, openAuthModal } = useAuthModal();
   const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
-  const { signIn, isLoaded: isSignInLoaded } = useSignIn();
-  const { signUp, isLoaded: isSignUpLoaded } = useSignUp();
+  const { signIn } = useSignIn() as any;
+  const { signUp } = useSignUp() as any;
   const { setActive } = useClerk();
   const { setBackendUserId } = useTrip();
 
@@ -108,7 +108,7 @@ export function AuthModal() {
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!isSignInLoaded || !signIn) return;
+    if (!signIn) return;
 
     setIsSubmitting(true);
     try {
@@ -117,7 +117,7 @@ export function AuthModal() {
         password,
       });
 
-      if (result.status === "complete") {
+      if ((result as any).status === "complete") {
         await finalizeClientSignIn({
           fallbackTo: "/",
           routerReplace: () => {},
@@ -147,7 +147,7 @@ export function AuthModal() {
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!isSignUpLoaded || !signUp) return;
+    if (!signUp) return;
 
     if (password !== confirmPassword) {
       setErrorMessage("Passwords do not match.");
@@ -188,15 +188,17 @@ export function AuthModal() {
     e.preventDefault();
     setErrorMessage(null);
 
-    if (!isSignUpLoaded || !signUp) return;
+    if (!signUp) return;
 
     setIsSubmitting(true);
     try {
-      const result = await signUp.verifications.attemptEmailAddress({
+      const result = await (signUp.verifications as any).attemptEmailAddress?.({
+        code: verificationCode,
+      }) || await (signUp as any).attemptEmailAddressVerification({
         code: verificationCode,
       });
 
-      if (result.status === "complete") {
+      if ((result as any).status === "complete") {
         await finalizeClientSignUp({
           fallbackTo: "/",
           routerReplace: () => {},

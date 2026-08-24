@@ -28,12 +28,14 @@ import {
   getListingAddOnsByListing,
   getListingById,
   getReviewMetricsByListing,
+  getStayPropertyByListingId,
 } from "@/lib/api/services";
 import type {
   GuestReviewResponse,
   ListingAddOnResponse,
   ListingResponse,
   ReviewMetricResponse,
+  StayPropertyResponse,
 } from "@/lib/api/types";
 import {
   formatCurrency,
@@ -62,6 +64,7 @@ export function DetailPage() {
   const [reviews, setReviews] = useState<GuestReviewResponse[]>([]);
   const [metrics, setMetrics] = useState<ReviewMetricResponse[]>([]);
   const [addOns, setAddOns] = useState<ListingAddOnResponse[]>([]);
+  const [stayProperty, setStayProperty] = useState<StayPropertyResponse | null>(null);
   const [selectedMediaId, setSelectedMediaId] = useState<string | null>(null);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -88,6 +91,15 @@ export function DetailPage() {
         setReviews(reviewsResult.status === "fulfilled" ? reviewsResult.value : []);
         setMetrics(metricsResult.status === "fulfilled" ? metricsResult.value : []);
         setAddOns(addOnsResult.status === "fulfilled" ? addOnsResult.value : []);
+
+        if (baseListing.listing_type === "hotel") {
+          try {
+            const propertyResult = await getStayPropertyByListingId(id);
+            setStayProperty(propertyResult);
+          } catch (e) {
+            console.error("Failed to load stay property details", e);
+          }
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load listing");
         setListing(null);
@@ -109,8 +121,8 @@ export function DetailPage() {
     [listing]
   );
   const hotelRoomOptions = useMemo(
-    () => (listing?.listing_type === "hotel" ? getHotelRoomOptions(listing) : []),
-    [listing]
+    () => (listing?.listing_type === "hotel" ? getHotelRoomOptions(listing, stayProperty ?? undefined) : []),
+    [listing, stayProperty]
   );
   const safariOptions = useMemo(
     () => (listing?.listing_type === "safari" ? getSafariOptions(listing) : []),
