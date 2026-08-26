@@ -113,10 +113,45 @@ export function TripCartPage() {
             </DndContext>
           </div>
 
-          {/* Right: Summary */}
+          {/* Right: Itemized Booking Summary */}
           <div>
             <div className="sticky top-24 bg-white rounded-[2rem] border border-border/60 p-8 space-y-6 shadow-sm">
-              <h3 className="text-lg font-black tracking-tight">Booking Summary</h3>
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-black tracking-tight">Booking Summary</h3>
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary">
+                  {cart.length} {cart.length === 1 ? "Item" : "Items"}
+                </span>
+              </div>
+
+              {/* Itemized Room & Reservation Details List */}
+              <div className="space-y-3 pt-1 border-b border-border/40 pb-4">
+                <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">
+                  Itemized Details
+                </h4>
+                <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                  {cart.map((item) => (
+                    <div key={item.id} className="flex items-start justify-between gap-3 text-[12px] p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold text-foreground truncate">{item.title}</p>
+                        <p className="text-[10px] text-muted-foreground font-medium truncate">
+                          {item.variantName || (item.type === "hotel" || item.type === "stay" ? "Standard Room Option" : item.location)}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="font-extrabold text-primary">
+                          {formatCurrency(item.price, item.baseCurrency)}
+                        </p>
+                        <button
+                          onClick={() => removeFromCart(item.id)}
+                          className="text-[10px] text-rose-500 hover:underline mt-0.5 inline-block"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
 
               <div className="space-y-3 text-foreground/80 font-medium" style={{ fontSize: "0.875rem" }}>
                 <div className="flex justify-between">

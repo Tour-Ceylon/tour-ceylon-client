@@ -125,6 +125,34 @@ export async function getListingAvailability(
   );
 }
 
+export async function checkStayAvailability(
+  propertyId: string,
+  checkInDate: string,
+  checkOutDate: string,
+  guests: number = 1
+): Promise<{
+  propertyId: string;
+  checkInDate: string;
+  checkOutDate: string;
+  roomTypes: {
+    roomTypeId: string;
+    roomTypeName: string;
+    availableCount: number;
+    totalPrice: number;
+  }[];
+}> {
+  return apiRequest(`/stays/availability`, {
+    method: "POST",
+    requiresAuth: false,
+    body: JSON.stringify({
+      propertyId,
+      checkInDate,
+      checkOutDate,
+      guests,
+    }),
+  });
+}
+
 export async function submitBookingReceipt(
   bookingId: string,
   payload: BookingReceiptRequest
