@@ -1287,7 +1287,7 @@ export function getHotelRoomOptions(
         occupancyLabel: rt.maxGuests ? `Up to ${rt.maxGuests} Guests` : "Per room",
         bookingLabel: "Per Night",
         price: typeof rt.basePrice === "number" ? rt.basePrice : Number(rt.basePrice) || 0,
-        currency: rt.currency || listing.base_currency || "USD",
+        currency: (rt.currency || listing.base_currency || "USD") as CurrencyCode,
         isRecommended: index === 0,
         bedConfiguration: rt.bedConfiguration,
         bathroom: rt.bathroom,

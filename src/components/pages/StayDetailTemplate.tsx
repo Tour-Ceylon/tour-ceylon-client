@@ -86,8 +86,15 @@ export function StayDetailTemplate({
   const { addToCart, removeFromCart, cart, addToShortlist, removeFromShortlist, shortlist } = useTrip();
 
   const [activePhotoTab, setActivePhotoTab] = useState<string>("all");
-  const [checkInDate, setCheckInDate] = useState<string>("2026-05-20");
-  const [checkOutDate, setCheckOutDate] = useState<string>("2026-05-25");
+  const [checkInDate, setCheckInDate] = useState<string>(() => {
+    const today = new Date();
+    return today.toISOString().slice(0, 10);
+  });
+  const [checkOutDate, setCheckOutDate] = useState<string>(() => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    return tomorrow.toISOString().slice(0, 10);
+  });
   const [availabilityData, setAvailabilityData] = useState<ListingAvailabilityResponse | null>(null);
   const [checkingAvailability, setCheckingAvailability] = useState<boolean>(false);
 
@@ -100,11 +107,6 @@ export function StayDetailTemplate({
       .finally(() => setCheckingAvailability(false));
   }, [listing.id, checkInDate, checkOutDate]);
 
-  const isSoldOutForSelectedDates = useMemo(() => {
-    if (!availabilityData || !availabilityData.nights || availabilityData.nights.length === 0) return false;
-    return availabilityData.nights.some((n) => n.available_units <= 0 || n.status === "SOLD_OUT");
-  }, [availabilityData]);
-
   const tripItem = useMemo(
     () => listingToTripItem(listing, getSelectedVariant(listing, selectedVariantId)),
     [listing, selectedVariantId]
@@ -114,17 +116,47 @@ export function StayDetailTemplate({
   const [roomAvailabilityMap, setRoomAvailabilityMap] = useState<Record<string, number>>({});
   const [hasLoadedAvailability, setHasLoadedAvailability] = useState(false);
 
+  const allRoomsSoldOut = useMemo(() => {
+    if (!hasLoadedAvailability) return false;
+    if (hotelRoomOptions.length === 0) return false;
+    return hotelRoomOptions.every((opt) => {
+      const realAvail =
+        roomAvailabilityMap[opt.name.toLowerCase().trim()] ??
+        roomAvailabilityMap[cleanRoomTypeName(opt.name).toLowerCase().trim()] ??
+        roomAvailabilityMap[opt.id];
+      const maxCap = typeof realAvail === "number" ? realAvail : (opt.count || 1);
+      return maxCap === 0;
+    });
+  }, [hasLoadedAvailability, hotelRoomOptions, roomAvailabilityMap]);
+
+  const isSoldOutForSelectedDates = useMemo(() => {
+    if (!hasLoadedAvailability) return false;
+    return allRoomsSoldOut;
+  }, [hasLoadedAvailability, allRoomsSoldOut]);
+
   useEffect(() => {
     if (!listing.id || !checkInDate || !checkOutDate) return;
+
+    let effectiveCheckOut = checkOutDate;
+    if (checkOutDate <= checkInDate) {
+      const nextDay = new Date(checkInDate);
+      nextDay.setDate(nextDay.getDate() + 1);
+      effectiveCheckOut = nextDay.toISOString().slice(0, 10);
+    }
+
     setHasLoadedAvailability(false);
-    checkStayAvailability(listing.id, checkInDate, checkOutDate)
+    checkStayAvailability(listing.id, checkInDate, effectiveCheckOut)
       .then((res) => {
         const map: Record<string, number> = {};
         if (res && Array.isArray(res.roomTypes)) {
           res.roomTypes.forEach((rt) => {
+            const rawKey = rt.roomTypeName.toLowerCase().trim();
             const cleanedKey = cleanRoomTypeName(rt.roomTypeName).toLowerCase().trim();
+            map[rawKey] = rt.availableCount;
             map[cleanedKey] = rt.availableCount;
-            map[rt.roomTypeId] = rt.availableCount;
+            if (rt.roomTypeId) {
+              map[rt.roomTypeId] = rt.availableCount;
+            }
           });
         }
         setRoomAvailabilityMap(map);
@@ -136,25 +168,21 @@ export function StayDetailTemplate({
       });
   }, [listing.id, checkInDate, checkOutDate]);
 
-  const allRoomsSoldOut = useMemo(() => {
-    if (!hasLoadedAvailability) return false;
-    return hotelRoomOptions.every((opt) => {
-      const realAvail = roomAvailabilityMap[opt.name.toLowerCase().trim()] ?? roomAvailabilityMap[opt.id];
-      const maxCap = typeof realAvail === "number" ? realAvail : 0;
-      return maxCap === 0;
-    });
-  }, [hasLoadedAvailability, hotelRoomOptions, roomAvailabilityMap]);
-
   const handleCheckInChange = (newInStr: string) => {
     setCheckInDate(newInStr);
-    if (checkOutDate < newInStr) {
-      setCheckOutDate(newInStr);
+    if (checkOutDate <= newInStr) {
+      const nextDay = new Date(newInStr);
+      nextDay.setDate(nextDay.getDate() + 1);
+      setCheckOutDate(nextDay.toISOString().slice(0, 10));
     }
   };
 
   const handleCheckOutChange = (newOutStr: string) => {
-    if (newOutStr < checkInDate) {
-      setCheckOutDate(checkInDate);
+    if (newOutStr <= checkInDate) {
+      const prevDay = new Date(newOutStr);
+      prevDay.setDate(prevDay.getDate() - 1);
+      setCheckInDate(prevDay.toISOString().slice(0, 10));
+      setCheckOutDate(newOutStr);
     } else {
       setCheckOutDate(newOutStr);
     }
@@ -461,7 +489,10 @@ export function StayDetailTemplate({
               <div className="space-y-4">
                 {hotelRoomOptions.map((option) => {
                   const listedCount = option.count ?? option.total_units ?? (option.memberIds?.length || 1);
-                  const realAvail = roomAvailabilityMap[option.name.toLowerCase().trim()] ?? roomAvailabilityMap[option.id];
+                  const realAvail =
+                    roomAvailabilityMap[option.name.toLowerCase().trim()] ??
+                    roomAvailabilityMap[cleanRoomTypeName(option.name).toLowerCase().trim()] ??
+                    roomAvailabilityMap[option.id];
                   const availableUnits = typeof realAvail === "number" ? realAvail : (hasLoadedAvailability ? 0 : listedCount);
                   const maxCap = Math.max(0, Math.min(listedCount, availableUnits));
                   const isSoldOut = maxCap === 0;

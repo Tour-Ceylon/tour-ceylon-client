@@ -80,7 +80,6 @@ export function SortableCartItem({ item, index, onRemove, onDateChange }: Sortab
 
   const handleDateSelect = (date: Date | undefined) => {
     if (date) {
-      setSelectedDate(date);
       if (onDateChange) {
         onDateChange(item.id, date);
       }

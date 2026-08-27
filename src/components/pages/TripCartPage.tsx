@@ -134,7 +134,7 @@ export function TripCartPage() {
                       <div className="flex-1 min-w-0">
                         <p className="font-bold text-foreground truncate">{item.title}</p>
                         <p className="text-[10px] text-muted-foreground font-medium truncate">
-                          {item.variantName || (item.type === "hotel" || item.type === "stay" ? "Standard Room Option" : item.location)}
+                          {item.variantName || ((item.type as string) === "hotel" || item.type === "stay" ? "Standard Room Option" : item.location)}
                         </p>
                       </div>
                       <div className="text-right shrink-0">
