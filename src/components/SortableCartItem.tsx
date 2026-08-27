@@ -2,16 +2,12 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { useRouter } from "next/navigation";
 import { TripItem } from "@/context/TripContext";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { PolicyChips } from "@/components/PolicyChips";
 import { Trash2, Edit, CalendarDays, GripVertical } from "lucide-react";
-import { useEffect, useState } from "react";
-import { DateRange } from "react-day-picker";
-import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { format } from "date-fns";
-import { getListingAvailability } from "@/lib/api/services";
+import { useState } from "react";
 
 interface SortableCartItemProps {
   item: TripItem;
@@ -20,42 +16,10 @@ interface SortableCartItemProps {
   onDateChange?: (id: string, date: Date) => void;
 }
 
-export function SortableCartItem({ item, index, onRemove, onDateChange }: SortableCartItemProps) {
+export function SortableCartItem({ item, index, onRemove }: SortableCartItemProps) {
+  const router = useRouter();
   const [confirmRemove, setConfirmRemove] = useState(false);
-  const [dateRange, setDateRange] = useState<DateRange | undefined>(() => {
-    if (item.travelDate) {
-      const from = new Date(item.travelDate);
-      const to = new Date(from);
-      to.setDate(to.getDate() + 3);
-      return { from, to };
-    }
-    return undefined;
-  });
-  const [soldOutDates, setSoldOutDates] = useState<Set<string>>(new Set());
-  const [isCalendarOpen, setIsCalendarOpen] = useState(false);
 
-  useEffect(() => {
-    if (!item.id) return;
-    const now = new Date();
-    const future = new Date();
-    future.setDate(future.getDate() + 90);
-    const startStr = now.toISOString().slice(0, 10);
-    const endStr = future.toISOString().slice(0, 10);
-
-    getListingAvailability(item.id, startStr, endStr)
-      .then((res) => {
-        if (res && res.nights) {
-          const disabled = new Set<string>();
-          for (const night of res.nights) {
-            if (night.available_units <= 0 || night.status === "SOLD_OUT") {
-              disabled.add(String(night.date).slice(0, 10));
-            }
-          }
-          setSoldOutDates(disabled);
-        }
-      })
-      .catch(() => {});
-  }, [item.id]);
   const {
     attributes,
     listeners,
@@ -78,14 +42,7 @@ export function SortableCartItem({ item, index, onRemove, onDateChange }: Sortab
     setConfirmRemove(false);
   };
 
-  const handleDateSelect = (date: Date | undefined) => {
-    if (date) {
-      if (onDateChange) {
-        onDateChange(item.id, date);
-      }
-      setIsCalendarOpen(false);
-    }
-  };
+  const targetListingId = item.listingId || item.id;
 
   return (
     <div 
@@ -126,52 +83,23 @@ export function SortableCartItem({ item, index, onRemove, onDateChange }: Sortab
             <PolicyChips items={item.cancellation ? [item.cancellation] : ["Free cancellation"]} />
           </div>
 
-          <div className="flex gap-3 mt-3">
-            <button className="flex items-center gap-1 text-muted-foreground hover:text-foreground" style={{ fontSize: "0.75rem" }}>
+          <div className="flex items-center gap-4 mt-3">
+            <button
+              onClick={() => router.push(`/detail/${targetListingId}`)}
+              className="flex items-center gap-1 text-muted-foreground hover:text-foreground font-medium"
+              style={{ fontSize: "0.75rem" }}
+            >
               <Edit className="w-3.5 h-3.5" /> Edit
             </button>
             
-            <Popover open={isCalendarOpen} onOpenChange={setIsCalendarOpen}>
-              <PopoverTrigger asChild>
-                <button className="flex items-center gap-1 font-semibold text-primary hover:underline" style={{ fontSize: "0.75rem" }}>
-                  <CalendarDays className="w-3.5 h-3.5 text-primary" />
-                  {dateRange?.from ? (
-                    dateRange.to ? (
-                      `${format(dateRange.from, "MMM d")} - ${format(dateRange.to, "MMM d, yyyy")}`
-                    ) : (
-                      format(dateRange.from, "MMM d, yyyy")
-                    )
-                  ) : (
-                    "Select Dates"
-                  )}
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-3" align="start">
-                <Calendar
-                  mode="range"
-                  selected={dateRange}
-                  onSelect={(range) => {
-                    setDateRange(range);
-                    if (range?.from && onDateChange) {
-                      onDateChange(item.id, range.from);
-                    }
-                  }}
-                  disabled={(date) => {
-                    const today = new Date();
-                    today.setHours(0, 0, 0, 0);
-                    if (date < today) return true;
-                    // Check if date is in disabledDates set
-                    const isoDate = date.toISOString().slice(0, 10);
-                    return soldOutDates.has(isoDate);
-                  }}
-                  initialFocus
-                />
-              </PopoverContent>
-            </Popover>
+            <div className="flex items-center gap-1.5 font-bold text-slate-800" style={{ fontSize: "0.75rem" }}>
+              <CalendarDays className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span>{item.travelDate || "Dates Selected"}</span>
+            </div>
 
             <button
               onClick={() => setConfirmRemove(true)}
-              className="flex items-center gap-1 text-muted-foreground hover:text-destructive"
+              className="flex items-center gap-1 text-muted-foreground hover:text-destructive font-medium ml-auto"
               style={{ fontSize: "0.75rem" }}
             >
               <Trash2 className="w-3.5 h-3.5" /> Remove

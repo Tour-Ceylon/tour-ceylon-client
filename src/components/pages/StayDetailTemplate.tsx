@@ -883,14 +883,19 @@ export function StayDetailTemplate({
                   disabled={allRoomsSoldOut || selectedRoomsSummary.length === 0}
                   onClick={() => {
                     if (!tripItem || allRoomsSoldOut) return;
+                    const formattedTravelDate = checkInDate && checkOutDate ? `${checkInDate} to ${checkOutDate}` : checkInDate;
                     const itemWithMultiRooms = {
                       ...tripItem,
                       variantName: roomOptionLabel,
                       price: totalCalculatedPrice,
-                      travelDate: checkInDate,
+                      travelDate: formattedTravelDate,
                     };
-                    if (inCart) removeFromCart(tripItem.id);
-                    else addToCart(itemWithMultiRooms);
+                    if (inCart) {
+                      removeFromCart(tripItem.id);
+                    } else {
+                      addToCart(itemWithMultiRooms);
+                      router.push("/cart");
+                    }
                   }}
                   className={cn(
                     "w-full h-12 rounded-lg flex items-center justify-center gap-2 font-bold transition-all shadow-md active:scale-[0.98]",

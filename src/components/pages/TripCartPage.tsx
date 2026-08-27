@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { formatCurrency } from "@/lib/mappers/listings";
+import { cn } from "@/components/ui/utils";
 import { Stepper } from "@/components/Stepper";
 import { SortableCartItem } from "@/components/SortableCartItem";
 import { ArrowRight, Briefcase } from "lucide-react";
@@ -187,14 +188,32 @@ export function TripCartPage() {
               <div className="pt-2">
                 <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-3 opacity-60">Cancellation Policies</h4>
                 <div className="space-y-2">
-                  {cart.map((item) => (
-                    <div key={item.id} className="flex items-center justify-between gap-2 border-b border-border/40 pb-2 last:border-0" style={{ fontSize: "0.75rem" }}>
-                      <span className="text-muted-foreground font-bold truncate max-w-[120px]">{item.title}</span>
-                      <span className="text-green-700 bg-green-50 px-2.5 py-1 rounded-lg font-bold text-[10px] uppercase tracking-wider whitespace-nowrap">
-                        {item.cancellation ?? "Free Cancellation"}
-                      </span>
-                    </div>
-                  ))}
+                  {cart.map((item) => {
+                    const rawPolicy = item.cancellation || "Free Cancellation";
+                    const isFree = rawPolicy.toLowerCase().includes("free cancellation");
+                    const summarized = rawPolicy.length > 30
+                      ? isFree
+                        ? "Free Cancellation"
+                        : "Standard Policy"
+                      : rawPolicy;
+
+                    return (
+                      <div key={item.id} className="flex items-center justify-between gap-2 border-b border-border/40 pb-2 last:border-0" style={{ fontSize: "0.75rem" }}>
+                        <span className="text-muted-foreground font-bold truncate max-w-[110px]">{item.title}</span>
+                        <span
+                          title={rawPolicy}
+                          className={cn(
+                            "px-2.5 py-1 rounded-lg font-bold text-[10px] uppercase tracking-wider truncate max-w-[160px] text-right border",
+                            isFree
+                              ? "text-emerald-700 bg-emerald-50 border-emerald-200/60"
+                              : "text-amber-700 bg-amber-50 border-amber-200/60"
+                          )}
+                        >
+                          {summarized}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 

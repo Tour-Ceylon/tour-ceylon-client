@@ -16,7 +16,8 @@ import {
   CheckCircle2,
   Navigation,
   Mountain,
-  Briefcase
+  Briefcase,
+  Calendar
 } from "lucide-react";
 import type { ListingResponse } from "@/lib/api/types";
 import { 
@@ -85,10 +86,10 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
 
   const handleAddToCart = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (inCart) {
-        removeFromCart(listing.id);
+    if (onClick) {
+      onClick();
     } else {
-        addToCart(listingToTripItem(listing));
+      window.location.href = `/detail/${listing.id}`;
     }
   };
 
@@ -235,18 +236,9 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
 
             <Button
               onClick={handleAddToCart}
-              className={cn(
-                "rounded-[10px] h-10 px-5 font-bold text-xs shadow-md transition-all active:scale-95 border-none",
-                inCart
-                  ? "bg-secondary text-primary hover:bg-secondary/80"
-                  : "bg-primary text-white hover:-translate-y-[2px] hover:shadow-[0_8px_24px_rgba(10,25,47,0.25)] hover:bg-[#112240]"
-              )}
+              className="rounded-[10px] h-10 px-5 font-bold text-xs shadow-md transition-all active:scale-95 border-none bg-primary text-white hover:-translate-y-[2px] hover:shadow-[0_8px_24px_rgba(10,25,47,0.25)] hover:bg-[#112240]"
             >
-              {inCart ? (
-                <span className="flex items-center gap-2"><Check className="w-4 h-4" /> IN TRIP</span>
-              ) : (
-                <span className="flex items-center gap-2"><Plus className="w-4 h-4" /> ADD TO TRIP</span>
-              )}
+              <span className="flex items-center gap-2"><Calendar className="w-4 h-4" /> SELECT DATES</span>
             </Button>
           </div>
         </div>
@@ -333,52 +325,39 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
         </div>
 
         {/* Pricing Section */}
-        <div className="flex items-end justify-between pt-5 border-t border-border/60 mt-auto">
-          <div className="flex flex-col">
-            <div className="flex items-baseline gap-1.5 mb-1">
-                {price > 0 ? (
-                    <>
-                        <span className="text-xl md:text-2xl font-black text-primary leading-none tracking-tighter">
-                            {currency === "USD" ? formatCurrency(price, "USD") : formatCurrencyLKR(price)}
-                        </span>
-                        {bookingUnit && (
-                            <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">
-                                / {formatBookingUnitHuman(bookingUnit)}
-                            </span>
-                        )}
-                    </>
-                ) : (
-                    <span className="text-base font-black text-muted-foreground uppercase tracking-widest opacity-60">Price on request</span>
+        <div className="flex items-center justify-between pt-4 border-t border-border/60 mt-auto gap-3">
+          <div className="flex flex-col min-w-0">
+            {price > 0 ? (
+              <>
+                <div className="flex items-baseline flex-wrap gap-1 leading-none">
+                  <span className="text-xl md:text-2xl font-black text-primary tracking-tighter">
+                    {currency === "USD" ? formatCurrency(price, "USD") : formatCurrencyLKR(price)}
+                  </span>
+                  {bookingUnit && (
+                    <span className="text-[10px] text-muted-foreground font-extrabold uppercase tracking-wider">
+                      / {formatBookingUnitHuman(bookingUnit)}
+                    </span>
+                  )}
+                </div>
+                {currency !== "USD" && (
+                  <span className="text-[10px] text-muted-foreground font-bold mt-1">
+                    approx. {formatCurrencyUSD(price)}
+                  </span>
                 )}
-            </div>
-            {price > 0 && currency !== "USD" && (
-                <span className="text-[11px] text-muted-foreground font-bold tracking-tight">
-                   approx. {formatCurrencyUSD(price)}
-                </span>
+              </>
+            ) : (
+              <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider opacity-60">Price on request</span>
             )}
           </div>
 
-          <div className="flex flex-col items-end gap-3">
-             <Button
-                onClick={handleAddToCart}
-                className={cn(
-                    "rounded-[10px] h-11 px-5 font-bold text-xs shadow-md transition-all active:scale-95 border-none",
-                    inCart 
-                        ? "bg-secondary text-primary hover:bg-secondary/80" 
-                        : "bg-primary text-white hover:-translate-y-[3px] hover:scale-[1.03] hover:shadow-[0_10px_32px_rgba(10,25,47,0.28)] hover:bg-[#112240]"
-                )}
-             >
-                {inCart ? (
-                    <span className="flex items-center gap-2">
-                        <Check className="w-4 h-4" /> IN TRIP
-                    </span>
-                ) : (
-                    <span className="flex items-center gap-2">
-                        <Plus className="w-4 h-4" /> ADD TO TRIP
-                    </span>
-                )}
-             </Button>
-          </div>
+          <Button
+            onClick={handleAddToCart}
+            className="rounded-xl h-10 px-4 font-extrabold text-[11px] uppercase tracking-wider shadow-md transition-all active:scale-95 border-none bg-primary text-white hover:bg-[#112240] shrink-0"
+          >
+            <span className="flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5" /> SELECT DATES
+            </span>
+          </Button>
         </div>
       </div>
     </div>
