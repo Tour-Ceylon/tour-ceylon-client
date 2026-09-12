@@ -62,8 +62,14 @@ export function ConfirmationPage() {
                 </p>
               </div>
               <div className="text-right">
-                <span className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
-                  {item.status}
+                <span
+                  className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                    item.status === "pay_at_property"
+                      ? "bg-emerald-100 text-emerald-700"
+                      : "bg-blue-100 text-blue-700"
+                  }`}
+                >
+                  {item.status === "pay_at_property" ? "Pay at Property" : "Pending Confirmation"}
                 </span>
                 <p style={{ fontSize: "0.8125rem", fontWeight: 600 }}>
                   ${(item.totalPriceMinor / 100).toFixed(2)}

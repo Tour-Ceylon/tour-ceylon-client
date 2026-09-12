@@ -54,6 +54,7 @@ import {
 } from "@/lib/mappers/listings";
 import { cn } from "@/components/ui/utils";
 import { StayDetailTemplate } from "./StayDetailTemplate";
+import { SafariDetailTemplate } from "./SafariDetailTemplate";
 export function DetailPage() {
   const params = useParams();
   const id = params?.id as string;
@@ -313,6 +314,22 @@ export function DetailPage() {
     );
   }
 
+  if (listing.listing_type === "safari") {
+    return (
+      <SafariDetailTemplate
+        listing={listing}
+        normalizedListing={normalizedListing}
+        reviews={reviews}
+        metrics={metrics}
+        addOns={addOns}
+        selectedVariantId={selectedVariantId}
+        setSelectedVariantId={setSelectedVariantId}
+        selectedMediaId={selectedMediaId}
+        setSelectedMediaId={setSelectedMediaId}
+      />
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#FAFAFA]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
@@ -523,9 +540,9 @@ export function DetailPage() {
 
                 <div className="space-y-4">
                     {/* hotel/safari/transfer/experience options using a unified styling */}
-                    {(((listing.listing_type as string) === "hotel" ? hotelRoomOptions : 
-                      listing.listing_type === "safari" ? safariOptions : 
-                      listing.listing_type === "transfer" ? transferOptions : experienceOptions) as any[]).map((option) => {
+                    {(((listing.listing_type as any) === "hotel" ? hotelRoomOptions : 
+                      (listing.listing_type as any) === "safari" ? safariOptions : 
+                      (listing.listing_type as any) === "transfer" ? transferOptions : experienceOptions) as any[]).map((option) => {
                         const isSelected = option.id === selectedVariantId;
                         return (
                           <button

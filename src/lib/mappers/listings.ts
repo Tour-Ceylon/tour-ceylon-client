@@ -1167,7 +1167,15 @@ function resolveListingPriceInfo(listing: ListingResponse): {
   price: number;
   currency: CurrencyCode;
 } {
-  if (listing.from_price) {
+  const lowestVariant = getLowestVariantPrice(listing.variants || []);
+  if (lowestVariant !== null && lowestVariant > 0) {
+    return {
+      price: lowestVariant,
+      currency: listing.from_price?.currency ?? listing.base_currency,
+    };
+  }
+
+  if (listing.from_price && listing.from_price.amount > 0) {
     return {
       price: listing.from_price.amount,
       currency: listing.from_price.currency ?? listing.base_currency,

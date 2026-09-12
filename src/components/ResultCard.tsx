@@ -71,7 +71,8 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
                     listing_type === "safari" ? "Safari" : 
                     listing_type === "transfer" ? "Transport" : "Experience";
 
-  const price = from_price?.amount ?? getLowestVariantPrice(variants) ?? 0;
+  const lowestVariantPrice = getLowestVariantPrice(variants);
+  const price = (lowestVariantPrice && lowestVariantPrice > 0) ? lowestVariantPrice : (from_price?.amount ?? 0);
   const currency = from_price?.currency ?? base_currency;
   const bookingUnit = from_price?.booking_unit ?? variants[0]?.booking_unit;
 

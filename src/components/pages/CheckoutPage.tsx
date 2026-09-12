@@ -18,6 +18,8 @@ export function CheckoutPage() {
     travelers,
     setBookingConfirmation,
   } = useTrip();
+  const [step, setStep] = useState<1 | 2>(1);
+  const [paymentPreference, setPaymentPreference] = useState<"pay_at_property" | "pay_now">("pay_at_property");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -43,15 +45,24 @@ export function CheckoutPage() {
     setForm((prev) => ({ ...prev, [field]: value }));
   };
 
+  const handleNextToPayment = () => {
+    if (!form.firstName || !form.lastName || !form.email || !form.phone || !form.nationality) {
+      setSubmitError("Please fill in all required fields including nationality.");
+      return;
+    }
+    setSubmitError(null);
+    setStep(2);
+  };
+
   const submitBookingInquiry = async () => {
     if (cart.length === 0) {
       setSubmitError("Your cart is empty.");
       return;
     }
 
-    // Basic form validation
     if (!form.firstName || !form.lastName || !form.email || !form.phone || !form.nationality) {
       setSubmitError("Please fill in all required fields including nationality.");
+      setStep(1);
       return;
     }
 
@@ -76,7 +87,9 @@ export function CheckoutPage() {
         nationality: form.nationality || "",
         emergencyContact: form.emergencyContact || undefined,
         numberOfTravelers: form.numberOfTravelers,
-        specialRequests: form.specialRequests || undefined,
+        specialRequests: form.specialRequests
+          ? `${form.specialRequests} | [Payment Preference: ${paymentPreference === "pay_at_property" ? "Pay at Property (Check-in)" : "Credit / Debit Card Payment"}]`
+          : `[Payment Preference: ${paymentPreference === "pay_at_property" ? "Pay at Property (Check-in)" : "Credit / Debit Card Payment"}]`,
         cartItems,
         subtotal,
         total,
@@ -90,7 +103,7 @@ export function CheckoutPage() {
           bookingId: inquiryResponse.id,
           listingId: item.listingId,
           title: item.title,
-          status: "pending_payment",
+          status: paymentPreference === "pay_at_property" ? "pay_at_property" : "pending_payment",
           totalPriceMinor: Math.round(item.price * item.travelCount * 100),
           travelDate: item.travelDate,
         })),
@@ -107,125 +120,193 @@ export function CheckoutPage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
-      <Stepper current={1} />
+      <Stepper current={step} />
 
       <div className="max-w-2xl mx-auto mt-8">
-        <h1 className="mb-2" style={{ fontSize: "1.5rem", fontWeight: 600 }}>
-          Traveler Information
-        </h1>
-        <p className="text-muted-foreground mb-8" style={{ fontSize: "0.9375rem" }}>
-          Please provide your details for the booking request
-        </p>
+        {step === 1 ? (
+          <>
+            <h1 className="mb-2" style={{ fontSize: "1.5rem", fontWeight: 600 }}>
+              Traveler Information
+            </h1>
+            <p className="text-muted-foreground mb-8" style={{ fontSize: "0.9375rem" }}>
+              Please provide your details for the booking request
+            </p>
 
-        <div className="bg-white rounded-2xl border border-border p-6 space-y-5">
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
-                First name <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={form.firstName}
-                onChange={(e) => handleChange("firstName", e.target.value)}
-                placeholder="As on passport"
-                className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
-              />
-            </div>
-            <div>
-              <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
-                Last name <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={form.lastName}
-                onChange={(e) => handleChange("lastName", e.target.value)}
-                placeholder="As on passport"
-                className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
-              />
-            </div>
-          </div>
+            <div className="bg-white rounded-2xl border border-border p-6 space-y-5">
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
+                    First name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={form.firstName}
+                    onChange={(e) => handleChange("firstName", e.target.value)}
+                    placeholder="As on passport"
+                    className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+                  />
+                </div>
+                <div>
+                  <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
+                    Last name <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={form.lastName}
+                    onChange={(e) => handleChange("lastName", e.target.value)}
+                    placeholder="As on passport"
+                    className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+                  />
+                </div>
+              </div>
 
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
-                Email address <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="email"
-                value={form.email}
-                onChange={(e) => handleChange("email", e.target.value)}
-                placeholder="you@example.com"
-                className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
-              />
-            </div>
-            <div>
-              <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
-                Phone number <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="tel"
-                value={form.phone}
-                onChange={(e) => handleChange("phone", e.target.value)}
-                placeholder="+1 234 567 8900"
-                className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
-              />
-            </div>
-          </div>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
+                    Email address <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="email"
+                    value={form.email}
+                    onChange={(e) => handleChange("email", e.target.value)}
+                    placeholder="you@example.com"
+                    className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+                  />
+                </div>
+                <div>
+                  <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
+                    Phone number <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    value={form.phone}
+                    onChange={(e) => handleChange("phone", e.target.value)}
+                    placeholder="+1 234 567 8900"
+                    className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+                  />
+                </div>
+              </div>
 
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
-                Nationality
-              </label>
-              <input
-                type="text"
-                value={form.nationality}
-                onChange={(e) => handleChange("nationality", e.target.value)}
-                placeholder="e.g., American, British"
-                className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
-              />
-            </div>
-            <div>
-              <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
-                Number of travelers
-              </label>
-              <input
-                type="number"
-                min="1"
-                max="20"
-                value={form.numberOfTravelers}
-                onChange={(e) => handleChange("numberOfTravelers", parseInt(e.target.value) || 1)}
-                className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
-              />
-            </div>
-          </div>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
+                    Nationality <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    value={form.nationality}
+                    onChange={(e) => handleChange("nationality", e.target.value)}
+                    placeholder="e.g., American, British"
+                    className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+                  />
+                </div>
+                <div>
+                  <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
+                    Number of travelers
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    max="20"
+                    value={form.numberOfTravelers}
+                    onChange={(e) => handleChange("numberOfTravelers", parseInt(e.target.value) || 1)}
+                    className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+                  />
+                </div>
+              </div>
 
-          <div>
-            <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
-              Emergency contact
-            </label>
-            <input
-              type="text"
-              value={form.emergencyContact}
-              onChange={(e) => handleChange("emergencyContact", e.target.value)}
-              placeholder="Name and phone number"
-              className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
-            />
-          </div>
+              <div>
+                <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
+                  Emergency contact
+                </label>
+                <input
+                  type="text"
+                  value={form.emergencyContact}
+                  onChange={(e) => handleChange("emergencyContact", e.target.value)}
+                  placeholder="Name and phone number"
+                  className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+                />
+              </div>
 
-          <div>
-            <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
-              Special requests or notes
-            </label>
-            <textarea
-              value={form.specialRequests}
-              onChange={(e) => handleChange("specialRequests", e.target.value)}
-              placeholder="Dietary requirements, accessibility needs, etc."
-              rows={3}
-              className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary resize-none"
-            />
-          </div>
-        </div>
+              <div>
+                <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
+                  Special requests or notes
+                </label>
+                <textarea
+                  value={form.specialRequests}
+                  onChange={(e) => handleChange("specialRequests", e.target.value)}
+                  placeholder="Dietary requirements, accessibility needs, etc."
+                  rows={3}
+                  className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary resize-none"
+                />
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <h1 className="mb-2" style={{ fontSize: "1.5rem", fontWeight: 600 }}>
+              Payment Method Option
+            </h1>
+            <p className="text-muted-foreground mb-8" style={{ fontSize: "0.9375rem" }}>
+              Select how you would like to handle payment for this booking
+            </p>
+
+            <div className="bg-white rounded-2xl border border-border p-6 space-y-4">
+              <label
+                onClick={() => setPaymentPreference("pay_at_property")}
+                className={`flex items-start gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                  paymentPreference === "pay_at_property"
+                    ? "border-primary bg-primary/5"
+                    : "border-border hover:border-border/80"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="paymentPreference"
+                  checked={paymentPreference === "pay_at_property"}
+                  onChange={() => setPaymentPreference("pay_at_property")}
+                  className="mt-1 size-4 accent-primary"
+                />
+                <div>
+                  <div className="font-semibold text-foreground flex items-center gap-2" style={{ fontSize: "0.9375rem" }}>
+                    🏨 Pay at Property
+                    <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600">
+                      Popular
+                    </span>
+                  </div>
+                  <p className="text-muted-foreground text-xs mt-1">
+                    Pay directly to the property upon check-in. Vendor will verify availability across all platforms and confirm your reservation.
+                  </p>
+                </div>
+              </label>
+
+              <label
+                onClick={() => setPaymentPreference("pay_now")}
+                className={`flex items-start gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                  paymentPreference === "pay_now"
+                    ? "border-primary bg-primary/5"
+                    : "border-border hover:border-border/80"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="paymentPreference"
+                  checked={paymentPreference === "pay_now"}
+                  onChange={() => setPaymentPreference("pay_now")}
+                  className="mt-1 size-4 accent-primary"
+                />
+                <div>
+                  <div className="font-semibold text-foreground flex items-center gap-2" style={{ fontSize: "0.9375rem" }}>
+                    💳 Pay Now (Credit / Debit Card)
+                  </div>
+                  <p className="text-muted-foreground text-xs mt-1">
+                    Pay securely online. Vendor will check live availability and confirm your room unit reservation.
+                  </p>
+                </div>
+              </label>
+            </div>
+          </>
+        )}
 
         {/* Pricing Summary */}
         <div className="bg-muted rounded-xl p-4 mt-6 space-y-2" style={{ fontSize: "0.875rem" }}>
@@ -266,25 +347,44 @@ export function CheckoutPage() {
         )}
 
         <div className="flex gap-3 mt-6">
-          <button
-            onClick={() => router.push("/cart")}
-            className="flex-1 py-3 rounded-xl border border-border hover:bg-muted flex items-center justify-center gap-2"
-          >
-            <ArrowLeft className="w-4 h-4" /> Back to cart
-          </button>
-          <button
-            onClick={submitBookingInquiry}
-            disabled={isSubmitting}
-            className={`flex-1 py-3.5 rounded-xl flex items-center justify-center gap-2 transition-colors ${
-              !isSubmitting
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted text-muted-foreground cursor-not-allowed"
-            }`}
-            style={{ fontWeight: 500 }}
-          >
-            <ShieldCheck className="w-4 h-4" />
-            {isSubmitting ? "Submitting request..." : "Submit booking request"}
-          </button>
+          {step === 1 ? (
+            <>
+              <button
+                onClick={() => router.push("/cart")}
+                className="flex-1 py-3 rounded-xl border border-border hover:bg-muted flex items-center justify-center gap-2"
+              >
+                <ArrowLeft className="w-4 h-4" /> Back to cart
+              </button>
+              <button
+                onClick={handleNextToPayment}
+                className="flex-1 py-3.5 rounded-xl bg-primary text-primary-foreground flex items-center justify-center gap-2 font-medium"
+              >
+                Next: Payment Option <ArrowRight className="w-4 h-4" />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                onClick={() => setStep(1)}
+                className="flex-1 py-3 rounded-xl border border-border hover:bg-muted flex items-center justify-center gap-2"
+              >
+                <ArrowLeft className="w-4 h-4" /> Back to Traveler Info
+              </button>
+              <button
+                onClick={submitBookingInquiry}
+                disabled={isSubmitting}
+                className={`flex-1 py-3.5 rounded-xl flex items-center justify-center gap-2 transition-colors ${
+                  !isSubmitting
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-muted-foreground cursor-not-allowed"
+                }`}
+                style={{ fontWeight: 500 }}
+              >
+                <ShieldCheck className="w-4 h-4" />
+                {isSubmitting ? "Submitting request..." : "Submit Booking Request"}
+              </button>
+            </>
+          )}
         </div>
       </div>
     </div>

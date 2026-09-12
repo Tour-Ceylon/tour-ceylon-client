@@ -11,6 +11,7 @@ export type BookingUnit =
   | "per_package";
 export type BookingStatus =
   | "pending_payment"
+  | "pay_at_property"
   | "confirmed"
   | "cancelled"
   | "completed";

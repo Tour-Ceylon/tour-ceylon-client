@@ -83,7 +83,7 @@ export function StayDetailTemplate({
   setSelectedMediaId,
 }: StayDetailTemplateProps) {
   const router = useRouter();
-  const { addToCart, removeFromCart, cart, addToShortlist, removeFromShortlist, shortlist } = useTrip();
+  const { addToCart, removeFromCart, cart, addToShortlist, removeFromShortlist, shortlist, setTravelers } = useTrip();
 
   const [activePhotoTab, setActivePhotoTab] = useState<string>("all");
   const [checkInDate, setCheckInDate] = useState<string>(() => {
@@ -221,6 +221,35 @@ export function StayDetailTemplate({
     return selectedRoomsSummary.map((item) => `${item.qty}x ${item.option.name}`).join(", ");
   }, [selectedRoomsSummary, selectedVariant]);
 
+  const calculatedMaxGuests = useMemo(() => {
+    if (selectedRoomsSummary.length === 0) return 2;
+    return selectedRoomsSummary.reduce(
+      (sum, item) => sum + (item.option.maxGuests || 2) * item.qty,
+      0
+    );
+  }, [selectedRoomsSummary]);
+
+  const minRoomPrice = useMemo(() => {
+    if (!hotelRoomOptions || hotelRoomOptions.length === 0) {
+      return normalizedListing.price;
+    }
+    const validPrices = hotelRoomOptions
+      .map((opt) => opt.price)
+      .filter((p) => typeof p === "number" && p > 0);
+    if (validPrices.length === 0) return normalizedListing.price;
+    return Math.min(...validPrices);
+  }, [hotelRoomOptions, normalizedListing.price]);
+
+  const [guestCount, setGuestCount] = useState<number>(2);
+  const [isGuestCountManuallySet, setIsGuestCountManuallySet] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!isGuestCountManuallySet && calculatedMaxGuests > 0) {
+      setGuestCount(calculatedMaxGuests);
+      setTravelers(calculatedMaxGuests);
+    }
+  }, [calculatedMaxGuests, isGuestCountManuallySet, setTravelers]);
+
   const activeMedia = useMemo(() => {
     if (!normalizedListing) return null;
     if (normalizedListing.mediaGallery.length === 0) return null;
@@ -344,7 +373,7 @@ export function StayDetailTemplate({
             <div className="flex flex-col items-end gap-2 text-right">
               <div className="text-sm text-slate-500 font-medium">Price starts from</div>
               <div className="text-3xl font-extrabold text-[#051f36]">
-                {formatCurrency(normalizedListing.price, normalizedListing.baseCurrency)}
+                {formatCurrency(minRoomPrice, normalizedListing.baseCurrency)}
               </div>
               <button
                 onClick={() => {
@@ -872,8 +901,45 @@ export function StayDetailTemplate({
                 </div>
                 <div className="flex justify-between items-center">
                   <div className="text-sm font-bold text-slate-900">Guests</div>
-                  <div className="text-sm font-medium text-slate-600">
-                    2 Adults, 0 Children
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsGuestCountManuallySet(true);
+                        const next = Math.max(1, guestCount - 1);
+                        setGuestCount(next);
+                        setTravelers(next);
+                      }}
+                      className="w-6 h-6 rounded bg-slate-200 text-slate-700 font-bold hover:bg-slate-300 text-xs flex items-center justify-center transition active:scale-95"
+                    >
+                      -
+                    </button>
+                    <input
+                      type="number"
+                      min={1}
+                      value={guestCount}
+                      onChange={(e) => {
+                        setIsGuestCountManuallySet(true);
+                        const val = parseInt(e.target.value, 10);
+                        const next = isNaN(val) || val < 1 ? 1 : val;
+                        setGuestCount(next);
+                        setTravelers(next);
+                      }}
+                      className="w-12 h-6 text-center text-xs font-bold text-[#051f36] bg-white border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-[#051f36]"
+                    />
+                    <span className="text-xs font-bold text-slate-600">Guest{guestCount !== 1 ? "s" : ""}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsGuestCountManuallySet(true);
+                        const next = guestCount + 1;
+                        setGuestCount(next);
+                        setTravelers(next);
+                      }}
+                      className="w-6 h-6 rounded bg-slate-200 text-slate-700 font-bold hover:bg-slate-300 text-xs flex items-center justify-center transition active:scale-95"
+                    >
+                      +
+                    </button>
                   </div>
                 </div>
               </div>
@@ -884,11 +950,14 @@ export function StayDetailTemplate({
                   onClick={() => {
                     if (!tripItem || allRoomsSoldOut) return;
                     const formattedTravelDate = checkInDate && checkOutDate ? `${checkInDate} to ${checkOutDate}` : checkInDate;
+                    const totalSelectedRooms = selectedRoomsSummary.reduce((sum, item) => sum + item.qty, 0);
                     const itemWithMultiRooms = {
                       ...tripItem,
                       variantName: roomOptionLabel,
                       price: totalCalculatedPrice,
                       travelDate: formattedTravelDate,
+                      travelCount: Math.max(1, totalSelectedRooms),
+                      passengers: guestCount,
                     };
                     if (inCart) {
                       removeFromCart(tripItem.id);
