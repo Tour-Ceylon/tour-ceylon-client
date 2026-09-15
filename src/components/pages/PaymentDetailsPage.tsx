@@ -120,14 +120,20 @@ Additional Context: ${contactDetails.specialRequests || "None"}
           return;
         }
 
-        const cartItems = cart.map((item) => ({
-          listingId: item.listingId || item.id,
-          title: item.title,
-          travelDate: item.travelDate || `${dates.start}T09:00:00`,
-          travelCount: item.travelCount || travelers || 1,
-          price: item.price,
-          baseCurrency: item.baseCurrency,
-        }));
+        const cartItems = cart.map((item) => {
+          const rawDate = item.travelDate || `${dates.start}T09:00:00`;
+          const endDate = (item as any).checkOutDate || (item as any).travelDateEnd || (rawDate.includes(" to ") ? rawDate.split(" to ")[1].trim() : undefined);
+          return {
+            listingId: item.listingId || item.id,
+            title: item.title,
+            travelDate: rawDate,
+            travelDateEnd: endDate,
+            travelDateRaw: rawDate,
+            travelCount: item.travelCount || travelers || 1,
+            price: item.price,
+            baseCurrency: item.baseCurrency,
+          };
+        });
 
         const inquiryResponse = await createBookingInquiry({
           firstName: contactDetails.firstName,

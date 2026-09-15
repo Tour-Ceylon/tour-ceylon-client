@@ -956,6 +956,10 @@ export function StayDetailTemplate({
                       variantName: roomOptionLabel,
                       price: totalCalculatedPrice,
                       travelDate: formattedTravelDate,
+                      travelDateEnd: checkOutDate,
+                      travelDateRaw: formattedTravelDate,
+                      checkInDate,
+                      checkOutDate,
                       travelCount: Math.max(1, totalSelectedRooms),
                       passengers: guestCount,
                     };
