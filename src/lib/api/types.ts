@@ -488,6 +488,12 @@ export interface BookingInquiryRequest {
     travelCount: number;
     price: number;
     baseCurrency: string;
+    selectedRooms?: Array<{
+      roomId: string;
+      roomName: string;
+      qty: number;
+      price: number;
+    }>;
   }>;
   subtotal: number;
   total: number;

@@ -82,6 +82,7 @@ export function CheckoutPage() {
           travelCount: item.travelCount || travelers || 1,
           price: item.price,
           baseCurrency: item.baseCurrency,
+          selectedRooms: (item as any).selectedRooms,
         };
       });
 

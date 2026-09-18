@@ -962,6 +962,12 @@ export function StayDetailTemplate({
                       checkOutDate,
                       travelCount: Math.max(1, totalSelectedRooms),
                       passengers: guestCount,
+                      selectedRooms: selectedRoomsSummary.map(r => ({
+                        roomId: r.option.id,
+                        roomName: r.option.name,
+                        qty: r.qty,
+                        price: r.option.price
+                      }))
                     };
                     if (inCart) {
                       removeFromCart(tripItem.id);
