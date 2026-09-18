@@ -123,7 +123,11 @@ export function BrowsePage() {
               listing_type: listingType,
               location: searchLocation || undefined,
               start_date: searchDateRange?.from?.toISOString(),
-              end_date: searchDateRange?.to?.toISOString(),
+              end_date: searchDateRange?.to
+                ? searchDateRange.to.toISOString()
+                : searchDateRange?.from
+                  ? new Date(searchDateRange.from.getTime() + 86400000).toISOString()
+                  : undefined,
               adults: searchAdults,
               children: searchChildren,
               rooms: searchRooms,

@@ -20,14 +20,16 @@ import {
   getSelectedVariant,
   toTitleCase,
   normalizeListing,
+  cleanRoomTypeName,
   type UiListing,
 } from "@/lib/mappers/listings";
-import { searchListings } from "@/lib/api/services";
+import { searchListings, getListingAvailability, checkStayAvailability } from "@/lib/api/services";
 import type {
   ListingResponse,
   GuestReviewResponse,
   ReviewMetricResponse,
   ListingAddOnResponse,
+  ListingAvailabilityResponse,
 } from "@/lib/api/types";
 import {
   Star,
@@ -81,21 +83,172 @@ export function StayDetailTemplate({
   setSelectedMediaId,
 }: StayDetailTemplateProps) {
   const router = useRouter();
-  const { addToCart, removeFromCart, cart, addToShortlist, removeFromShortlist, shortlist } = useTrip();
+  const { addToCart, removeFromCart, cart, addToShortlist, removeFromShortlist, shortlist, setTravelers } = useTrip();
 
   const [activePhotoTab, setActivePhotoTab] = useState<string>("all");
-  const [checkInDate, setCheckInDate] = useState<string>("2026-05-20");
-  const [checkOutDate, setCheckOutDate] = useState<string>("2026-05-25");
+  const [checkInDate, setCheckInDate] = useState<string>(() => {
+    const today = new Date();
+    return today.toISOString().slice(0, 10);
+  });
+  const [checkOutDate, setCheckOutDate] = useState<string>(() => {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    return tomorrow.toISOString().slice(0, 10);
+  });
+  const [availabilityData, setAvailabilityData] = useState<ListingAvailabilityResponse | null>(null);
+  const [checkingAvailability, setCheckingAvailability] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!listing.id || !checkInDate || !checkOutDate) return;
+    setCheckingAvailability(true);
+    getListingAvailability(listing.id, checkInDate, checkOutDate)
+      .then((res) => setAvailabilityData(res))
+      .catch(() => setAvailabilityData(null))
+      .finally(() => setCheckingAvailability(false));
+  }, [listing.id, checkInDate, checkOutDate]);
 
   const tripItem = useMemo(
     () => listingToTripItem(listing, getSelectedVariant(listing, selectedVariantId)),
     [listing, selectedVariantId]
   );
 
+  const [roomQuantities, setRoomQuantities] = useState<Record<string, number>>({});
+  const [roomAvailabilityMap, setRoomAvailabilityMap] = useState<Record<string, number>>({});
+  const [hasLoadedAvailability, setHasLoadedAvailability] = useState(false);
+
+  const allRoomsSoldOut = useMemo(() => {
+    if (!hasLoadedAvailability) return false;
+    if (hotelRoomOptions.length === 0) return false;
+    return hotelRoomOptions.every((opt) => {
+      const realAvail =
+        roomAvailabilityMap[opt.name.toLowerCase().trim()] ??
+        roomAvailabilityMap[cleanRoomTypeName(opt.name).toLowerCase().trim()] ??
+        roomAvailabilityMap[opt.id];
+      const maxCap = typeof realAvail === "number" ? realAvail : (opt.count || 1);
+      return maxCap === 0;
+    });
+  }, [hasLoadedAvailability, hotelRoomOptions, roomAvailabilityMap]);
+
+  const isSoldOutForSelectedDates = useMemo(() => {
+    if (!hasLoadedAvailability) return false;
+    return allRoomsSoldOut;
+  }, [hasLoadedAvailability, allRoomsSoldOut]);
+
+  useEffect(() => {
+    if (!listing.id || !checkInDate || !checkOutDate) return;
+
+    let effectiveCheckOut = checkOutDate;
+    if (checkOutDate <= checkInDate) {
+      const nextDay = new Date(checkInDate);
+      nextDay.setDate(nextDay.getDate() + 1);
+      effectiveCheckOut = nextDay.toISOString().slice(0, 10);
+    }
+
+    setHasLoadedAvailability(false);
+    checkStayAvailability(listing.id, checkInDate, effectiveCheckOut)
+      .then((res) => {
+        const map: Record<string, number> = {};
+        if (res && Array.isArray(res.roomTypes)) {
+          res.roomTypes.forEach((rt) => {
+            const rawKey = rt.roomTypeName.toLowerCase().trim();
+            const cleanedKey = cleanRoomTypeName(rt.roomTypeName).toLowerCase().trim();
+            map[rawKey] = rt.availableCount;
+            map[cleanedKey] = rt.availableCount;
+            if (rt.roomTypeId) {
+              map[rt.roomTypeId] = rt.availableCount;
+            }
+          });
+        }
+        setRoomAvailabilityMap(map);
+        setHasLoadedAvailability(true);
+      })
+      .catch(() => {
+        setRoomAvailabilityMap({});
+        setHasLoadedAvailability(true);
+      });
+  }, [listing.id, checkInDate, checkOutDate]);
+
+  const handleCheckInChange = (newInStr: string) => {
+    setCheckInDate(newInStr);
+    if (checkOutDate <= newInStr) {
+      const nextDay = new Date(newInStr);
+      nextDay.setDate(nextDay.getDate() + 1);
+      setCheckOutDate(nextDay.toISOString().slice(0, 10));
+    }
+  };
+
+  const handleCheckOutChange = (newOutStr: string) => {
+    if (newOutStr <= checkInDate) {
+      const prevDay = new Date(newOutStr);
+      prevDay.setDate(prevDay.getDate() - 1);
+      setCheckInDate(prevDay.toISOString().slice(0, 10));
+      setCheckOutDate(newOutStr);
+    } else {
+      setCheckOutDate(newOutStr);
+    }
+  };
+
   const selectedVariant = useMemo(
     () => getSelectedVariant(listing, selectedVariantId),
     [listing, selectedVariantId]
   );
+
+  const selectedRoomsSummary = useMemo(() => {
+    const list: { option: any; qty: number }[] = [];
+    hotelRoomOptions.forEach((opt) => {
+      const realAvail = roomAvailabilityMap[opt.name.toLowerCase()] ?? roomAvailabilityMap[opt.id] ?? opt.count ?? opt.total_units;
+      const maxCap = typeof realAvail === "number" ? Math.max(0, realAvail) : 1;
+      if (maxCap === 0) return; // Sold out for selected dates
+
+      const qty = roomQuantities[opt.id] ?? (opt.id === selectedVariantId ? 1 : 0);
+      const safeQty = Math.min(maxCap, qty);
+      if (safeQty > 0) {
+        list.push({ option: opt, qty: safeQty });
+      }
+    });
+    return list;
+  }, [hotelRoomOptions, roomQuantities, selectedVariantId, roomAvailabilityMap]);
+
+  const totalCalculatedPrice = useMemo(() => {
+    if (selectedRoomsSummary.length === 0) {
+      return selectedVariant?.pricing?.amount ?? listing.from_price?.amount ?? normalizedListing.price ?? 0;
+    }
+    return selectedRoomsSummary.reduce((sum, item) => sum + (item.option.price * item.qty), 0);
+  }, [selectedRoomsSummary, selectedVariant, listing, normalizedListing]);
+
+  const roomOptionLabel = useMemo(() => {
+    if (selectedRoomsSummary.length === 0) return selectedVariant?.name || "Select a room";
+    return selectedRoomsSummary.map((item) => `${item.qty}x ${item.option.name}`).join(", ");
+  }, [selectedRoomsSummary, selectedVariant]);
+
+  const calculatedMaxGuests = useMemo(() => {
+    if (selectedRoomsSummary.length === 0) return 2;
+    return selectedRoomsSummary.reduce(
+      (sum, item) => sum + (item.option.maxGuests || 2) * item.qty,
+      0
+    );
+  }, [selectedRoomsSummary]);
+
+  const minRoomPrice = useMemo(() => {
+    if (!hotelRoomOptions || hotelRoomOptions.length === 0) {
+      return normalizedListing.price;
+    }
+    const validPrices = hotelRoomOptions
+      .map((opt) => opt.price)
+      .filter((p) => typeof p === "number" && p > 0);
+    if (validPrices.length === 0) return normalizedListing.price;
+    return Math.min(...validPrices);
+  }, [hotelRoomOptions, normalizedListing.price]);
+
+  const [guestCount, setGuestCount] = useState<number>(2);
+  const [isGuestCountManuallySet, setIsGuestCountManuallySet] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!isGuestCountManuallySet && calculatedMaxGuests > 0) {
+      setGuestCount(calculatedMaxGuests);
+      setTravelers(calculatedMaxGuests);
+    }
+  }, [calculatedMaxGuests, isGuestCountManuallySet, setTravelers]);
 
   const activeMedia = useMemo(() => {
     if (!normalizedListing) return null;
@@ -220,7 +373,7 @@ export function StayDetailTemplate({
             <div className="flex flex-col items-end gap-2 text-right">
               <div className="text-sm text-slate-500 font-medium">Price starts from</div>
               <div className="text-3xl font-extrabold text-[#051f36]">
-                {formatCurrency(normalizedListing.price, normalizedListing.baseCurrency)}
+                {formatCurrency(minRoomPrice, normalizedListing.baseCurrency)}
               </div>
               <button
                 onClick={() => {
@@ -364,13 +517,26 @@ export function StayDetailTemplate({
 
               <div className="space-y-4">
                 {hotelRoomOptions.map((option) => {
-                  const isSelected = option.id === selectedVariantId;
+                  const listedCount = option.count ?? option.total_units ?? (option.memberIds?.length || 1);
+                  const realAvail =
+                    roomAvailabilityMap[option.name.toLowerCase().trim()] ??
+                    roomAvailabilityMap[cleanRoomTypeName(option.name).toLowerCase().trim()] ??
+                    roomAvailabilityMap[option.id];
+                  const availableUnits = typeof realAvail === "number" ? realAvail : (hasLoadedAvailability ? 0 : listedCount);
+                  const maxCap = Math.max(0, Math.min(listedCount, availableUnits));
+                  const isSoldOut = maxCap === 0;
+                  const rawQty = roomQuantities[option.id] ?? (option.id === selectedVariantId ? 1 : 0);
+                  const currentQty = isSoldOut ? 0 : Math.min(maxCap, rawQty);
+                  const isSelected = !isSoldOut && (option.id === selectedVariantId || currentQty > 0);
+
                   return (
                     <div
                       key={option.id}
                       className={cn(
                         "flex flex-col md:flex-row gap-6 p-5 rounded-xl border-2 transition-all relative overflow-hidden",
-                        isSelected
+                        isSoldOut
+                          ? "border-slate-200 bg-slate-50 opacity-80"
+                          : isSelected
                           ? "border-[#051f36] bg-[#051f36]/[0.02]"
                           : "border-slate-200 hover:border-slate-300"
                       )}
@@ -379,31 +545,71 @@ export function StayDetailTemplate({
                       <div className="flex-1 space-y-3">
                         <div className="flex items-center justify-between">
                           <h3 className="text-lg font-bold text-slate-900">{option.name}</h3>
-                          {option.isRecommended && (
-                            <span className="px-2.5 py-1 bg-[#051f36]/10 text-[#051f36] text-xs font-bold uppercase tracking-wider rounded">
-                              Popular Choice
+                          <div className="flex items-center gap-2">
+                            <span className={cn(
+                              "px-2 py-0.5 text-[11px] font-bold rounded",
+                              isSoldOut ? "bg-rose-100 text-rose-700" : "bg-slate-100 text-slate-600"
+                            )}>
+                              {isSoldOut ? "0 Available (Sold Out)" : `${maxCap} Available (${listedCount} Listed)`}
                             </span>
-                          )}
+                            {option.isRecommended && !isSoldOut && (
+                              <span className="px-2.5 py-1 bg-[#051f36]/10 text-[#051f36] text-xs font-bold uppercase tracking-wider rounded">
+                                Popular Choice
+                              </span>
+                            )}
+                          </div>
                         </div>
 
                         <div className="flex flex-wrap gap-4 text-sm font-medium text-slate-600">
                           {option.occupancyLabel && (
                             <div className="flex items-center gap-1.5">
                               <Users className="w-4 h-4 text-[#051f36]" />
-                              <span>{option.occupancyLabel}</span>
+                              <span>{option.maxGuests ? `Up to ${option.maxGuests} Guests` : option.occupancyLabel}</span>
                             </div>
                           )}
                           <div className="flex items-center gap-1.5">
                             <BedDouble className="w-4 h-4 text-[#051f36]" />
-                            <span>{option.bookingLabel || "1 Bed"}</span>
+                            <span>
+                              {(() => {
+                                if (!option.bedConfiguration || !option.bedConfiguration.hasBeds) {
+                                  return option.bookingLabel || "1 Bed";
+                                }
+                                const beds = option.bedConfiguration.beds || 0;
+                                const breakdown = option.bedConfiguration.breakdown || {};
+                                const details = Object.entries(breakdown)
+                                  .filter(([_, count]) => (count as number) > 0)
+                                  .map(([type, count]) => `${count} ${type.charAt(0).toUpperCase() + type.slice(1)}`)
+                                  .join(", ");
+                                return details || `${beds} Bed${beds !== 1 ? "s" : ""}`;
+                              })()}
+                            </span>
                           </div>
+                          {option.size && (
+                            <div className="flex items-center gap-1.5">
+                              <div className="w-4 h-4 text-[#051f36] flex items-center justify-center border border-current rounded-sm text-[7px] font-bold">m²</div>
+                              <span>{option.size} {option.sizeUnit || "sqm"}</span>
+                            </div>
+                          )}
+                          {option.bathroom && (option.bathroom.hasPrivateBathroom || option.bathroom.hasSharedBathroom) && (
+                            <div className="flex items-center gap-1.5">
+                              <Droplets className="w-4 h-4 text-[#051f36]" />
+                              <span>{option.bathroom.hasPrivateBathroom ? "Private Bathroom" : "Shared Bathroom"}</span>
+                            </div>
+                          )}
                         </div>
 
                         {/* Availability Calendar Indicators */}
-                        <div className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-100 text-emerald-800 text-xs px-2.5 py-1 rounded font-bold">
-                          <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
-                          Instantly Available for Selected Dates
-                        </div>
+                        {isSoldOut ? (
+                          <div className="inline-flex items-center gap-1.5 bg-rose-50 border border-rose-100 text-rose-800 text-xs px-2.5 py-1 rounded font-bold">
+                            <span className="w-2 h-2 rounded-full bg-rose-600" />
+                            Sold Out / Blocked for Selected Dates
+                          </div>
+                        ) : (
+                          <div className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-100 text-emerald-800 text-xs px-2.5 py-1 rounded font-bold">
+                            <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+                            Only {maxCap} Available for Selected Dates
+                          </div>
+                        )}
 
                         <ul className="space-y-1.5 mt-2">
                           <li className="flex items-center gap-2 text-sm text-emerald-700 font-semibold">
@@ -419,23 +625,68 @@ export function StayDetailTemplate({
                       <div className="md:w-[220px] flex flex-col justify-end md:items-end gap-3 md:border-l border-slate-200 md:pl-6 pt-4 md:pt-0">
                         <div className="text-left md:text-right w-full">
                           <div className="text-2xl font-extrabold text-[#051f36]">
-                            {formatCurrency(option.price, option.currency)}
+                            {formatCurrency(option.price * (currentQty || 1), option.currency)}
                           </div>
                           <div className="text-xs text-slate-500 font-medium">
-                            Includes taxes & fees
+                            Includes taxes & fees {(currentQty || 1) > 1 ? `(${currentQty} rooms)` : ""}
                           </div>
                         </div>
 
+                        {/* Room Quantity Selector */}
+                        <div className="flex items-center justify-between border border-slate-200 rounded-lg p-1 w-full bg-slate-50">
+                          <button
+                            type="button"
+                            disabled={isSoldOut || currentQty <= 0}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setRoomQuantities(prev => ({
+                                ...prev,
+                                [option.id]: Math.max(0, (prev[option.id] || 0) - 1)
+                              }));
+                            }}
+                            className="w-7 h-7 rounded flex items-center justify-center bg-white border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            -
+                          </button>
+                          <span className="text-xs font-bold text-slate-900">
+                            {currentQty} Room{currentQty !== 1 ? "s" : ""}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setRoomQuantities(prev => ({
+                                ...prev,
+                                [option.id]: Math.min(maxCap, (prev[option.id] || 0) + 1)
+                              }));
+                            }}
+                            disabled={isSoldOut || currentQty >= maxCap}
+                            className="w-7 h-7 rounded flex items-center justify-center bg-white border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            +
+                          </button>
+                        </div>
+
                         <button
-                          onClick={() => setSelectedVariantId(option.id)}
+                          disabled={isSoldOut}
+                          onClick={() => {
+                            if (!isSoldOut) {
+                              setSelectedVariantId(option.id);
+                              if (currentQty === 0) {
+                                setRoomQuantities(prev => ({ ...prev, [option.id]: 1 }));
+                              }
+                            }
+                          }}
                           className={cn(
                             "w-full py-2.5 rounded-lg font-bold transition-all text-sm shadow-sm",
-                            isSelected
+                            isSoldOut
+                              ? "bg-slate-200 text-slate-400 border border-slate-200 cursor-not-allowed"
+                              : isSelected
                               ? "bg-[#051f36] text-white border border-[#051f36]"
                               : "bg-transparent border border-[#051f36] text-[#051f36] hover:bg-[#051f36] hover:text-white"
                           )}
                         >
-                          {isSelected ? "Room Selected" : "Select Option"}
+                          {isSoldOut ? "Sold Out" : isSelected ? "Room Selected" : "Select Option"}
                         </button>
                       </div>
                     </div>
@@ -601,67 +852,142 @@ export function StayDetailTemplate({
                 <div className="text-sm font-bold text-slate-500 mb-1">Price per night</div>
                 <div className="text-3xl font-extrabold text-[#051f36]">
                   {formatCurrency(
-                    selectedVariant?.pricing?.amount ??
-                    listing.from_price?.amount ??
-                    normalizedListing.price,
+                    totalCalculatedPrice,
                     selectedVariant?.pricing?.currency ??
                     listing.from_price?.currency ??
                     normalizedListing.baseCurrency
                   )}
                 </div>
                 <div className="text-xs font-medium text-slate-500 mt-1 flex items-center gap-1">
-                  <Info className="w-3 h-3" /> Includes taxes and fees
+                  <Info className="w-3 h-3 text-[#051f36]" /> Includes taxes and fees
                 </div>
               </div>
 
-              {/* Date pickers simulation */}
+              {/* Editable Check-In & Check-Out Date Pickers */}
               <div className="grid grid-cols-2 gap-2 mb-4">
-                <div className="p-2 border border-slate-200 rounded-lg">
+                <div className="p-2 border border-slate-200 rounded-lg bg-slate-50">
                   <label className="text-[10px] uppercase font-bold text-slate-500 tracking-wider block mb-1">Check-In</label>
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                    <Calendar className="w-3.5 h-3.5 text-[#051f36]" />
-                    <span>May 20, 2026</span>
+                    <Calendar className="w-3.5 h-3.5 text-[#051f36] shrink-0" />
+                    <input
+                      type="date"
+                      value={checkInDate}
+                      onChange={(e) => handleCheckInChange(e.target.value)}
+                      className="w-full bg-transparent border-0 font-bold text-xs text-slate-800 p-0 focus:outline-none cursor-pointer"
+                    />
                   </div>
                 </div>
-                <div className="p-2 border border-slate-200 rounded-lg">
+                <div className="p-2 border border-slate-200 rounded-lg bg-slate-50">
                   <label className="text-[10px] uppercase font-bold text-slate-500 tracking-wider block mb-1">Check-Out</label>
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                    <Calendar className="w-3.5 h-3.5 text-[#051f36]" />
-                    <span>May 25, 2026</span>
+                    <Calendar className="w-3.5 h-3.5 text-[#051f36] shrink-0" />
+                    <input
+                      type="date"
+                      value={checkOutDate}
+                      min={checkInDate}
+                      onChange={(e) => handleCheckOutChange(e.target.value)}
+                      className="w-full bg-transparent border-0 font-bold text-xs text-slate-800 p-0 focus:outline-none cursor-pointer"
+                    />
                   </div>
                 </div>
               </div>
 
               <div className="p-4 rounded-xl border border-slate-200 mb-6 bg-slate-50 flex flex-col gap-3">
-                <div className="flex justify-between items-center pb-3 border-b border-slate-200">
-                  <div className="text-sm font-bold text-slate-900">Room Option</div>
-                  <div className="text-sm font-medium text-slate-600 text-right truncate max-w-[150px]">
-                    {selectedVariant?.name || "Select a room"}
+                <div className="flex justify-between items-start pb-3 border-b border-slate-200">
+                  <div className="text-sm font-bold text-slate-900 shrink-0">Room Option</div>
+                  <div className="text-sm font-semibold text-[#051f36] text-right truncate max-w-[170px]">
+                    {roomOptionLabel}
                   </div>
                 </div>
                 <div className="flex justify-between items-center">
                   <div className="text-sm font-bold text-slate-900">Guests</div>
-                  <div className="text-sm font-medium text-slate-600">
-                    2 Adults, 0 Children
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsGuestCountManuallySet(true);
+                        const next = Math.max(1, guestCount - 1);
+                        setGuestCount(next);
+                        setTravelers(next);
+                      }}
+                      className="w-6 h-6 rounded bg-slate-200 text-slate-700 font-bold hover:bg-slate-300 text-xs flex items-center justify-center transition active:scale-95"
+                    >
+                      -
+                    </button>
+                    <input
+                      type="number"
+                      min={1}
+                      value={guestCount}
+                      onChange={(e) => {
+                        setIsGuestCountManuallySet(true);
+                        const val = parseInt(e.target.value, 10);
+                        const next = isNaN(val) || val < 1 ? 1 : val;
+                        setGuestCount(next);
+                        setTravelers(next);
+                      }}
+                      className="w-12 h-6 text-center text-xs font-bold text-[#051f36] bg-white border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-[#051f36]"
+                    />
+                    <span className="text-xs font-bold text-slate-600">Guest{guestCount !== 1 ? "s" : ""}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsGuestCountManuallySet(true);
+                        const next = guestCount + 1;
+                        setGuestCount(next);
+                        setTravelers(next);
+                      }}
+                      className="w-6 h-6 rounded bg-slate-200 text-slate-700 font-bold hover:bg-slate-300 text-xs flex items-center justify-center transition active:scale-95"
+                    >
+                      +
+                    </button>
                   </div>
                 </div>
               </div>
 
               <div className="space-y-3">
                 <button
+                  disabled={allRoomsSoldOut || selectedRoomsSummary.length === 0}
                   onClick={() => {
-                    if (!tripItem) return;
-                    if (inCart) removeFromCart(tripItem.id);
-                    else addToCart(tripItem);
+                    if (!tripItem || allRoomsSoldOut) return;
+                    const formattedTravelDate = checkInDate && checkOutDate ? `${checkInDate} to ${checkOutDate}` : checkInDate;
+                    const totalSelectedRooms = selectedRoomsSummary.reduce((sum, item) => sum + item.qty, 0);
+                    const itemWithMultiRooms = {
+                      ...tripItem,
+                      variantName: roomOptionLabel,
+                      price: totalCalculatedPrice,
+                      travelDate: formattedTravelDate,
+                      travelDateEnd: checkOutDate,
+                      travelDateRaw: formattedTravelDate,
+                      checkInDate,
+                      checkOutDate,
+                      travelCount: Math.max(1, totalSelectedRooms),
+                      passengers: guestCount,
+                      selectedRooms: selectedRoomsSummary.map(r => ({
+                        roomId: r.option.id,
+                        roomName: r.option.name,
+                        qty: r.qty,
+                        price: r.option.price
+                      }))
+                    };
+                    if (inCart) {
+                      removeFromCart(tripItem.id);
+                    } else {
+                      addToCart(itemWithMultiRooms);
+                      router.push("/cart");
+                    }
                   }}
                   className={cn(
                     "w-full h-12 rounded-lg flex items-center justify-center gap-2 font-bold transition-all shadow-md active:scale-[0.98]",
-                    inCart
+                    allRoomsSoldOut
+                      ? "bg-slate-200 text-slate-400 border border-slate-200 cursor-not-allowed shadow-none"
+                      : inCart
                       ? "bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-100"
                       : "bg-[#051f36] text-white hover:bg-[#0a2f4c] shadow-[#051f36]/20"
                   )}
                 >
-                  {inCart ? (
+                  {allRoomsSoldOut ? (
+                    "Sold Out for Selected Dates"
+                  ) : inCart ? (
                     <>
                       <Check className="w-4 h-4 stroke-[3px]" /> Added to Booking
                     </>
@@ -678,7 +1004,7 @@ export function StayDetailTemplate({
                 <div className="flex items-center justify-between text-sm text-slate-600">
                   <span>Base rate</span>
                   <span className="font-semibold">{formatCurrency(
-                    selectedVariant?.pricing?.amount ?? listing.from_price?.amount ?? normalizedListing.price,
+                    totalCalculatedPrice,
                     selectedVariant?.pricing?.currency ?? listing.from_price?.currency ?? normalizedListing.baseCurrency
                   )}</span>
                 </div>
@@ -689,7 +1015,7 @@ export function StayDetailTemplate({
                 <div className="flex items-center justify-between text-base font-bold text-slate-900 pt-3 border-t border-slate-200">
                   <span>Total</span>
                   <span>{formatCurrency(
-                    selectedVariant?.pricing?.amount ?? listing.from_price?.amount ?? normalizedListing.price,
+                    totalCalculatedPrice,
                     selectedVariant?.pricing?.currency ?? listing.from_price?.currency ?? normalizedListing.baseCurrency
                   )}</span>
                 </div>

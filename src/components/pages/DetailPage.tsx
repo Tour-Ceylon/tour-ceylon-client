@@ -28,12 +28,14 @@ import {
   getListingAddOnsByListing,
   getListingById,
   getReviewMetricsByListing,
+  getStayPropertyByListingId,
 } from "@/lib/api/services";
 import type {
   GuestReviewResponse,
   ListingAddOnResponse,
   ListingResponse,
   ReviewMetricResponse,
+  StayPropertyResponse,
 } from "@/lib/api/types";
 import {
   formatCurrency,
@@ -52,6 +54,7 @@ import {
 } from "@/lib/mappers/listings";
 import { cn } from "@/components/ui/utils";
 import { StayDetailTemplate } from "./StayDetailTemplate";
+import { SafariDetailTemplate } from "./SafariDetailTemplate";
 export function DetailPage() {
   const params = useParams();
   const id = params?.id as string;
@@ -62,6 +65,7 @@ export function DetailPage() {
   const [reviews, setReviews] = useState<GuestReviewResponse[]>([]);
   const [metrics, setMetrics] = useState<ReviewMetricResponse[]>([]);
   const [addOns, setAddOns] = useState<ListingAddOnResponse[]>([]);
+  const [stayProperty, setStayProperty] = useState<StayPropertyResponse | null>(null);
   const [selectedMediaId, setSelectedMediaId] = useState<string | null>(null);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -88,6 +92,15 @@ export function DetailPage() {
         setReviews(reviewsResult.status === "fulfilled" ? reviewsResult.value : []);
         setMetrics(metricsResult.status === "fulfilled" ? metricsResult.value : []);
         setAddOns(addOnsResult.status === "fulfilled" ? addOnsResult.value : []);
+
+        if (baseListing.listing_type === "hotel") {
+          try {
+            const propertyResult = await getStayPropertyByListingId(id);
+            setStayProperty(propertyResult);
+          } catch (e) {
+            console.error("Failed to load stay property details", e);
+          }
+        }
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to load listing");
         setListing(null);
@@ -109,8 +122,8 @@ export function DetailPage() {
     [listing]
   );
   const hotelRoomOptions = useMemo(
-    () => (listing?.listing_type === "hotel" ? getHotelRoomOptions(listing) : []),
-    [listing]
+    () => (listing?.listing_type === "hotel" ? getHotelRoomOptions(listing, stayProperty ?? undefined) : []),
+    [listing, stayProperty]
   );
   const safariOptions = useMemo(
     () => (listing?.listing_type === "safari" ? getSafariOptions(listing) : []),
@@ -290,6 +303,22 @@ export function DetailPage() {
         listing={listing}
         normalizedListing={normalizedListing}
         hotelRoomOptions={hotelRoomOptions}
+        reviews={reviews}
+        metrics={metrics}
+        addOns={addOns}
+        selectedVariantId={selectedVariantId}
+        setSelectedVariantId={setSelectedVariantId}
+        selectedMediaId={selectedMediaId}
+        setSelectedMediaId={setSelectedMediaId}
+      />
+    );
+  }
+
+  if (listing.listing_type === "safari") {
+    return (
+      <SafariDetailTemplate
+        listing={listing}
+        normalizedListing={normalizedListing}
         reviews={reviews}
         metrics={metrics}
         addOns={addOns}
@@ -511,9 +540,9 @@ export function DetailPage() {
 
                 <div className="space-y-4">
                     {/* hotel/safari/transfer/experience options using a unified styling */}
-                    {(((listing.listing_type as string) === "hotel" ? hotelRoomOptions : 
-                      listing.listing_type === "safari" ? safariOptions : 
-                      listing.listing_type === "transfer" ? transferOptions : experienceOptions) as any[]).map((option) => {
+                    {(((listing.listing_type as any) === "hotel" ? hotelRoomOptions : 
+                      (listing.listing_type as any) === "safari" ? safariOptions : 
+                      (listing.listing_type as any) === "transfer" ? transferOptions : experienceOptions) as any[]).map((option) => {
                         const isSelected = option.id === selectedVariantId;
                         return (
                           <button

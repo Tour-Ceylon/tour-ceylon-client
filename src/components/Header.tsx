@@ -9,6 +9,7 @@ import {
 import { useTrip } from "@/context/TripContext";
 import { useUser, UserButton, useClerk } from '@clerk/nextjs';
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ShortlistSheet } from "@/components/ShortlistSheet";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
@@ -26,8 +27,9 @@ function HeaderContent() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { isSignedIn, isLoaded } = useUser();
-  const clerk = useClerk();
   const { openAuthModal } = useAuthModal();
+  const clerk = useClerk();
+  const router = useRouter();
   const activeTab = searchParams.get("tab");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [shortlistOpen, setShortlistOpen] = useState(false);
@@ -123,34 +125,38 @@ function HeaderContent() {
             {/* Notifications */}
             <NotificationBell />
 
-            {/* Auth */}
-            {isLoaded && !isSignedIn && (
-              <div className="hidden sm:flex items-center gap-1.5 ml-2">
-                <button
-                  type="button"
-                  id="sign-in-btn"
-                  onClick={() => openAuthModal({ mode: "sign-in" })}
-                  className="nav-auth-ghost"
-                >
-                  Sign in
-                </button>
-                <button
-                  type="button"
-                  id="sign-up-btn"
-                  onClick={() => openAuthModal({ mode: "sign-up" })}
-                  className="nav-auth-solid"
-                >
-                  Sign up
-                </button>
-              </div>
-            )}
+            {/* Auth - Always show buttons for debugging */}
+            <div className="flex items-center gap-1.5 ml-2">
+              {!isLoaded && (
+                <div className="w-20 h-8 bg-muted animate-pulse rounded"></div>
+              )}
+              
+              {isLoaded && !isSignedIn && (
+                <>
+                  <button
+                    type="button"
+                    id="sign-in-btn"
+                    onClick={() => openAuthModal({ mode: 'sign-in' })}
+                    className="px-4 py-2 text-sm font-medium text-foreground hover:text-primary transition-colors border border-border rounded-lg hover:bg-muted"
+                  >
+                    Sign in
+                  </button>
+                  <button
+                    type="button"
+                    id="sign-up-btn"
+                    onClick={() => openAuthModal({ mode: 'sign-up' })}
+                    className="px-4 py-2 text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+                  >
+                    Sign up
+                  </button>
+                </>
+              )}
 
-            {isLoaded && isSignedIn && (
-              <div className="hidden sm:flex items-center ml-2">
+              {isLoaded && isSignedIn && (
                 <UserButton
                   appearance={{
                     elements: {
-                      avatarBox: "w-9 h-9 ring-2 ring-primary/20",
+                      avatarBox: "w-9 h-9 ring-2 ring-primary/20 border-2 border-white shadow-sm",
                       userButtonPopoverCard: "border border-border rounded-xl shadow-lg bg-card",
                       userButtonPopoverActionButton: "hover:bg-muted text-foreground",
                       userButtonPopoverActionButtonText: "text-foreground",
@@ -158,8 +164,8 @@ function HeaderContent() {
                     }
                   }}
                 />
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -245,7 +251,7 @@ function HeaderContent() {
               <div className="pt-3 border-t border-[rgba(10,25,47,0.08)] mt-3 space-y-2 sm:hidden">
                 <button
                   type="button"
-                  onClick={() => { openAuthModal({ mode: "sign-in" }); setMobileMenuOpen(false); }}
+                  onClick={() => { openAuthModal({ mode: 'sign-in' }); setMobileMenuOpen(false); }}
                   className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border text-foreground hover:bg-muted font-medium transition-colors"
                 >
                   <User className="w-4 h-4" />
@@ -253,7 +259,7 @@ function HeaderContent() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => { openAuthModal({ mode: "sign-up" }); setMobileMenuOpen(false); }}
+                  onClick={() => { openAuthModal({ mode: 'sign-up' }); setMobileMenuOpen(false); }}
                   className="w-full px-4 py-3 rounded-lg bg-primary text-white hover:opacity-90 font-medium transition-all shadow-sm"
                 >
                   Sign up

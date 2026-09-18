@@ -2,7 +2,7 @@
 
 import { Check } from "lucide-react";
 
-const steps = ["Trip Cart", "Traveler Info", "Confirmation"];
+const steps = ["Trip Cart", "Traveler Info", "Payment Method", "Confirmation"];
 
 export function Stepper({ current = 0 }: { current: number }) {
   return (

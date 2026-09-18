@@ -108,11 +108,12 @@ export function TripProvider({ children }: { children: ReactNode }) {
   };
 
   const addToCart = (item: TripItem) => {
+    const todayStr = new Date().toISOString().slice(0, 10);
     const normalized: TripItem = {
       ...item,
       listingId: item.listingId || item.id,
       unitPriceMinor: item.unitPriceMinor ?? toMinor(item.price),
-      travelDate: item.travelDate ?? `${dates.start}T09:00:00`,
+      travelDate: item.travelDate || todayStr,
       travelCount: item.travelCount ?? travelers,
     };
 
