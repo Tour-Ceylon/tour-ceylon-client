@@ -11,6 +11,7 @@ export type BookingUnit =
   | "per_package";
 export type BookingStatus =
   | "pending_payment"
+  | "pay_at_property"
   | "confirmed"
   | "cancelled"
   | "completed";
@@ -289,25 +290,61 @@ export interface ListingAddOnResponse {
   is_active?: boolean;
 }
 
-export interface BookingCreateRequest {
+export type PaymentMethod = "pay_at_property" | "bank_transfer" | "online";
+
+export interface BookingItemCreatePayload {
   listing_id: string;
+  variant_id: string;
   travel_date: string;
-  travel_count: number;
-  unit_price_minor: number;
-  total_price_minor: number;
-  status: BookingStatus;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+}
+
+export interface BookingCreateRequest {
+  user_id: string;
+  payment_method?: PaymentMethod;
+  guest_name?: string;
+  guest_email?: string;
+  guest_phone?: string;
+  special_requests?: string;
+  check_in_date?: string;
+  check_out_date?: string;
+  booking_items: BookingItemCreatePayload[];
 }
 
 export interface BookingResponse {
   id: string;
+  booking_reference: string;
   user_id: string;
-  listing_id: string;
-  travel_date: string;
-  travel_count: number;
-  unit_price_minor: number;
-  total_price_minor: number;
-  status: BookingStatus;
+  status: string;
+  payment_method: PaymentMethod;
+  payment_status: string;
+  total_amount: number;
+  currency: string;
   created_at: string;
+}
+
+export interface NightlyAvailability {
+  date: string;
+  available_units: number;
+  total_units: number;
+  booked_units: number;
+  blocked_units: number;
+  price: number | null;
+  status: string;
+}
+
+export interface ListingAvailabilityResponse {
+  listing_id: string;
+  start_date: string;
+  end_date: string;
+  nights: NightlyAvailability[];
+}
+
+export interface BookingReceiptRequest {
+  receipt_reference: string;
+  notes?: string;
 }
 
 export interface PackageItineraryDay {
@@ -451,6 +488,12 @@ export interface BookingInquiryRequest {
     travelCount: number;
     price: number;
     baseCurrency: string;
+    selectedRooms?: Array<{
+      roomId: string;
+      roomName: string;
+      qty: number;
+      price: number;
+    }>;
   }>;
   subtotal: number;
   total: number;
@@ -462,4 +505,163 @@ export interface BookingInquiryResponse {
   reference: string;
   createdAt: string;
   status: "pending_contact";
+}
+
+export interface TransportQuoteRequest {
+  pickup_location: string;
+  destination_location: string;
+  travel_date: string;
+  pickup_time: string;
+  pickup_lat?: number;
+  pickup_lng?: number;
+  destination_lat?: number;
+  destination_lng?: number;
+}
+
+export interface TransportLocationSuggestion {
+  label: string;
+  lat: number;
+  lng: number;
+  place_id: string | null;
+  city: string | null;
+  district: string | null;
+  country: string | null;
+}
+
+export interface TransportVehicleEstimate {
+  category_id: string;
+  category_name: string;
+  image_url: string | null;
+  passenger_capacity: number;
+  luggage_capacity: number;
+  features: string[];
+  base_fare: number;
+  price_per_km: number;
+  route_price: number;
+  surcharges: number;
+  total_price: number;
+  currency: string;
+}
+
+export interface TransportQuoteResponse {
+  pickup_location: string;
+  destination_location: string;
+  distance_km: number;
+  duration_minutes: number;
+  estimates: TransportVehicleEstimate[];
+}
+
+// Client Notification Types
+export type NotificationType = 
+  | "booking_confirmed" 
+  | "booking_cancelled" 
+  | "booking_quoted";
+
+export interface ClientNotification {
+  id: string;
+  type: NotificationType;
+  title: string;
+  message: string;
+  reference: string | null;
+  bookingInquiryId: string | null;
+  isRead: boolean;
+  createdAt: string;
+  payload: Record<string, any>;
+}
+
+export interface ClientNotificationListResponse {
+  items: ClientNotification[];
+  unreadCount: number;
+  total: number;
+}
+
+export interface BookingConfirmationCustomer {
+  name: string;
+  email: string;
+  phone: string;
+  nationality: string;
+}
+
+export interface BookingConfirmationItem {
+  title: string;
+  listingId: string;
+  type: string;
+  travelDate: string | null;
+  travelers: number;
+  price: number;
+  currency: string;
+}
+
+export interface BookingConfirmationPreview {
+  reference: string;
+  status: string;
+  customer: BookingConfirmationCustomer;
+  items: BookingConfirmationItem[];
+  subtotal: number;
+  total: number;
+  currency: string;
+  specialRequests: string | null;
+  confirmedAt: string | null;
+  updatedAt: string;
+  support: {
+    email: string;
+    phone?: string;
+  };
+  nextSteps: string[];
+  importantNotes: string[];
+}
+
+export interface StayAmenityResponse {
+  id: string;
+  name: string;
+  value: boolean | string | number | any[] | Record<string, any> | null;
+  category: string | null;
+  valueType: string;
+}
+
+export interface StayRoomUnitResponse {
+  id: string;
+  roomNumber: string;
+  floor: string | null;
+  roomName: string | null;
+  status: string;
+}
+
+export interface StayRoomTypeResponse {
+  id: string;
+  name: string;
+  description: string | null;
+  size: string | null;
+  sizeUnit: string | null;
+  maxGuests: string | null;
+  basePrice: number | null;
+  currency: string;
+  bedConfiguration: Record<string, any>;
+  bathroom: Record<string, any>;
+  discounts: any[];
+  roomUnits: StayRoomUnitResponse[];
+}
+
+export interface StayPropertyResponse {
+  id: string;
+  vendorId: string;
+  listingId: string | null;
+  name: string;
+  propertyType: string;
+  description: string | null;
+  address: string | null;
+  city: string | null;
+  district: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  status: string;
+  applicationNote: string | null;
+  contact: Record<string, any>;
+  policies: Record<string, any>;
+  media: any[];
+  metadata: Record<string, any>;
+  amenities: StayAmenityResponse[];
+  roomTypes: StayRoomTypeResponse[];
+  createdAt: string;
+  updatedAt: string;
 }

@@ -49,8 +49,8 @@ export function ContactDetailsPage() {
   };
 
   const handleContinue = () => {
-    if (!form.firstName || !form.lastName || !form.email || !form.phone) {
-      setSubmitError("Please fill in all required fields.");
+    if (!form.firstName || !form.lastName || !form.email || !form.phone || !form.nationality) {
+      setSubmitError("Please fill in all required fields including nationality.");
       return;
     }
 
@@ -183,8 +183,8 @@ export function ContactDetailsPage() {
         <Stepper current={1} />
       </div>
 
-      <div className="grid lg:grid-cols-3 gap-10 items-start">
-        <div className="lg:col-span-2 space-y-8">
+      <div className="grid lg:grid-cols-3 gap-6 lg:gap-10 items-start">
+        <div className="lg:col-span-2 space-y-6 lg:space-y-8">
           <div>
             <h1 className="text-3xl font-black text-slate-900 tracking-tight">Contact Details</h1>
             <p className="text-slate-500 font-medium mt-2">Please provide your details for the booking request.</p>
@@ -323,8 +323,8 @@ export function ContactDetailsPage() {
           </div>
         </div>
 
-        <div className="lg:col-span-1">
-          <div className="sticky top-32">
+        <div className="lg:col-span-1 order-first lg:order-last">
+          <div className="lg:sticky lg:top-32">
              {renderBookingSummary()}
           </div>
         </div>

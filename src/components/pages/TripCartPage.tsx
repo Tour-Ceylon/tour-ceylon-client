@@ -3,11 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { formatCurrency } from "@/lib/mappers/listings";
+import { cn } from "@/components/ui/utils";
 import { Stepper } from "@/components/Stepper";
 import { SortableCartItem } from "@/components/SortableCartItem";
 import { ArrowRight, Briefcase } from "lucide-react";
 import { useAuth } from "@clerk/nextjs";
-import { dispatchOpenAuthModal } from "@/components/auth/AuthModalProvider";
+import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import {
   DndContext,
   closestCenter,
@@ -25,8 +26,9 @@ import {
 
 export function TripCartPage() {
   const router = useRouter();
-  const { cart, removeFromCart, reorderCart } = useTrip();
-  const { isSignedIn } = useAuth();
+  const { cart, removeFromCart, updateCartItemDate, reorderCart } = useTrip();
+  const { isSignedIn, isLoaded } = useAuth();
+  const { openAuthModal } = useAuthModal();
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -44,11 +46,12 @@ export function TripCartPage() {
   };
 
   const handleContinueToCheckout = () => {
+    if (!isLoaded) return;
     if (!isSignedIn) {
-      dispatchOpenAuthModal({ mode: "sign-in", redirectTo: "/booking/contact" });
+      openAuthModal({ mode: 'sign-in' });
       return;
     }
-    router.push("/booking/contact");
+    router.push("/checkout");
   };
 
   const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
@@ -103,6 +106,7 @@ export function TripCartPage() {
                       item={item}
                       index={idx}
                       onRemove={removeFromCart}
+                      onDateChange={updateCartItemDate}
                     />
                   ))}
                 </div>
@@ -110,10 +114,45 @@ export function TripCartPage() {
             </DndContext>
           </div>
 
-          {/* Right: Summary */}
+          {/* Right: Itemized Booking Summary */}
           <div>
             <div className="sticky top-24 bg-white rounded-[2rem] border border-border/60 p-8 space-y-6 shadow-sm">
-              <h3 className="text-lg font-black tracking-tight">Booking Summary</h3>
+              <div className="flex items-center justify-between">
+                <h3 className="text-lg font-black tracking-tight">Booking Summary</h3>
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary">
+                  {cart.length} {cart.length === 1 ? "Item" : "Items"}
+                </span>
+              </div>
+
+              {/* Itemized Room & Reservation Details List */}
+              <div className="space-y-3 pt-1 border-b border-border/40 pb-4">
+                <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">
+                  Itemized Details
+                </h4>
+                <div className="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                  {cart.map((item) => (
+                    <div key={item.id} className="flex items-start justify-between gap-3 text-[12px] p-2.5 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="flex-1 min-w-0">
+                        <p className="font-bold text-foreground truncate">{item.title}</p>
+                        <p className="text-[10px] text-muted-foreground font-medium truncate">
+                          {item.variantName || ((item.type as string) === "hotel" || item.type === "stay" ? "Standard Room Option" : item.location)}
+                        </p>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <p className="font-extrabold text-primary">
+                          {formatCurrency(item.price, item.baseCurrency)}
+                        </p>
+                        <button
+                          onClick={() => removeFromCart(item.id)}
+                          className="text-[10px] text-rose-500 hover:underline mt-0.5 inline-block"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
 
               <div className="space-y-3 text-foreground/80 font-medium" style={{ fontSize: "0.875rem" }}>
                 <div className="flex justify-between">
@@ -149,14 +188,32 @@ export function TripCartPage() {
               <div className="pt-2">
                 <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-3 opacity-60">Cancellation Policies</h4>
                 <div className="space-y-2">
-                  {cart.map((item) => (
-                    <div key={item.id} className="flex items-center justify-between gap-2 border-b border-border/40 pb-2 last:border-0" style={{ fontSize: "0.75rem" }}>
-                      <span className="text-muted-foreground font-bold truncate max-w-[120px]">{item.title}</span>
-                      <span className="text-green-700 bg-green-50 px-2.5 py-1 rounded-lg font-bold text-[10px] uppercase tracking-wider whitespace-nowrap">
-                        {item.cancellation ?? "Free Cancellation"}
-                      </span>
-                    </div>
-                  ))}
+                  {cart.map((item) => {
+                    const rawPolicy = item.cancellation || "Free Cancellation";
+                    const isFree = rawPolicy.toLowerCase().includes("free cancellation");
+                    const summarized = rawPolicy.length > 30
+                      ? isFree
+                        ? "Free Cancellation"
+                        : "Standard Policy"
+                      : rawPolicy;
+
+                    return (
+                      <div key={item.id} className="flex items-center justify-between gap-2 border-b border-border/40 pb-2 last:border-0" style={{ fontSize: "0.75rem" }}>
+                        <span className="text-muted-foreground font-bold truncate max-w-[110px]">{item.title}</span>
+                        <span
+                          title={rawPolicy}
+                          className={cn(
+                            "px-2.5 py-1 rounded-lg font-bold text-[10px] uppercase tracking-wider truncate max-w-[160px] text-right border",
+                            isFree
+                              ? "text-emerald-700 bg-emerald-50 border-emerald-200/60"
+                              : "text-amber-700 bg-amber-50 border-amber-200/60"
+                          )}
+                        >
+                          {summarized}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 

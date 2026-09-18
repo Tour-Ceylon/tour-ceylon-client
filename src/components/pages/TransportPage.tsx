@@ -26,10 +26,12 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/utils";
-import { createBookingInquiry } from "@/lib/api/services";
+import { createBookingInquiry, getTransportQuote, searchTransportLocations } from "@/lib/api/services";
+import type { TransportLocationSuggestion, TransportVehicleEstimate } from "@/lib/api/types";
 
 // Define backend data structures / mock databases
 interface VehicleCategory {
+  category_id?: string;
   name: string;
   slug: string;
   description: string;
@@ -45,6 +47,9 @@ interface VehicleCategory {
   features: string[];
   is_active: boolean;
   sort_order: number;
+  route_price?: number;
+  surcharges?: number;
+  total_price?: number;
 }
 
 
@@ -139,6 +144,46 @@ const VEHICLE_CATEGORIES: VehicleCategory[] = [
   }
 ];
 
+function slugifyVehicleName(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+}
+
+function vehicleFromEstimate(estimate: TransportVehicleEstimate, index: number): VehicleCategory {
+  return {
+    category_id: estimate.category_id,
+    name: estimate.category_name,
+    slug: slugifyVehicleName(estimate.category_name || estimate.category_id),
+    description: "Backend-priced private transfer option based on the calculated route distance.",
+    passenger_capacity: estimate.passenger_capacity,
+    luggage_capacity: estimate.luggage_capacity,
+    base_fare: Number(estimate.base_fare),
+    price_per_km: Number(estimate.price_per_km),
+    minimum_fare: Number(estimate.route_price),
+    airport_surcharge: 0,
+    night_surcharge: 0,
+    currency: estimate.currency,
+    image_url: estimate.image_url || VEHICLE_CATEGORIES[index % VEHICLE_CATEGORIES.length].image_url,
+    features: estimate.features.length > 0 ? estimate.features : ["Route-priced fare", "Private transfer", "Driver assigned after confirmation"],
+    is_active: true,
+    sort_order: index + 1,
+    route_price: Number(estimate.route_price),
+    surcharges: Number(estimate.surcharges),
+    total_price: Number(estimate.total_price),
+  };
+}
+
+function savedLocationSuggestion(label: string): TransportLocationSuggestion {
+  return {
+    label,
+    lat: 0,
+    lng: 0,
+    place_id: null,
+    city: null,
+    district: null,
+    country: "Sri Lanka",
+  };
+}
+
 export function TransportPage() {
   const searchParams = useSearchParams();
   
@@ -155,13 +200,11 @@ export function TransportPage() {
 
   React.useEffect(() => {
     if (searchParams.get("pickup") && searchParams.get("destination")) {
-      // simulate an auto-search if valid params are provided
-      const randomDistance = Math.floor(Math.random() * 80) + 40; // 40 - 120km
-      setCalculatedDistance(randomDistance);
-      setCalculatedDuration(Math.floor(randomDistance * 1.8)); // roughly 1.8 min per km
-      setHasSearched(true);
-      // Auto-select first vehicle
-      setSelectedVehicle(VEHICLE_CATEGORIES[0]);
+      setHasSearched(false);
+      setSelectedVehicle(null);
+      setQuotedVehicles([]);
+      setCalculatedDistance(null);
+      setCalculatedDuration(null);
     }
   }, [searchParams]);
   
@@ -169,6 +212,15 @@ export function TransportPage() {
   const [showPickupDropdown, setShowPickupDropdown] = React.useState(false);
   const [showDestDropdown, setShowDestDropdown] = React.useState(false);
   const [hasSearched, setHasSearched] = React.useState(false);
+  const [isQuoteLoading, setIsQuoteLoading] = React.useState(false);
+  const [quoteError, setQuoteError] = React.useState<string | null>(null);
+  const [quotedVehicles, setQuotedVehicles] = React.useState<VehicleCategory[]>([]);
+  const [pickupSuggestions, setPickupSuggestions] = React.useState<TransportLocationSuggestion[]>([]);
+  const [destinationSuggestions, setDestinationSuggestions] = React.useState<TransportLocationSuggestion[]>([]);
+  const [pickupSelection, setPickupSelection] = React.useState<TransportLocationSuggestion | null>(null);
+  const [destinationSelection, setDestinationSelection] = React.useState<TransportLocationSuggestion | null>(null);
+  const [isPickupSearching, setIsPickupSearching] = React.useState(false);
+  const [isDestinationSearching, setIsDestinationSearching] = React.useState(false);
   const [calculatedDistance, setCalculatedDistance] = React.useState<number | null>(null);
   const [calculatedDuration, setCalculatedDuration] = React.useState<number | null>(null);
 
@@ -198,32 +250,125 @@ export function TransportPage() {
     );
   }, [destination, pickup]);
 
+  React.useEffect(() => {
+    const query = pickup.trim();
+    if (pickupSelection?.label === pickup || query.length < 2) {
+      setPickupSuggestions([]);
+      setIsPickupSearching(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsPickupSearching(true);
+    const timeoutId = window.setTimeout(async () => {
+      try {
+        const results = await searchTransportLocations(query);
+        if (!cancelled) setPickupSuggestions(results);
+      } catch {
+        if (!cancelled) setPickupSuggestions([]);
+      } finally {
+        if (!cancelled) setIsPickupSearching(false);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [pickup, pickupSelection]);
+
+  React.useEffect(() => {
+    const query = destination.trim();
+    if (destinationSelection?.label === destination || query.length < 2) {
+      setDestinationSuggestions([]);
+      setIsDestinationSearching(false);
+      return;
+    }
+
+    let cancelled = false;
+    setIsDestinationSearching(true);
+    const timeoutId = window.setTimeout(async () => {
+      try {
+        const results = await searchTransportLocations(query);
+        if (!cancelled) setDestinationSuggestions(results);
+      } catch {
+        if (!cancelled) setDestinationSuggestions([]);
+      } finally {
+        if (!cancelled) setIsDestinationSearching(false);
+      }
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [destination, destinationSelection]);
+
+  const pickupOptions = pickupSuggestions.length > 0
+    ? pickupSuggestions
+    : filteredPickups.map(savedLocationSuggestion);
+  const destinationOptions = destinationSuggestions.length > 0
+    ? destinationSuggestions
+    : filteredDestinations.map(savedLocationSuggestion);
+
+  const selectedPickupCoordinates = pickupSelection?.label === pickup && pickupSelection.lat !== 0 && pickupSelection.lng !== 0
+    ? pickupSelection
+    : null;
+  const selectedDestinationCoordinates = destinationSelection?.label === destination && destinationSelection.lat !== 0 && destinationSelection.lng !== 0
+    ? destinationSelection
+    : null;
+
 
 
   // Find Route/Calculate Distance
-  const handleFindVehicle = (e: React.FormEvent) => {
+  const handleFindVehicle = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pickup || !destination) return;
 
-    // Simulate reasonable distance based on custom input
-    const randomDistance = Math.floor(Math.random() * 80) + 40; // 40 - 120km
-    setCalculatedDistance(randomDistance);
-    setCalculatedDuration(Math.floor(randomDistance * 1.8)); // roughly 1.8 min per km
-
     // Set default date if empty
+    let travelDate = date;
     if (!date) {
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
-      setDate(tomorrow.toISOString().split("T")[0]);
+      travelDate = tomorrow.toISOString().split("T")[0];
+      setDate(travelDate);
     }
 
-    setHasSearched(true);
-    setSelectedVehicle(VEHICLE_CATEGORIES[0]); // Select first vehicle by default
-    
-    // Scroll to vehicles section
-    setTimeout(() => {
-      document.getElementById("vehicles-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 100);
+    setIsQuoteLoading(true);
+    setQuoteError(null);
+
+    try {
+      const quote = await getTransportQuote({
+        pickup_location: pickup,
+        destination_location: destination,
+        travel_date: travelDate,
+        pickup_time: time,
+        pickup_lat: selectedPickupCoordinates?.lat,
+        pickup_lng: selectedPickupCoordinates?.lng,
+        destination_lat: selectedDestinationCoordinates?.lat,
+        destination_lng: selectedDestinationCoordinates?.lng,
+      });
+
+      setCalculatedDistance(quote.distance_km);
+      setCalculatedDuration(quote.duration_minutes);
+      const nextVehicles = quote.estimates.map(vehicleFromEstimate);
+      setQuotedVehicles(nextVehicles);
+      setHasSearched(true);
+      setSelectedVehicle(nextVehicles[0] || VEHICLE_CATEGORIES[0]);
+
+      setTimeout(() => {
+        document.getElementById("vehicles-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 100);
+    } catch (error) {
+      setHasSearched(false);
+      setSelectedVehicle(null);
+      setQuotedVehicles([]);
+      setCalculatedDistance(null);
+      setCalculatedDuration(null);
+      setQuoteError(error instanceof Error ? error.message : "Could not calculate this route.");
+    } finally {
+      setIsQuoteLoading(false);
+    }
   };
 
   // Cost calculator
@@ -259,9 +404,26 @@ export function TransportPage() {
     return isReturn ? baseTotal * 2 * 0.95 : baseTotal; // 5% discount on return leg
   };
 
+  const getDisplayedVehiclePrice = (vehicle: VehicleCategory) => {
+    const oneWayTotal = vehicle.total_price ?? calculateVehiclePrice(vehicle);
+    return isReturn ? oneWayTotal * 2 * 0.95 : oneWayTotal;
+  };
+
   // Estimate breakdown
   const getPriceBreakdown = (vehicle: VehicleCategory) => {
     const dist = calculatedDistance ?? 30;
+    if (vehicle.route_price !== undefined || vehicle.total_price !== undefined) {
+      const routePrice = vehicle.route_price ?? vehicle.total_price ?? 0;
+      const surcharges = vehicle.surcharges ?? 0;
+      return {
+        distanceCost: Math.max(0, routePrice - vehicle.base_fare).toFixed(2),
+        baseFare: vehicle.base_fare,
+        minApplied: false,
+        airportCharge: 0,
+        nightCharge: surcharges,
+        discount: isReturn ? ((routePrice + surcharges) * 2 * 0.05).toFixed(2) : "0.00"
+      };
+    }
     let base = vehicle.base_fare + (dist * vehicle.price_per_km);
     let wasMinApplied = false;
     if (base < vehicle.minimum_fare) {
@@ -300,7 +462,7 @@ export function TransportPage() {
     setIsSubmitting(true);
 
     try {
-      const price = calculateVehiclePrice(selectedVehicle);
+      const price = getDisplayedVehiclePrice(selectedVehicle);
       
       const payload = {
         firstName: fullName.split(" ")[0] || fullName,
@@ -357,7 +519,8 @@ Surcharge Context: ${specialRequests || "None"}
     }, 100);
   };
 
-  const totalCalculatedPrice = selectedVehicle ? calculateVehiclePrice(selectedVehicle) : 0;
+  const vehiclesToShow = quotedVehicles.length > 0 ? quotedVehicles : VEHICLE_CATEGORIES;
+  const totalCalculatedPrice = selectedVehicle ? getDisplayedVehiclePrice(selectedVehicle) : 0;
 
   return (
     <div className="bg-white text-slate-800 antialiased min-h-screen">
@@ -432,24 +595,36 @@ Surcharge Context: ${specialRequests || "None"}
                     value={pickup}
                     onChange={(e) => {
                       setPickup(e.target.value);
+                      setPickupSelection(null);
                       setShowPickupDropdown(true);
                     }}
                     onFocus={() => setShowPickupDropdown(true)}
                     className="w-full h-14 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-2xl px-5 text-sm font-bold text-slate-900 focus:outline-none transition-all placeholder:text-slate-400"
                   />
-                  {showPickupDropdown && filteredPickups.length > 0 && (
+                  {showPickupDropdown && (pickupOptions.length > 0 || isPickupSearching) && (
                     <div className="absolute z-20 top-full left-0 right-0 mt-2 bg-white border border-slate-200 rounded-2xl shadow-xl max-h-60 overflow-y-auto p-1.5 space-y-0.5">
-                      {filteredPickups.map((loc) => (
+                      {isPickupSearching && (
+                        <div className="p-3 text-xs font-bold text-slate-400 flex items-center gap-2">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Searching Sri Lanka locations...
+                        </div>
+                      )}
+                      {pickupOptions.map((loc) => (
                         <button
-                          key={loc}
+                          key={`${loc.label}-${loc.place_id || "saved"}`}
                           type="button"
                           onClick={() => {
-                            setPickup(loc);
+                            setPickup(loc.label);
+                            setPickupSelection(loc.lat !== 0 && loc.lng !== 0 ? loc : null);
                             setShowPickupDropdown(false);
                           }}
                           className="w-full text-left p-3 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 transition-colors"
                         >
-                          {loc}
+                          <span className="block leading-snug">{loc.label}</span>
+                          {loc.city || loc.district ? (
+                            <span className="block mt-0.5 text-[10px] font-semibold text-slate-400">
+                              {[loc.city, loc.district].filter(Boolean).join(", ")}
+                            </span>
+                          ) : null}
                         </button>
                       ))}
                     </div>
@@ -476,24 +651,36 @@ Surcharge Context: ${specialRequests || "None"}
                     value={destination}
                     onChange={(e) => {
                       setDestination(e.target.value);
+                      setDestinationSelection(null);
                       setShowDestDropdown(true);
                     }}
                     onFocus={() => setShowDestDropdown(true)}
                     className="w-full h-14 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-2xl px-5 text-sm font-bold text-slate-900 focus:outline-none transition-all placeholder:text-slate-400"
                   />
-                  {showDestDropdown && filteredDestinations.length > 0 && (
+                  {showDestDropdown && (destinationOptions.length > 0 || isDestinationSearching) && (
                     <div className="absolute z-20 top-full left-0 right-0 mt-2 bg-white border border-slate-200 rounded-2xl shadow-xl max-h-60 overflow-y-auto p-1.5 space-y-0.5">
-                      {filteredDestinations.map((loc) => (
+                      {isDestinationSearching && (
+                        <div className="p-3 text-xs font-bold text-slate-400 flex items-center gap-2">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" /> Searching Sri Lanka locations...
+                        </div>
+                      )}
+                      {destinationOptions.map((loc) => (
                         <button
-                          key={loc}
+                          key={`${loc.label}-${loc.place_id || "saved"}`}
                           type="button"
                           onClick={() => {
-                            setDestination(loc);
+                            setDestination(loc.label);
+                            setDestinationSelection(loc.lat !== 0 && loc.lng !== 0 ? loc : null);
                             setShowDestDropdown(false);
                           }}
                           className="w-full text-left p-3 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 transition-colors"
                         >
-                          {loc}
+                          <span className="block leading-snug">{loc.label}</span>
+                          {loc.city || loc.district ? (
+                            <span className="block mt-0.5 text-[10px] font-semibold text-slate-400">
+                              {[loc.city, loc.district].filter(Boolean).join(", ")}
+                            </span>
+                          ) : null}
                         </button>
                       ))}
                     </div>
@@ -623,12 +810,22 @@ Surcharge Context: ${specialRequests || "None"}
               </div>
               <button
                 type="submit"
+                disabled={isQuoteLoading}
                 className="h-14 px-10 bg-[#051f36] hover:bg-[#0a2e4c] text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-[#051f36]/20 transition-all flex items-center gap-2 group active:scale-95"
               >
-                <Search className="w-4 h-4 group-hover:scale-110 transition-transform" />
-                Find Private Vehicle
+                {isQuoteLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Search className="w-4 h-4 group-hover:scale-110 transition-transform" />
+                )}
+                {isQuoteLoading ? "Calculating..." : "Find Private Vehicle"}
               </button>
             </div>
+            {quoteError && (
+              <p className="text-xs font-bold text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-3">
+                {quoteError}
+              </p>
+            )}
 
           </form>
         </div>
@@ -655,9 +852,9 @@ Surcharge Context: ${specialRequests || "None"}
               </div>
 
               <div className="space-y-6">
-                {VEHICLE_CATEGORIES.map((vehicle) => {
+                {vehiclesToShow.map((vehicle) => {
                   const isSelected = selectedVehicle?.slug === vehicle.slug;
-                  const estimatedPrice = calculateVehiclePrice(vehicle);
+                  const estimatedPrice = getDisplayedVehiclePrice(vehicle);
                   const breakdown = getPriceBreakdown(vehicle);
                   
                   return (
@@ -730,32 +927,32 @@ Surcharge Context: ${specialRequests || "None"}
                           {/* Mini Breakdown popup simulation on hover */}
                           <div className="relative group/breakdown inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-700 cursor-pointer">
                             <Info className="w-3.5 h-3.5 text-[#051f36]/70" /> View Breakdown
-                            <div className="absolute left-0 bottom-full mb-2 hidden group-hover/breakdown:block z-30 bg-slate-900 text-white rounded-xl shadow-2xl p-4 w-56 text-[10px] font-medium leading-relaxed space-y-1.5">
-                              <div className="font-bold border-b border-white/10 pb-1 uppercase tracking-wider text-[9px]">Rate breakdown</div>
-                              <div className="flex justify-between">
-                                <span>Base rate</span>
-                                <span>${vehicle.base_fare.toFixed(2)}</span>
+                            <div className="absolute right-0 bottom-full mb-2 hidden group-hover/breakdown:block z-30 bg-slate-900 text-white rounded-xl shadow-2xl p-4 w-72 max-w-[calc(100vw-2rem)] text-[10px] font-medium leading-relaxed space-y-2">
+                              <div className="font-bold border-b border-white/10 pb-2 uppercase tracking-wider text-[9px]">Rate breakdown</div>
+                              <div className="flex items-center justify-between gap-4">
+                                <span className="min-w-0 text-white/80">Base rate</span>
+                                <span className="shrink-0 text-right font-bold">${vehicle.base_fare.toFixed(2)}</span>
                               </div>
-                              <div className="flex justify-between">
-                                <span>Distance ({calculatedDistance}km)</span>
-                                <span>${breakdown.distanceCost}</span>
+                              <div className="flex items-center justify-between gap-4">
+                                <span className="min-w-0 text-white/80">Distance ({calculatedDistance} km)</span>
+                                <span className="shrink-0 text-right font-bold">${breakdown.distanceCost}</span>
                               </div>
                               {parseFloat(breakdown.airportCharge.toString()) > 0 && (
-                                <div className="flex justify-between text-yellow-400">
-                                  <span>Airport surcharge</span>
-                                  <span>+${breakdown.airportCharge.toFixed(2)}</span>
+                                <div className="flex items-center justify-between gap-4 text-yellow-400">
+                                  <span className="min-w-0">Airport surcharge</span>
+                                  <span className="shrink-0 text-right font-bold">+${breakdown.airportCharge.toFixed(2)}</span>
                                 </div>
                               )}
                               {parseFloat(breakdown.nightCharge.toString()) > 0 && (
-                                <div className="flex justify-between text-yellow-400">
-                                  <span>Night surcharge</span>
-                                  <span>+${breakdown.nightCharge.toFixed(2)}</span>
+                                <div className="flex items-center justify-between gap-4 text-yellow-400">
+                                  <span className="min-w-0">Night surcharge</span>
+                                  <span className="shrink-0 text-right font-bold">+${breakdown.nightCharge.toFixed(2)}</span>
                                 </div>
                               )}
                               {isReturn && (
-                                <div className="flex justify-between text-emerald-400 border-t border-white/10 pt-1.5">
-                                  <span>Round-trip (x2)</span>
-                                  <span>-5% disc</span>
+                                <div className="flex items-center justify-between gap-4 text-emerald-400 border-t border-white/10 pt-2">
+                                  <span className="min-w-0">Round-trip (x2)</span>
+                                  <span className="shrink-0 text-right font-bold">-5% disc</span>
                                 </div>
                               )}
                             </div>

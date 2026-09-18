@@ -51,7 +51,7 @@ export function ConfirmationPage() {
         </h2>
         <div className="space-y-3">
           {bookingConfirmation.items.map((item, index) => (
-            <div key={item.bookingId} className="flex items-center gap-4">
+            <div key={`${item.bookingId}-${index}`} className="flex items-center gap-4">
               <div className="w-8 h-8 rounded-full bg-secondary text-secondary-foreground flex items-center justify-center shrink-0" style={{ fontSize: "0.75rem", fontWeight: 500 }}>
                 {index + 1}
               </div>
@@ -62,8 +62,14 @@ export function ConfirmationPage() {
                 </p>
               </div>
               <div className="text-right">
-                <span className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
-                  {item.status}
+                <span
+                  className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                    item.status === "pay_at_property"
+                      ? "bg-emerald-100 text-emerald-700"
+                      : "bg-blue-100 text-blue-700"
+                  }`}
+                >
+                  {item.status === "pay_at_property" ? "Pay at Property" : "Pending Confirmation"}
                 </span>
                 <p style={{ fontSize: "0.8125rem", fontWeight: 600 }}>
                   ${(item.totalPriceMinor / 100).toFixed(2)}

@@ -2,6 +2,7 @@
 
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { useRouter } from "next/navigation";
 import { TripItem } from "@/context/TripContext";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { PolicyChips } from "@/components/PolicyChips";
@@ -12,10 +13,13 @@ interface SortableCartItemProps {
   item: TripItem;
   index: number;
   onRemove: (id: string) => void;
+  onDateChange?: (id: string, date: Date) => void;
 }
 
 export function SortableCartItem({ item, index, onRemove }: SortableCartItemProps) {
+  const router = useRouter();
   const [confirmRemove, setConfirmRemove] = useState(false);
+
   const {
     attributes,
     listeners,
@@ -37,6 +41,8 @@ export function SortableCartItem({ item, index, onRemove }: SortableCartItemProp
     onRemove(item.id);
     setConfirmRemove(false);
   };
+
+  const targetListingId = item.listingId || item.id;
 
   return (
     <div 
@@ -77,16 +83,23 @@ export function SortableCartItem({ item, index, onRemove }: SortableCartItemProp
             <PolicyChips items={item.cancellation ? [item.cancellation] : ["Free cancellation"]} />
           </div>
 
-          <div className="flex gap-3 mt-3">
-            <button className="flex items-center gap-1 text-muted-foreground hover:text-foreground" style={{ fontSize: "0.75rem" }}>
+          <div className="flex items-center gap-4 mt-3">
+            <button
+              onClick={() => router.push(`/detail/${targetListingId}`)}
+              className="flex items-center gap-1 text-muted-foreground hover:text-foreground font-medium"
+              style={{ fontSize: "0.75rem" }}
+            >
               <Edit className="w-3.5 h-3.5" /> Edit
             </button>
-            <button className="flex items-center gap-1 text-muted-foreground hover:text-foreground" style={{ fontSize: "0.75rem" }}>
-              <CalendarDays className="w-3.5 h-3.5" /> Change date
-            </button>
+            
+            <div className="flex items-center gap-1.5 font-bold text-slate-800" style={{ fontSize: "0.75rem" }}>
+              <CalendarDays className="w-3.5 h-3.5 text-primary shrink-0" />
+              <span>{item.travelDate || "Dates Selected"}</span>
+            </div>
+
             <button
               onClick={() => setConfirmRemove(true)}
-              className="flex items-center gap-1 text-muted-foreground hover:text-destructive"
+              className="flex items-center gap-1 text-muted-foreground hover:text-destructive font-medium ml-auto"
               style={{ fontSize: "0.75rem" }}
             >
               <Trash2 className="w-3.5 h-3.5" /> Remove

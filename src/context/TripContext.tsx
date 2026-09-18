@@ -13,6 +13,7 @@ export interface TripItem {
     | "transfer"
     | "experience"
     | "safari"
+    | "package"
     | "transport"
     | "guide";
   title: string;
@@ -66,6 +67,7 @@ interface TripState {
   removeFromShortlist: (id: string) => void;
   addToCart: (item: TripItem) => void;
   removeFromCart: (id: string) => void;
+  updateCartItemDate: (id: string, date: Date) => void;
   reorderCart: (activeId: string, overId: string) => void;
   clearCart: () => void;
   setBackendUserId: (id: string | null) => void;
@@ -106,11 +108,12 @@ export function TripProvider({ children }: { children: ReactNode }) {
   };
 
   const addToCart = (item: TripItem) => {
+    const todayStr = new Date().toISOString().slice(0, 10);
     const normalized: TripItem = {
       ...item,
       listingId: item.listingId || item.id,
       unitPriceMinor: item.unitPriceMinor ?? toMinor(item.price),
-      travelDate: item.travelDate ?? `${dates.start}T09:00:00`,
+      travelDate: item.travelDate || todayStr,
       travelCount: item.travelCount ?? travelers,
     };
 
@@ -119,6 +122,16 @@ export function TripProvider({ children }: { children: ReactNode }) {
 
   const removeFromCart = (id: string) => {
     setCart((prev) => prev.filter((i) => i.id !== id));
+  };
+
+  const updateCartItemDate = (id: string, date: Date) => {
+    setCart((prev) =>
+      prev.map((item) =>
+        item.id === id
+          ? { ...item, travelDate: date.toISOString() }
+          : item
+      )
+    );
   };
 
   const reorderCart = (activeId: string, overId: string) => {
@@ -160,6 +173,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
         removeFromShortlist,
         addToCart,
         removeFromCart,
+        updateCartItemDate,
         reorderCart,
         clearCart,
         setBackendUserId,
