@@ -140,9 +140,9 @@ export function SearchHeader({
   };
 
   return (
-    <div className={cn("w-full sticky top-0 z-40 bg-white/80 backdrop-blur-xl border-b border-border/60 py-2 transition-all duration-300", className)}>
+    <div className={cn("w-full sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/60 py-2 transition-all duration-300", className)}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
-        <div className="bg-white rounded-2xl md:rounded-[2rem] shadow-2xl shadow-primary/5 border border-border/80 flex flex-row items-stretch p-1 gap-1 h-[68px] md:h-[72px]">
+        <div className="bg-card rounded-2xl md:rounded-[2rem] shadow-2xl shadow-primary/5 border border-border/80 flex flex-row items-stretch p-1 gap-1 h-[68px] md:h-[72px]">
           
           {/* Location */}
           <div 
@@ -159,7 +159,7 @@ export function SearchHeader({
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
                 onKeyDown={handleKeyDown}
-                className="bg-transparent border-none focus:outline-none text-[12px] md:text-sm font-black text-[#1A1A1A] placeholder:text-muted-foreground/40 w-full"
+                className="bg-transparent border-none focus:outline-none text-[12px] md:text-sm font-black text-foreground placeholder:text-muted-foreground/40 w-full"
               />
             </div>
           </div>
@@ -171,7 +171,7 @@ export function SearchHeader({
                 <CalendarIcon className="h-4 w-4 md:h-5 md:w-5 text-primary mr-2 md:mr-4 shrink-0 opacity-70" />
                 <div className="flex flex-col justify-center">
                   <span className="hidden md:block text-[10px] font-black uppercase tracking-widest text-muted-foreground/60 mb-0.5">When</span>
-                  <div className="text-[12px] md:text-sm font-black text-[#1A1A1A] whitespace-nowrap">
+                  <div className="text-[12px] md:text-sm font-black text-foreground whitespace-nowrap">
                     {date?.from ? (
                       format(date.from, "MMM d")
                     ) : (
@@ -201,7 +201,7 @@ export function SearchHeader({
                   <Users className="h-4 w-4 md:h-5 md:w-5 text-primary mr-2 md:mr-4 shrink-0 opacity-70" />
                   <div className="flex flex-col justify-center overflow-hidden">
                     <span className="hidden md:block text-[10px] font-black uppercase tracking-widest text-muted-foreground/60 mb-0.5">Travelers</span>
-                    <div className="text-[12px] md:text-sm font-black text-[#1A1A1A] whitespace-nowrap truncate">
+                    <div className="text-[12px] md:text-sm font-black text-foreground whitespace-nowrap truncate">
                       {getGuestLabel()}
                     </div>
                   </div>
@@ -212,7 +212,7 @@ export function SearchHeader({
                   {/* Adults Counter */}
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="font-black text-sm text-[#1A1A1A] uppercase tracking-wide">Adults</p>
+                      <p className="font-black text-sm text-foreground uppercase tracking-wide">Adults</p>
                       <p className="text-xs text-muted-foreground mt-1 font-medium">Ages 13+</p>
                     </div>
                     <div className="flex items-center gap-5">
@@ -236,7 +236,7 @@ export function SearchHeader({
                   {/* Children Counter */}
                   <div className="flex items-center justify-between">
                     <div>
-                      <p className="font-black text-sm text-[#1A1A1A] uppercase tracking-wide">Children</p>
+                      <p className="font-black text-sm text-foreground uppercase tracking-wide">Children</p>
                       <p className="text-xs text-muted-foreground mt-1 font-medium">Ages 2–12</p>
                     </div>
                     <div className="flex items-center gap-5">
@@ -261,7 +261,7 @@ export function SearchHeader({
                   {isStay && (
                     <div className="flex items-center justify-between border-t border-border/50 pt-6">
                         <div>
-                        <p className="font-black text-sm text-[#1A1A1A] uppercase tracking-wide">Rooms</p>
+                        <p className="font-black text-sm text-foreground uppercase tracking-wide">Rooms</p>
                         <p className="text-xs text-muted-foreground mt-1 font-medium">Rooms needed</p>
                         </div>
                         <div className="flex items-center gap-5">

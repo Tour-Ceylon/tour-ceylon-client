@@ -146,7 +146,7 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
           />
           {/* Type badge */}
           <div className="absolute top-3 left-3 flex gap-1.5">
-            <Badge className="bg-white/95 hover:bg-white text-foreground font-black shadow-xl backdrop-blur-md border-none px-2.5 py-1 text-[9px] uppercase tracking-widest rounded-lg">
+            <Badge className="bg-card/95 hover:bg-card text-foreground font-black shadow-xl backdrop-blur-md border-none px-2.5 py-1 text-[9px] uppercase tracking-widest rounded-lg">
               {displayType}
             </Badge>
             {isAdmin && status !== "published" && (
@@ -168,7 +168,7 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
                   {destination.name}
                 </span>
               </div>
-              <h3 className="font-black text-[#1A1A1A] line-clamp-1 leading-tight group-hover:text-primary transition-colors text-base md:text-lg tracking-tight">
+              <h3 className="font-black text-foreground line-clamp-1 leading-tight group-hover:text-primary transition-colors text-base md:text-lg tracking-tight">
                 {title}
               </h3>
             </div>
@@ -262,7 +262,7 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
         />
         
         <div className="absolute top-3 left-3 md:top-4 md:left-4 flex gap-2">
-            <Badge className="bg-white/95 hover:bg-white text-foreground font-black shadow-xl backdrop-blur-md border-none px-3 md:px-4 py-1.5 text-[9px] md:text-[10px] uppercase tracking-widest rounded-xl">
+            <Badge className="bg-card/95 hover:bg-card text-foreground font-black shadow-xl backdrop-blur-md border-none px-3 md:px-4 py-1.5 text-[9px] md:text-[10px] uppercase tracking-widest rounded-xl">
                 {displayType}
             </Badge>
             {isAdmin && status !== "published" && (
@@ -279,7 +279,7 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
             "absolute top-3 right-3 md:top-4 md:right-4 p-2.5 md:p-3 rounded-full transition-all duration-500 backdrop-blur-lg shadow-2xl",
             isSaved 
                 ? "bg-primary text-white scale-110" 
-                : "bg-white/60 text-foreground/80 hover:bg-white hover:text-primary hover:scale-110"
+                : "bg-card/60 text-foreground/80 hover:bg-card hover:text-primary hover:scale-110"
           )}
         >
           <Heart className={cn("w-4 h-4 md:w-5 md:h-5 transition-transform", isSaved && "fill-current")} fill={isSaved ? "currentColor" : "none"} />
@@ -295,7 +295,7 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
                     {destination.name}
                 </span>
             </div>
-            <h3 className="font-black text-[#1A1A1A] line-clamp-1 leading-tight group-hover:text-primary transition-colors text-lg md:text-xl tracking-tight">
+            <h3 className="font-black text-foreground line-clamp-1 leading-tight group-hover:text-primary transition-colors text-lg md:text-xl tracking-tight">
                 {title}
             </h3>
         </div>

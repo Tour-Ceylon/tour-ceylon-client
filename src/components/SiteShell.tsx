@@ -3,16 +3,21 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { Header } from "@/components/Header";
+import { HeroScrollProvider } from "@/components/hero/HeroScrollContext";
 import { HelpWidget } from "@/components/HelpWidget";
 import { Instagram, Facebook, Linkedin } from "lucide-react";
 import { SiTripadvisor } from "react-icons/si";
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
   return (
+    <HeroScrollProvider>
     <div className="min-h-screen bg-background">
       <Suspense
         fallback={
-          <div className="sticky top-0 z-50 h-[109px] bg-white border-b border-border" />
+          <div
+            className="sticky top-0 z-50 nav-glass"
+            style={{ height: "var(--navbar-height)" }}
+          />
         }
       >
         <Header />
@@ -20,7 +25,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       <main>{children}</main>
       <HelpWidget />
 
-      <footer className="bg-white border-t border-border/50 pt-20 pb-10 mt-20">
+      <footer className="bg-primary border-t-0 pt-20 pb-10">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 lg:gap-8 mb-20">
             {/* Brand Section */}
@@ -31,7 +36,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
                   alt="Tour Ceylon Logo"
                   className="h-40 w-auto object-contain mb-8"
                 />
-                <p className="text-muted-foreground text-sm leading-relaxed font-medium opacity-80 max-w-xs">
+                <p className="text-primary-foreground/70 text-sm leading-relaxed font-medium opacity-80 max-w-xs">
                   Your premium companion for exploring the soul of Sri Lanka. 
                   Curating authentic journeys with local heart and global standards.
                 </p>
@@ -49,7 +54,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
                         href={social.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="p-2.5 rounded-xl border border-border/60 text-muted-foreground hover:text-primary hover:border-primary/30 hover:bg-primary/5 transition-all"
+                        className="p-2.5 rounded-xl border border-border/60 text-primary-foreground/70 hover:text-accent hover:border-accent/30 hover:bg-accent/10 transition-all"
                         aria-label={social.label}
                     >
                         <social.icon className="w-4 h-4" />
@@ -60,7 +65,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
 
             {/* Quick Links */}
             <div>
-              <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-foreground mb-8">
+              <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary-foreground mb-8">
                 Explore
               </h4>
               <ul className="space-y-4">
@@ -74,7 +79,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
                     <li key={item.label}>
                       <Link
                         href={item.href}
-                        className="text-sm font-bold text-muted-foreground hover:text-primary transition-colors uppercase tracking-widest text-[11px]"
+                        className="text-sm font-bold text-primary-foreground/70 hover:text-accent transition-colors uppercase tracking-widest text-[11px]"
                       >
                         {item.label}
                       </Link>
@@ -86,7 +91,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
 
             {/* Support Section */}
             <div>
-              <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-foreground mb-8">
+              <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary-foreground mb-8">
                 Support
               </h4>
               <ul className="space-y-4">
@@ -100,7 +105,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
                   <li key={item}>
                     <a
                       href="#"
-                      className="text-sm font-bold text-muted-foreground hover:text-primary transition-colors uppercase tracking-widest text-[11px]"
+                      className="text-sm font-bold text-primary-foreground/70 hover:text-accent transition-colors uppercase tracking-widest text-[11px]"
                     >
                       {item}
                     </a>
@@ -111,10 +116,10 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
 
             {/* Newsletter Section */}
             <div className="lg:pl-8">
-              <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-foreground mb-8">
+              <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary-foreground mb-8">
                 Newsletter
               </h4>
-              <p className="text-sm text-muted-foreground font-medium mb-6 leading-relaxed">
+              <p className="text-sm text-primary-foreground/70 font-medium mb-6 leading-relaxed">
                 Subscribe to receive curated travel guides and exclusive offers.
               </p>
               <div className="space-y-3">
@@ -122,13 +127,13 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
                   <input 
                     type="email" 
                     placeholder="ENTER YOUR EMAIL" 
-                    className="w-full h-14 bg-[#FAFAFA] border-2 border-border/40 rounded-2xl px-6 text-[11px] font-black tracking-widest focus:outline-none focus:border-primary/30 transition-all placeholder:text-muted-foreground/50"
+                    className="w-full h-14 bg-primary-foreground/10 border-2 border-primary-foreground/20 text-primary-foreground border-border/40 rounded-2xl px-6 text-[11px] font-black tracking-widest focus:outline-none focus:border-accent/50 transition-all placeholder:text-primary-foreground/70/50"
                   />
-                  <button className="absolute right-2 top-2 bottom-2 px-6 bg-primary text-white rounded-xl font-black text-[10px] uppercase tracking-widest hover:shadow-lg hover:shadow-primary/20 transition-all active:scale-95">
+                  <button className="absolute right-2 top-2 bottom-2 px-6 bg-accent text-accent-foreground rounded-xl font-black text-[10px] uppercase tracking-widest hover:shadow-lg hover:shadow-primary/20 transition-all active:scale-95">
                     JOIN
                   </button>
                 </div>
-                <p className="text-[9px] text-muted-foreground font-bold uppercase tracking-widest opacity-60">
+                <p className="text-[9px] text-primary-foreground/70 font-bold uppercase tracking-widest opacity-60">
                     No spam. Just pure inspiration.
                 </p>
               </div>
@@ -136,17 +141,18 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="pt-10 border-t border-border/40 flex flex-col md:flex-row items-center justify-between gap-6">
-            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60">
+            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-primary-foreground/70/60">
                 &copy; 2026 TRAVEL READY TOURS. ALL RIGHTS RESERVED.
             </p>
             <div className="flex items-center gap-8">
-                <a href="#" className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 hover:text-primary transition-colors">PRIVACY</a>
-                <a href="#" className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 hover:text-primary transition-colors">TERMS</a>
-                <a href="#" className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground/60 hover:text-primary transition-colors">COOKIES</a>
+                <a href="#" className="text-[10px] font-black uppercase tracking-[0.2em] text-primary-foreground/70/60 hover:text-accent transition-colors">PRIVACY</a>
+                <a href="#" className="text-[10px] font-black uppercase tracking-[0.2em] text-primary-foreground/70/60 hover:text-accent transition-colors">TERMS</a>
+                <a href="#" className="text-[10px] font-black uppercase tracking-[0.2em] text-primary-foreground/70/60 hover:text-accent transition-colors">COOKIES</a>
             </div>
           </div>
         </div>
       </footer>
     </div>
+    </HeroScrollProvider>
   );
 }

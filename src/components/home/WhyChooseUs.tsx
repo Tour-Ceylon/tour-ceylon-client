@@ -1,70 +1,86 @@
-import { Award, Users, Shield, ArrowRight } from 'lucide-react';
-import Link from 'next/link';
+"use client";
+
+import { CountUp, RevealGroup, RevealItem, Reveal } from "@/components/motion/Reveal";
+
+/**
+ * "Why Travel Ready Tours" — a stats billboard rather than a card grid.
+ *
+ * The numeral is the whole design here: no icons, no boxes, no button. Three
+ * oversized figures sit in a row under the heading with a small-caps label
+ * beneath each, separated by hairlines instead of cards.
+ *
+ * MOTION. Viewport-triggered and once only — <RevealGroup> cascades the three
+ * blocks in on a single intersection, and each <CountUp> ticks from 0 to its
+ * figure. Nothing here is tied to a continuous scrollYProgress: this section
+ * used to scrub its own opacity/y off scroll position and that was removed on
+ * purpose, so the numbers must not reintroduce it. Once played, it stays put.
+ *
+ * TIMING. The count delays below mirror <RevealGroup>'s own cascade
+ * (delayChildren 0.05 + staggerChildren 0.1), so each figure starts counting as
+ * its block lands rather than all three firing at once.
+ */
+
+const STAGGER = 0.1;
+const FIRST_DELAY = 0.05;
+
+const STATS = [
+  {
+    value: 15,
+    suffix: "+",
+    label: "Years Experience",
+    note: "Expert local guides",
+  },
+  {
+    value: 10,
+    suffix: "K+",
+    label: "Happy Travelers",
+    note: "Personalized journeys",
+  },
+  {
+    value: 100,
+    suffix: "%",
+    label: "Safety Record",
+    note: "Fully licensed & insured",
+  },
+] as const;
 
 export function WhyChooseUs() {
-  const features = [
-    {
-      icon: Award,
-      title: "Expert Local Guides",
-      description: "Certified professionals with deep cultural knowledge guiding your every step.",
-      stat: "15+",
-      statLabel: "Years Experience"
-    },
-    {
-      icon: Users,
-      title: "Personalized Journeys",
-      description: "Custom itineraries tailored perfectly to your unique travel preferences.",
-      stat: "10K+",
-      statLabel: "Happy Travelers"
-    },
-    {
-      icon: Shield,
-      title: "Safe & Licensed",
-      description: "Fully insured with 24/7 dedicated support throughout your entire trip.",
-      stat: "100%",
-      statLabel: "Safety Record"
-    }
-  ];
-
   return (
-    <section className="relative py-32 px-8 bg-transparent">
-      <div className="max-w-6xl mx-auto">
-        <div className="text-center mb-20">
-          <p className="text-xs uppercase tracking-[0.2em] text-primary/60 mb-4 font-bold">Our Promise</p>
-          <h2 className="text-primary leading-tight mb-6 font-bold" style={{ fontSize: 'clamp(2.5rem, 4vw, 3.5rem)' }}>
+    <section className="bg-muted px-8 py-14">
+      <div className="mx-auto max-w-5xl">
+        <Reveal className="mb-10 text-center">
+          <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-accent">
+            Our Promise
+          </p>
+          <h2
+            className="font-bold leading-tight text-primary"
+            style={{ fontSize: "clamp(1.75rem, 2.6vw, 2.375rem)" }}
+          >
             Why Travel Ready Tours
           </h2>
-        </div>
+        </Reveal>
 
-        {/* Minimal Feature Grid without Images */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-12 lg:gap-20 mb-20">
-          {features.map((feature, index) => (
-            <div
-              key={index}
-              className="text-center group"
-            >
-              <div className="w-20 h-20 mx-auto rounded-3xl bg-white shadow-xl flex items-center justify-center mb-8 border border-primary/5 group-hover:-translate-y-2 transition-transform duration-300">
-                <feature.icon className="w-10 h-10 text-primary" strokeWidth={1.5} />
-              </div>
+        <RevealGroup className="grid grid-cols-1 divide-y divide-primary/10 md:grid-cols-3 md:divide-x md:divide-y-0">
+          {STATS.map((stat, i) => (
+            <RevealItem key={stat.label} className="px-6 py-7 text-center md:py-2">
+              <p
+                className="font-black leading-none tracking-tight text-primary"
+                style={{ fontSize: "clamp(3rem, 7.5vw, 5rem)" }}
+              >
+                <CountUp
+                  value={stat.value}
+                  suffix={stat.suffix}
+                  delay={FIRST_DELAY + i * STAGGER}
+                />
+              </p>
 
-              <h3 className="text-primary text-2xl mb-4 font-bold">{feature.title}</h3>
-              <p className="text-foreground/80 leading-relaxed mb-8 px-2">{feature.description}</p>
-
-              <div className="pt-8 border-t border-primary/10 mx-12">
-                <p className="text-4xl text-primary font-black mb-2">{feature.stat}</p>
-                <p className="text-xs text-primary/60 uppercase tracking-[0.15em] font-bold">{feature.statLabel}</p>
-              </div>
-            </div>
+              <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.18em] text-accent">
+                {stat.label}
+              </p>
+              <p className="mt-1 text-sm text-foreground/60">{stat.note}</p>
+            </RevealItem>
           ))}
-        </div>
-
-        {/* Bottom CTA */}
-        <div className="text-center">
-          <Link href="/trip-plan" className="inline-flex items-center gap-3 bg-white text-primary px-10 py-4 rounded-full hover:bg-primary hover:text-white transition-colors font-bold shadow-lg hover:shadow-xl group border border-primary/10">
-            Start Your Adventure
-            <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-          </Link>
-        </div>
+        </RevealGroup>
       </div>
     </section>
   );

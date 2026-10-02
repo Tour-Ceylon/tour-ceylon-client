@@ -8,30 +8,27 @@ import { InteractiveHeroBackground } from './InteractiveHeroBackground';
 
 export function Hero() {
   return (
-    <section id="hero-section" className="relative pt-20 pb-32 overflow-hidden">
+    <section id="hero-section" className="relative pt-20 pb-32 overflow-hidden bg-primary">
       <InteractiveHeroBackground />
       <div className="max-w-[1440px] mx-auto px-8 relative z-10">
         <div className="grid grid-cols-12 gap-6 lg:gap-8 items-stretch mb-16">
           {/* Left: Header Block (No Card Background) */}
           <div className="col-span-12 lg:col-span-8 text-left flex flex-col justify-center py-4 lg:pr-8">
-            <h1 className="text-[#051f36] mb-4" style={{ 
+            <h1 className="text-primary-foreground mb-4" style={{ 
               fontSize: 'clamp(2rem, 3.5vw, 3.5rem)', 
               fontWeight: 900, 
-              lineHeight: 1.1,
-              textShadow: '0 0 15px white, 0 0 10px white, 0 0 5px white'
+              lineHeight: 1.1
             }}>
               Ayubowan! Welcome to<br />
               Travel Ready Tours.
             </h1>
-            <p className="text-[#051f36] text-base leading-relaxed mb-6 max-w-xl font-bold" style={{
-              textShadow: '0 0 10px white, 0 0 5px white'
-            }}>
+            <p className="text-primary-foreground/80 text-base leading-relaxed mb-6 max-w-xl font-bold">
               Plan unforgettable Sri Lankan journeys with trusted local experts.
             </p>
             <div>
               <Link
                 href="/packages"
-                className="inline-flex items-center justify-center gap-2.5 px-7 py-3 rounded-full border-2 border-[#051f36] bg-white/10 backdrop-blur-sm text-[#051f36] text-sm font-bold uppercase tracking-widest hover:bg-[#051f36] hover:text-white transition-all duration-300 shadow-lg"
+                className="inline-flex items-center justify-center gap-2.5 px-7 py-3 rounded-full border-2 border-accent text-accent text-sm font-bold uppercase tracking-widest hover:bg-accent hover:text-accent-foreground transition-all duration-300 shadow-lg"
               >
                 <span>Explore Packages</span>
                 <span className="text-lg">→</span>
@@ -54,7 +51,7 @@ export function Hero() {
                 <Shield className="w-5 h-5" style={{ color: '#051f36' }} />
               </div>
               <h3 className="mb-1.5 text-sm font-bold" style={{ color: '#051f36' }}>Trusted Travel Partner</h3>
-              <p className="text-[10px] leading-relaxed text-slate-500 font-medium">
+              <p className="text-[10px] leading-relaxed text-muted-foreground font-medium">
                 Certified Sri Lanka travel experts with 15+ years of experience.
               </p>
             </div>
