@@ -11,7 +11,7 @@ interface PackageCardProps {
 export function PackageCard({ title, price, image, duration }: PackageCardProps) {
   return (
     <div
-      className="group bg-white overflow-hidden hover:translate-y-[-8px] transition-all duration-300 text-left"
+      className="group bg-white overflow-hidden hover:-translate-y-2 hover:scale-[1.02] hover:shadow-2xl transition-[transform,box-shadow] duration-300 ease-out motion-reduce:transform-none motion-reduce:transition-none text-left"
       style={{
         boxShadow: '0 1px 3px rgba(10, 25, 47, 0.06)'
       }}
@@ -20,7 +20,7 @@ export function PackageCard({ title, price, image, duration }: PackageCardProps)
         <ImageWithFallback
           src={image}
           alt={title}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out motion-reduce:transform-none motion-reduce:transition-none"
         />
         {/* Thin accent line overlaying image */}
         <div className="absolute bottom-0 left-0 right-0 h-[1px] bg-primary/20" />
@@ -39,7 +39,7 @@ export function PackageCard({ title, price, image, duration }: PackageCardProps)
             <p className="text-xs uppercase tracking-wide text-muted-foreground mb-1 font-bold">From</p>
             <p className="text-2xl text-primary font-bold">{price}</p>
           </div>
-          <button className="bg-primary text-white px-5 py-2 text-sm uppercase tracking-wide hover:bg-primary/90 transition-colors font-bold">
+          <button className="bg-primary text-white px-5 py-2 text-sm uppercase tracking-wide hover:bg-primary/90 transition-colors duration-300 ease-out font-bold">
             Book
           </button>
         </div>

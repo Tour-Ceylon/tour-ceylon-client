@@ -11,7 +11,7 @@ interface TestimonialCardProps {
 export function TestimonialCard({ name, location, rating, text, avatar }: TestimonialCardProps) {
   return (
     <div
-      className="bg-white p-8 rounded-2xl relative overflow-hidden group hover:scale-105 transition-transform duration-300 text-left"
+      className="bg-card p-8 rounded-2xl relative overflow-hidden group hover:scale-[1.02] hover:shadow-2xl transition-[transform,box-shadow] duration-300 ease-out motion-reduce:transform-none motion-reduce:transition-none text-left"
       style={{
         boxShadow: '0 20px 40px rgba(10, 25, 47, 0.08), 0 8px 16px rgba(10, 25, 47, 0.04)'
       }}
@@ -22,7 +22,7 @@ export function TestimonialCard({ name, location, rating, text, avatar }: Testim
       {/* Star rating */}
       <div className="flex gap-1 mb-4">
         {[...Array(rating)].map((_, i) => (
-          <Star key={i} className="w-4 h-4 fill-primary text-primary" />
+          <Star key={i} className="w-4 h-4 fill-accent text-accent" />
         ))}
       </div>
 
@@ -30,9 +30,9 @@ export function TestimonialCard({ name, location, rating, text, avatar }: Testim
 
       <div className="flex items-center gap-4">
         <div
-          className="w-14 h-14 rounded-full flex items-center justify-center text-white relative overflow-hidden"
+          className="w-14 h-14 rounded-full flex items-center justify-center text-primary-foreground relative overflow-hidden"
           style={{
-            background: 'linear-gradient(135deg, #1e3a8a 0%, #0A192F 100%)'
+            background: 'linear-gradient(135deg, var(--navy-medium) 0%, var(--navy-dark) 100%)'
           }}
         >
           <span className="text-base font-semibold">{avatar}</span>

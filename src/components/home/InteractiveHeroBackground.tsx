@@ -32,13 +32,13 @@ export const InteractiveHeroBackground = () => {
     let mouse = { x: -1000, y: -1000, active: false };
 
     // Balanced Density and Styling Settings
-    const dotSpacing = 24; // Denser spacing
-    const baseRadius = 0.9; // Subtle 1.8px diameter
-    const maxRadius = 1.75; // Scales up to ~3.5px diameter
-    const baseOpacity = 0.042; // Barely visible default opacity
-    const maxHoverOpacity = 0.38; // Elegant, soft brightened hover opacity
-    const hoverRadius = 280; // Balanced interaction zone (240px - 320px)
-    const glowRadius = 390; // Balanced glow radius (360px - 420px)
+    const dotSpacing = 24;
+    const baseRadius = 0.9;
+    const maxRadius = 1.75;
+    const baseOpacity = 0.06;   // slightly more visible on dark bg
+    const maxHoverOpacity = 0.5; // brighter hover on dark bg
+    const hoverRadius = 280;
+    const glowRadius = 390;
 
     interface Dot {
       originX: number;
@@ -158,14 +158,14 @@ export const InteractiveHeroBackground = () => {
         if (showHalo && mouse.active) {
           ctx.beginPath();
           ctx.arc(dot.currentX, dot.currentY, dot.currentRadius * 2.8, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(5, 31, 54, ${haloOpacity})`;
+          ctx.fillStyle = `rgba(201, 169, 97, ${haloOpacity})`; // gold halo
           ctx.fill();
         }
 
-        // Render main dot
+        // Render main dot (cream/gold tinted on navy)
         ctx.beginPath();
         ctx.arc(dot.currentX, dot.currentY, dot.currentRadius, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(5, 31, 54, ${dot.currentOpacity})`;
+        ctx.fillStyle = `rgba(245, 241, 232, ${dot.currentOpacity})`; // cream dots
         ctx.fill();
       });
 
@@ -182,10 +182,10 @@ export const InteractiveHeroBackground = () => {
     };
   }, [mounted]);
 
-  if (!mounted) return <div className="absolute inset-0 bg-white" />;
+  if (!mounted) return <div className="absolute inset-0 bg-primary" />;
 
   return (
-    <div className="absolute inset-0 overflow-hidden pointer-events-none z-0 bg-white">
+    <div className="absolute inset-0 overflow-hidden pointer-events-none z-0 bg-primary">
       <canvas 
         ref={canvasRef} 
         className="w-full h-full block"
@@ -194,7 +194,7 @@ export const InteractiveHeroBackground = () => {
       <div 
         className="absolute bottom-0 left-0 w-full h-24 pointer-events-none"
         style={{ 
-          background: 'linear-gradient(180deg, transparent 0%, white 100%)'
+          background: 'linear-gradient(180deg, transparent 0%, var(--navy-dark) 100%)'
         }}
       />
     </div>
