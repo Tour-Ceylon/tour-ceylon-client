@@ -20,6 +20,13 @@ import type { BrowseTab } from "@/lib/mappers/listings";
  * height is still set by the same padding and the same text, so the block is
  * the size it always was.
  *
+ * THE COPY IS OVERRIDABLE, THE BLOCK IS NOT. Pages that are not a browse
+ * category - the standalone Packages page, the Transport page - keep their own
+ * wording while using this exact block, so the structure, sizing, scrim and
+ * title placement stay identical site-wide and only the words differ. Every
+ * prop defaults to what the browse categories say, so omitting them all gives
+ * the original block unchanged.
+ *
  * SCRIM. A vertical gradient rather than a flat wash, because the heading sits
  * in the upper half: the darkest part of the gradient is where the type is, and
  * the photograph is left more of itself lower down where nothing overlaps it.
@@ -131,7 +138,24 @@ const PARALLAX_SHIFT = "8%";
  */
 const BLEED = "-10%";
 
-export function PageHero({ category }: { category: BrowseTab }) {
+export function PageHero({
+  category,
+  eyebrow = "Sri Lanka Discovery",
+  titleLead = "Find your perfect",
+  titleEmphasis = category.toLowerCase(),
+  subtitle = "Curated by local experts for unforgettable journeys",
+}: {
+  /** Chooses the photograph, and by default supplies the emphasised word. */
+  category: BrowseTab;
+  /** Small gold line above the heading. */
+  eyebrow?: string;
+  /** First line of the heading. */
+  titleLead?: string;
+  /** Second line, rendered uppercase. */
+  titleEmphasis?: string;
+  /** One clamped line under the heading - keep it short. */
+  subtitle?: string;
+}) {
   const background = HERO_BACKGROUNDS[category];
   const reduced = useReducedMotion();
   const blockRef = useRef<HTMLDivElement>(null);
@@ -187,18 +211,18 @@ export function PageHero({ category }: { category: BrowseTab }) {
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
         <section>
           <span className="text-accent font-black uppercase tracking-[0.3em] text-[10px] mb-1 md:mb-2 block">
-            Sri Lanka Discovery
+            {eyebrow}
           </span>
           <h1 className="text-4xl md:text-7xl font-black text-white tracking-tighter leading-[1] md:leading-[0.85] max-w-4xl">
-            Find your perfect <br />
+            {titleLead} <br />
             {/* Was navy or near-black for emphasis against the card; over a
                 photograph both read as a hole in the type, so the whole
                 heading is white and the word stays distinguished by being
                 uppercase on its own line. */}
-            <span className="uppercase text-white">{category.toLowerCase()}</span>
+            <span className="uppercase text-white">{titleEmphasis}</span>
           </h1>
           <p className="mt-2 md:mt-4 text-white/70 font-bold uppercase text-[10px] tracking-[0.2em] line-clamp-1">
-            Curated by local experts for unforgettable journeys
+            {subtitle}
           </p>
         </section>
       </div>

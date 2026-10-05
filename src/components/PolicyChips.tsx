@@ -17,10 +17,10 @@ export function PolicyChips({ items = ["Free cancellation", "Pay later"] }: { it
         .map((p) => (
           <span
             key={p.label}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full ${p.color}`}
+            className={`inline-flex max-w-full items-center gap-1.5 px-2.5 py-1 rounded-full break-words ${p.color}`}
             style={{ fontSize: "0.75rem" }}
           >
-            <p.icon className="w-3.5 h-3.5" />
+            <p.icon className="w-3.5 h-3.5 shrink-0" />
             {p.label}
           </span>
         ))}

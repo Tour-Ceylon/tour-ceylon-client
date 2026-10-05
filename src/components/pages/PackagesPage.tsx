@@ -3,6 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { PackageResultCard } from "@/components/PackageResultCard";
+import { PageHero } from "@/components/PageHero";
+import {
+  NoResultsState,
+  ErrorState,
+  SkeletonCardGrid,
+  SlowNetworkBanner,
+  useSlowRequest,
+} from "@/components/states";
 import { useTrip } from "@/context/TripContext";
 import { X, ChevronDown, ArrowUpDown, SlidersHorizontal, Globe, LayoutGrid, List } from "lucide-react";
 import { SearchHeader } from "@/components/SearchHeader";
@@ -48,6 +56,8 @@ export function PackagesPage() {
   const [packages, setPackages] = useState<PackageResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  /* True once the fetch has been running unusually long. */
+  const isSlowRequest = useSlowRequest(isLoading);
 
   // Search Header State
   const [searchLocation, setSearchLocation] = useState("");
@@ -127,12 +137,12 @@ export function PackagesPage() {
 
   if (!isMounted) {
     return (
-        <div className="min-h-screen bg-[#FAFAFA]">
-            <div className="bg-white border-b border-border/40 pb-16">
+        <div className="min-h-screen bg-background">
+            <div className="bg-card border-b border-border/40 pb-16">
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
-                    <div className="h-6 w-32 bg-gray-100 animate-pulse rounded mb-4" />
-                    <div className="h-20 w-full max-w-lg bg-gray-100 animate-pulse rounded mb-4" />
-                    <div className="h-4 w-64 bg-gray-100 animate-pulse rounded" />
+                    <div className="h-6 w-32 bg-muted animate-pulse rounded mb-4" />
+                    <div className="h-20 w-full max-w-lg bg-muted animate-pulse rounded mb-4" />
+                    <div className="h-4 w-64 bg-muted animate-pulse rounded" />
                 </div>
             </div>
         </div>
@@ -140,24 +150,17 @@ export function PackagesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA]">
-      {/* Hero Section */}
-      <div className="bg-white border-b border-border/40">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
-          <section>
-            <span className="text-primary font-black uppercase tracking-[0.3em] text-[10px] mb-1 md:mb-2 block">
-              Curated Itineraries
-            </span>
-            <h1 className="text-4xl md:text-7xl font-black text-[#1A1A1A] tracking-tighter leading-[1] md:leading-[0.85] max-w-4xl">
-              Complete holiday <br/>
-              <span className="text-primary uppercase">packages</span>
-            </h1>
-            <p className="mt-2 md:mt-4 text-muted-foreground font-bold uppercase text-[10px] tracking-[0.2em] opacity-60 line-clamp-1">
-              All-inclusive journeys designed for Every traveler
-            </p>
-          </section>
-        </div>
-      </div>
+    <div className="min-h-screen bg-background">
+      {/* Hero - the same block every browse category uses, so this page no
+          longer opens on a bare panel. Its own wording is kept; only the
+          structure is shared. */}
+      <PageHero
+        category="Packages"
+        eyebrow="Curated Itineraries"
+        titleLead="Complete holiday"
+        titleEmphasis="packages"
+        subtitle="All-inclusive journeys designed for every traveler"
+      />
 
       <SearchHeader 
         activeTab="Packages" 
@@ -183,7 +186,7 @@ export function PackagesPage() {
                             className={cn(
                                 "p-2 rounded-lg transition-all duration-200",
                                 viewMode === "grid"
-                                    ? "bg-white shadow-sm text-primary"
+                                    ? "bg-card shadow-sm text-primary"
                                     : "text-muted-foreground hover:text-foreground"
                             )}
                             aria-label="Grid view"
@@ -196,7 +199,7 @@ export function PackagesPage() {
                             className={cn(
                                 "p-2 rounded-lg transition-all duration-200",
                                 viewMode === "list"
-                                    ? "bg-white shadow-sm text-primary"
+                                    ? "bg-card shadow-sm text-primary"
                                     : "text-muted-foreground hover:text-foreground"
                             )}
                             aria-label="List view"
@@ -238,7 +241,7 @@ export function PackagesPage() {
           <div className="lg:hidden flex items-center gap-3 mb-8">
             <Sheet>
                 <SheetTrigger asChild>
-                    <Button variant="outline" className="flex-1 h-12 rounded-2xl font-black text-xs uppercase tracking-widest gap-2 bg-white border-2">
+                    <Button variant="outline" className="flex-1 h-12 rounded-2xl font-black text-xs uppercase tracking-widest gap-2 bg-card border-2">
                         <SlidersHorizontal className="w-4 h-4" />
                         Filters
                     </Button>
@@ -261,7 +264,7 @@ export function PackagesPage() {
             
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button variant="outline" className="flex-1 h-12 rounded-2xl border-2 font-black text-xs uppercase tracking-widest gap-2 bg-white">
+                    <Button variant="outline" className="flex-1 h-12 rounded-2xl border-2 font-black text-xs uppercase tracking-widest gap-2 bg-card">
                         <ArrowUpDown className="w-4 h-4" />
                         Sort
                     </Button>
@@ -276,33 +279,29 @@ export function PackagesPage() {
 
           <div className="lg:col-span-4">
             {isLoading && (
-              <div className={cn(
-                "gap-6",
-                viewMode === "grid"
-                  ? "grid sm:grid-cols-2 xl:grid-cols-3"
-                  : "flex flex-col"
-              )}>
-                {[1, 2, 3, 4].map((i) => (
-                  <div key={i} className={cn(
-                    "space-y-4",
-                    viewMode === "list" && "flex gap-5"
-                  )}>
-                    <Skeleton className={cn(
-                      viewMode === "grid" ? "aspect-[4/3] rounded-[2rem]" : "w-56 h-40 shrink-0 rounded-2xl"
-                    )} />
-                    <div className="flex-1 space-y-3 pt-1">
-                      <Skeleton className="h-4 w-2/3" />
-                      <Skeleton className="h-4 w-full" />
-                    </div>
+              <>
+                {isSlowRequest && (
+                  <div className="mb-6">
+                    <SlowNetworkBanner />
                   </div>
-                ))}
-              </div>
+                )}
+                <SkeletonCardGrid count={4} viewMode={viewMode} />
+              </>
             )}
 
             {!isLoading && error && (
-              <div className="text-center py-16 text-destructive">
-                <p>{error}</p>
-              </div>
+              <ErrorState
+                title="We couldn't load packages"
+                description={error}
+                actions={
+                  <Button
+                    onClick={() => window.location.reload()}
+                    className="rounded-2xl h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
+                  >
+                    Try again
+                  </Button>
+                }
+              />
             )}
 
             {!isLoading && !error && (
@@ -324,21 +323,19 @@ export function PackagesPage() {
             )}
 
             {!isLoading && !error && filteredResults.length === 0 && (
-              <div className="text-center py-32 bg-white rounded-[3rem] border-2 border-dashed border-border/60">
-                <div className="bg-primary/5 size-20 rounded-full flex items-center justify-center mx-auto mb-6">
-                  <Globe className="size-8 text-primary" />
-                </div>
-                <p className="text-2xl font-black text-foreground mb-3 tracking-tight">No packages found</p>
-                <p className="text-muted-foreground max-w-xs mx-auto mb-10 font-bold uppercase text-[10px] tracking-widest leading-loose">
-                  Try adjusting your filters or searching for specific destination names.
-                </p>
-                <Button 
-                  onClick={handleClearAll}
-                  className="rounded-2xl h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
-                >
-                  Clear all filters
-                </Button>
-              </div>
+              <NoResultsState
+                icon={Globe}
+                title="No packages found"
+                description="Try adjusting your filters or searching for specific destination names."
+                actions={
+                  <Button
+                    onClick={handleClearAll}
+                    className="rounded-2xl h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
+                  >
+                    Clear all filters
+                  </Button>
+                }
+              />
             )}
           </div>
         </div>

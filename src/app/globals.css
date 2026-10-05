@@ -39,14 +39,65 @@
      next section still lands exactly on the docked pill's bottom edge. */
   --navbar-shrink: 0px;
 
+  /* WHERE A STICKY ELEMENT PINS so its top edge is flush against the navbar.
+     This is NOT --navbar-height, and the difference is the whole point.
+
+     --navbar-height is the constant FLOW height the <header> reserves (156px at
+     lg) — an invariant the hero depends on, since its scroll ruler is offset by
+     it. The PAINTED shell inside that header collapses to the two *-collapsed
+     rows below (116px at lg) as soon as you scroll. The header is sticky and
+     transparent beneath the painted shell, so reserving the larger number costs
+     nothing — but pinning to it leaves a 40px gap with the page sliding through
+     it, which is exactly the bug this variable exists to prevent.
+
+     Composed from the collapsed pair rather than restated as a number, so it
+     tracks them at every breakpoint: below lg the collapsed values equal the
+     expanded ones and the category row is 0, making this simply the navbar
+     height there. Anything that pins (in-page section navs, booking sidebars,
+     the homepage's pinned panes) sits far enough down the page that the navbar
+     has always finished collapsing by the time it sticks. */
+  --navbar-pinned-top: calc(
+    var(--navbar-top-collapsed) + var(--navbar-cat-collapsed)
+  );
+
+  /* WHERE AN ANCHORED SECTION STOPS: clear of the navbar AND of the detail
+     pages' in-page section nav pinned underneath it, which is ~53px of its own
+     (py-4 either side of a text-sm row, plus its bottom border). Used as
+     scroll-margin-top on every section those navs link to, so a jump leaves the
+     heading just below the bar rather than hidden behind it.
+
+     Derived from --navbar-pinned-top so it follows the navbar automatically;
+     the two were previously unrelated magic numbers, which is why the stays
+     page stopped 128px down and the packages page 224px down for the same
+     job. */
+  --navbar-pinned-anchor: calc(var(--navbar-pinned-top) + 4rem);
+
   /* Hero scroll-track metrics (see ScrollHero.tsx).
      Invariant: --hero-scroll-distance must stay larger than
      --hero-image-height, otherwise the sticky pane unpins before the
      collapse finishes. */
-  --hero-image-height: 46vh; /* image height at rest — stacked layout */
+  --hero-image-height: 34vh; /* image height at rest — stacked layout */
   --hero-search-height: 264px; /* search pill height, stacked layout */
-  --hero-search-overlap: 44px; /* how far the pill sits over the image */
-  --hero-scroll-distance: 110vh; /* scroll room the collapse animation gets */
+  /* How far the pill sits OVER the image. Zero on phones: there the pill is a
+     full-width section below the hero rather than a card docked onto it, so
+     any overlap just clips the photograph. Restored at lg. */
+  --hero-search-overlap: 0px;
+  --hero-scroll-distance: 72vh; /* scroll room the collapse animation gets */
+
+  /* The pill's flow arithmetic, as tokens so it can differ by breakpoint —
+     inline styles cannot be scoped to a media query, but the variables they
+     read can.
+
+     At lg the pill is pinned OVER the hero, so it must consume no flow: the
+     track pulls back by the pill's docked height and the track's own height
+     gives the same amount back. On a phone the pill is an ordinary section
+     under the hero, so both are zero and the track simply starts after it. */
+  --hero-track-pullback: 0px;
+  /* The hero track's own height. On a phone it is exactly the image: there is
+     no collapse to scroll through (see useHeroCollapseEnabled), so reserving
+     --hero-scroll-distance would just park the search card a screen below the
+     photograph. */
+  --hero-track-height: var(--hero-image-height);
 
   /* Pill size at the two ends of the collapse (desktop only — see the
      .hero-pill-* rules below).
@@ -131,8 +182,15 @@
     --navbar-cat-collapsed: 36px;
     --navbar-shrink: 40px; /* (112+44) - (80+36) */
     --hero-image-height: 60vh;
+    --hero-scroll-distance: 110vh;
+    --hero-search-overlap: 44px;
     --hero-search-height: 88px; /* expanded height = reserved flow height */
     --hero-pill-compact-height: 58px; /* flat, docked pill */
+    --hero-track-pullback: calc(-1 * var(--hero-pill-compact-height));
+    --hero-track-height: calc(
+      var(--hero-scroll-distance) + var(--hero-pill-compact-height) -
+        var(--navbar-shrink)
+    );
   }
 }
 
@@ -160,7 +218,15 @@
    that changed, everything below (including the scroll ruler that drives
    progress) would drift upward as you scroll. */
 .hero-pill-wrapper {
-  height: var(--hero-search-height);
+  /* Auto on phones: stacked, it is a normal section and sizing it to the
+     desktop reservation would either clip it or leave a gap. */
+  height: auto;
+}
+
+@media (min-width: 1024px) {
+  .hero-pill-wrapper {
+    height: var(--hero-search-height);
+  }
 }
 
 .hero-pill-box {
@@ -367,6 +433,13 @@
   body {
     @apply bg-background text-foreground;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
+
+    /* No sideways scroll at any width. `clip` rather than `hidden` on purpose:
+       `overflow-x: hidden` would turn body into a scroll container and break
+       every `position: sticky` on the site — the navbar, the detail pages'
+       section tabs and their booking sidebars all stick to the VIEWPORT. The
+       homepage root already used overflow-x-clip for the same reason. */
+    overflow-x: clip;
   }
 
   html {
@@ -473,25 +546,35 @@
   letter-spacing: -0.01em;
 }
 
-/* Shared utility pill button (language, currency, trip planner, saved) */
-.nav-util-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.75rem;
-  border-radius: 0.5rem;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: rgba(245, 241, 232, 0.7);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  transition: background-color 0.18s ease, color 0.18s ease;
-}
+/* Shared utility pill button (language, currency, trip planner, saved)
 
-.nav-util-btn:hover {
-  background-color: rgba(255, 255, 255, 0.08);
-  color: var(--gold);
+   IN @layer components ON PURPOSE. Unlayered CSS outranks anything in
+   Tailwind's `utilities` layer, so while this rule sat outside a layer its
+   `display: inline-flex` beat the `hidden md:flex` on the markup and these
+   buttons stayed on screen at 320px, squeezed off the right edge. Inside the
+   layer the utilities win again and the navbar collapses as intended. Any new
+   rule here that sets a property a utility might also set belongs in this
+   layer for the same reason. */
+@layer components {
+  .nav-util-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: rgba(245, 241, 232, 0.7);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.18s ease, color 0.18s ease;
+  }
+
+  .nav-util-btn:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: var(--gold);
+  }
 }
 
 /* Small badge for counts */

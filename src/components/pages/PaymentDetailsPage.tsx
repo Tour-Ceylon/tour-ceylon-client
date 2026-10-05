@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
+import { FormAlert } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
 import { ArrowLeft, ShieldCheck, Loader2, CheckCircle, CreditCard, Clock } from "lucide-react";
 import { createBookingInquiry } from "@/lib/api/services";
@@ -375,11 +376,7 @@ Additional Context: ${contactDetails.specialRequests || "None"}
               </div>
             </div>
             
-            {submitError && (
-              <div className="bg-rose-50 text-rose-600 p-4 rounded-xl border border-rose-100 text-xs font-medium">
-                <p>{submitError}</p>
-              </div>
-            )}
+            <FormAlert message={submitError} />
             
             <div className="flex flex-col sm:flex-row gap-4 pt-4 border-t border-slate-100">
                <button

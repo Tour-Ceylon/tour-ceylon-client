@@ -10,10 +10,10 @@ export function GroupSizeCard({ groupSize }: GroupSizeCardProps) {
   return (
     <div className="rounded-2xl border border-border bg-muted/40 p-4">
       <p
-        className="flex items-center gap-2 text-foreground"
+        className="flex items-center gap-2 text-foreground min-w-0 break-words"
         style={{ fontSize: "0.875rem", fontWeight: 600 }}
       >
-        <Users className="h-4 w-4 text-primary" />
+        <Users className="h-4 w-4 shrink-0 text-primary" />
         Group size
       </p>
       <p

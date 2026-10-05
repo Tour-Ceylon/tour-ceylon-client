@@ -81,6 +81,7 @@ function buildUsernameCandidate({
 }
 
 import { Suspense } from "react";
+import { FormAlert } from "@/components/states";
 
 function SignUpContent() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -489,15 +490,7 @@ function SignUpContent() {
                 />
               </div>
 
-              {message ? (
-                <div
-                  role="alert"
-                  aria-live="assertive"
-                  className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-                >
-                  {message}
-                </div>
-              ) : null}
+              <FormAlert message={message} />
 
               <div ref={captchaHostRef}>
                 <div id="clerk-captcha" />

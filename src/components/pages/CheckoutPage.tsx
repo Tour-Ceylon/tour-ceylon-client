@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
+import { FormAlert } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
 import { ArrowRight, ArrowLeft, ShieldCheck } from "lucide-react";
 import { createBookingInquiry } from "@/lib/api/services";
@@ -347,11 +348,7 @@ export function CheckoutPage() {
           </div>
         </div>
 
-        {submitError && (
-          <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-destructive mt-4" style={{ fontSize: "0.8125rem" }}>
-            {submitError}
-          </div>
-        )}
+        <FormAlert message={submitError} className="mt-4" />
 
         <div className="flex gap-3 mt-6">
           {step === 1 ? (

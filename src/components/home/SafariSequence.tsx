@@ -337,7 +337,7 @@ export function SafariHeading({
  */
 function SafariStack({ safaris }: { safaris: UiListing[] }) {
   return (
-    <div className="mx-auto flex max-w-[560px] flex-col gap-16 px-8 py-24">
+    <div className="mx-auto flex max-w-[560px] flex-col gap-16 px-4 sm:px-6 lg:px-8 py-24">
       <SafariHeading />
       {safaris.map((safari, index) => (
         <article key={safari.id || index}>

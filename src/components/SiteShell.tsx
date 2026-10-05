@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Header } from "@/components/Header";
 import { HeroScrollProvider } from "@/components/hero/HeroScrollContext";
 import { HelpWidget } from "@/components/HelpWidget";
+import { NetworkStatusBanners } from "@/components/states";
 import { Instagram, Facebook, Linkedin } from "lucide-react";
 import { SiTripadvisor } from "react-icons/si";
 
@@ -12,6 +13,9 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
   return (
     <HeroScrollProvider>
     <div className="min-h-screen bg-background">
+      {/* Connection banners — offline / slow. Mounted once here so every route
+          gets them; they sit above the sticky header so nothing is covered. */}
+      <NetworkStatusBanners />
       <Suspense
         fallback={
           <div

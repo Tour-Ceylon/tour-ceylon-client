@@ -53,6 +53,21 @@ import {
   normalizeListing,
 } from "@/lib/mappers/listings";
 import { cn } from "@/components/ui/utils";
+import {
+  ErrorState,
+  SessionExpiredState,
+  SkeletonDetailPage,
+} from "@/components/states";
+import {
+  DetailHero,
+  DetailTopBar,
+  HERO_BADGE,
+  HERO_BADGE_GLASS,
+  HERO_BADGE_ROW,
+  HERO_META,
+  HERO_META_ICON,
+  HERO_TITLE,
+} from "@/components/detail/DetailHero";
 import { StayDetailTemplate } from "./StayDetailTemplate";
 import { SafariDetailTemplate } from "./SafariDetailTemplate";
 export function DetailPage() {
@@ -269,30 +284,52 @@ export function DetailPage() {
   }, [listing, selectedVariantId]);
 
   if (isLoading) {
-    return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
-        <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground opacity-60">Preparing your discovery...</p>
-      </div>
-    );
+    /* A shaped skeleton rather than the centred spinner this used to show, so
+       the hero, tabs, content column and booking card hold their places and
+       the real page does not shove everything around when it arrives. */
+    return <SkeletonDetailPage />;
   }
 
   if (error || !listing || !tripItem || !normalizedListing) {
+    /* A 401 here means the login lapsed rather than the listing being broken,
+       so it gets the session panel and a route to sign in instead of a
+       generic failure. */
+    const sessionExpired = /session expired|unauthorized/i.test(error ?? "");
+
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-20 text-center">
-        <div className="bg-destructive/5 size-20 rounded-full flex items-center justify-center mx-auto mb-6">
-            <CircleX className="size-8 text-destructive" />
+      <div className="min-h-screen bg-background">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10">
+          {sessionExpired ? (
+            <SessionExpiredState
+              actions={
+                <Button
+                  onClick={() =>
+                    router.push(
+                      `/sign-in?redirectTo=${encodeURIComponent(window.location.pathname + window.location.search)}`
+                    )
+                  }
+                  className="rounded-2xl h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
+                >
+                  Sign in again
+                </Button>
+              }
+            />
+          ) : (
+            <ErrorState
+              icon={CircleX}
+              title={error || "Listing not found"}
+              description="We couldn't retrieve the details for this discovery."
+              actions={
+                <Button
+                  onClick={() => router.push("/browse")}
+                  className="rounded-2xl h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
+                >
+                  Back to Browse
+                </Button>
+              }
+            />
+          )}
         </div>
-        <p className="text-2xl font-black text-foreground mb-3 tracking-tight">{error || "Listing not found"}</p>
-        <p className="text-muted-foreground max-w-xs mx-auto mb-10 font-bold opacity-70 uppercase text-[10px] tracking-widest">
-            We couldn't retrieve the details for this discovery.
-        </p>
-        <Button
-          onClick={() => router.push("/browse")}
-          className="rounded-2xl h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
-        >
-          Back to Browse
-        </Button>
       </div>
     );
   }
@@ -331,88 +368,80 @@ export function DetailPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA]">
+    <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
-        <button
-          onClick={() => router.back()}
-          className="group flex items-center gap-2 mb-8 bg-white px-4 py-2 rounded-xl border border-border/60 hover:border-primary/40 transition-all font-black uppercase text-[10px] tracking-widest text-muted-foreground"
-        >
-          <ChevronLeft className="w-3 h-3 transition-transform group-hover:-translate-x-1" /> Back to Results
-        </button>
+      <DetailTopBar label="Back to results" onClick={() => router.back()} />
 
-        <div className="grid lg:grid-cols-3 gap-10">
-          <div className="lg:col-span-2 space-y-8">
-            <div className="aspect-[16/9] rounded-[2.5rem] overflow-hidden bg-muted shadow-2xl shadow-primary/5">
-              <ImageWithFallback
-                src={activeMedia?.url ?? normalizedListing.image}
-                alt={activeMedia?.alt ?? normalizedListing.imageAlt}
-                className="w-full h-full object-cover transition-transform duration-700 hover:scale-105"
-              />
-            </div>
+      {/* HERO — same banner as Package: wide rounded photo, scrim, and the
+          category, location, title and rating written on the photograph
+          instead of in a separate card below it. */}
+      <DetailHero
+        image={
+          <ImageWithFallback
+            src={activeMedia?.url ?? normalizedListing.image}
+            alt={activeMedia?.alt ?? normalizedListing.imageAlt}
+            className="w-full h-full object-cover"
+          />
+        }
+      >
+        <div className={HERO_BADGE_ROW}>
+          <span className={HERO_BADGE}>{typeLabel}</span>
+          <span className={HERO_BADGE_GLASS}>
+            <MapPin className="w-3.5 h-3.5 shrink-0" />
+            <span className="min-w-0 break-words">{normalizedListing.location}</span>
+          </span>
+        </div>
+        <h1 className={HERO_TITLE}>{listing.title}</h1>
+        <div className={`${HERO_META} mt-2 sm:mt-4`}>
+          {typeof normalizedListing.rating === "number" && (
+            <span className="flex flex-wrap items-center gap-2 min-w-0">
+              <Star className={`${HERO_META_ICON} fill-accent`} />
+              <span className="font-bold">{normalizedListing.rating.toFixed(1)}</span>
+              {typeof normalizedListing.reviewCount === "number" && (
+                <span className="text-primary-foreground/70">
+                  ({normalizedListing.reviewCount} reviews)
+                </span>
+              )}
+            </span>
+          )}
+        </div>
+      </DetailHero>
 
-            {normalizedListing.mediaGallery.length > 1 && (
-              <div className="flex gap-4 overflow-x-auto pb-4 scrollbar-hide no-scrollbar">
-                {normalizedListing.mediaGallery.map((mediaItem) => {
-                  const isSelected = mediaItem.id === activeMedia?.id;
+      {/* Gallery thumbnails, kept exactly as they were — only moved out from
+          under the boxed image so they sit beneath the full-width banner. */}
+      {normalizedListing.mediaGallery.length > 1 && (
+        <div className="grid grid-cols-3 gap-2 sm:flex sm:gap-4 min-w-0 max-w-full sm:overflow-x-auto pb-4 mb-8 scrollbar-hide no-scrollbar">
+          {normalizedListing.mediaGallery.map((mediaItem) => {
+            const isSelected = mediaItem.id === activeMedia?.id;
 
-                  return (
-                    <button
-                      key={mediaItem.id}
-                      type="button"
-                      onClick={() => setSelectedMediaId(mediaItem.id)}
-                      className={cn(
-                          "w-24 md:w-32 aspect-[4/3] overflow-hidden rounded-[1.5rem] border shrink-0 transition-all",
-                          isSelected
-                            ? "border-primary ring-4 ring-primary/20"
-                            : "border-border/60 hover:border-primary/40"
-                      )}
-                    >
-                      <ImageWithFallback
-                        src={mediaItem.url}
-                        alt={mediaItem.alt}
-                        className="h-full w-full object-cover"
-                      />
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            <div className="bg-white rounded-[3rem] shadow-[0_8px_40px_-12px_rgba(0,0,0,0.03)] border border-border/50 p-8 md:p-12">
-              <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 mb-8">
-                <div>
-                  <div className="flex items-center gap-3 mb-4">
-                    <span className="text-primary font-black uppercase tracking-[0.3em] text-[10px] px-3 py-1 bg-primary/5 rounded-full">
-                      {typeLabel}
-                    </span>
-                    <div className="flex items-center gap-1.5 text-muted-foreground font-bold uppercase text-[10px] tracking-widest opacity-60">
-                      <MapPin className="w-3 h-3 text-primary" />
-                      {normalizedListing.location}
-                    </div>
-                  </div>
-                  <h1 className="text-4xl md:text-5xl font-black text-[#1A1A1A] tracking-tighter leading-[0.95]">{listing.title}</h1>
-                </div>
-
-                {typeof normalizedListing.rating === "number" && (
-                    <div className="flex flex-col items-end">
-                        <div className="flex items-center gap-4 bg-[#1A1A1A] text-white px-6 py-3 rounded-2xl">
-                            <div className="flex flex-col items-end">
-                              <span className="text-[10px] font-black uppercase tracking-widest opacity-60">Rating</span>
-                              <span className="text-xl font-black leading-none">{normalizedListing.rating.toFixed(1)}</span>
-                            </div>
-                            <Star className="w-6 h-6 text-primary fill-primary" />
-                        </div>
-                        {typeof normalizedListing.reviewCount === "number" && (
-                          <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mt-2 opacity-60">
-                            {normalizedListing.reviewCount} Reviews
-                          </span>
-                        )}
-                    </div>
+            return (
+              <button
+                key={mediaItem.id}
+                type="button"
+                onClick={() => setSelectedMediaId(mediaItem.id)}
+                className={cn(
+                    "w-full sm:w-24 md:w-32 aspect-[4/3] overflow-hidden rounded-2xl border shrink-0 transition-all",
+                    isSelected
+                      ? "border-primary ring-4 ring-primary/20"
+                      : "border-border/60 hover:border-primary/40"
                 )}
-              </div>
+              >
+                <ImageWithFallback
+                  src={mediaItem.url}
+                  alt={mediaItem.alt}
+                  className="h-full w-full object-cover"
+                />
+              </button>
+            );
+          })}
+        </div>
+      )}
 
+      <div className="grid lg:grid-cols-3 gap-8 lg:gap-10">
+        <div className="lg:col-span-2 min-w-0 space-y-8">
+            <div className="bg-card rounded-3xl shadow-sm border border-border p-6 md:p-8">
               {normalizedListing.description && (
-                <p className="text-lg text-foreground/70 font-medium leading-relaxed max-w-4xl">
+                <p className="text-lg text-foreground/70 font-medium leading-relaxed max-w-full lg:max-w-4xl break-words">
                   {normalizedListing.description}
                 </p>
               )}
@@ -421,7 +450,7 @@ export function DetailPage() {
                 {listingHighlights(listing).map((item) => (
                   <span
                     key={item}
-                    className="px-4 py-2 bg-[#FAFAFA] text-[#1A1A1A] border border-border/40 rounded-xl font-black uppercase text-[10px] tracking-widest"
+                    className="px-4 py-2 max-w-full bg-background text-foreground border border-border/40 rounded-xl font-black uppercase text-[10px] tracking-widest break-words"
                   >
                     {item}
                   </span>
@@ -429,11 +458,11 @@ export function DetailPage() {
               </div>
 
               {normalizedListing.recommendation && (
-                <div className="mt-10 rounded-[2.5rem] border border-primary/10 bg-primary/[0.02] p-8 md:p-10 relative overflow-hidden group">
+                <div className="mt-10 rounded-2xl border border-primary/10 bg-primary/[0.02] p-8 md:p-10 relative overflow-hidden group">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-3xl group-hover:bg-primary/10 transition-colors" />
                   <div className="relative">
-                    <p className="flex items-center gap-3 text-primary font-black uppercase tracking-[0.3em] text-[11px] mb-4">
-                      <Sparkles className="h-5 w-5 animate-pulse" />
+                    <p className="flex flex-wrap items-center gap-3 text-primary font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[11px] mb-4 min-w-0 break-words">
+                      <Sparkles className="h-5 w-5 shrink-0 animate-pulse" />
                       Our Expert Recommendation
                     </p>
                     <p className="text-xl text-foreground font-semibold leading-relaxed tracking-tight">
@@ -460,16 +489,16 @@ export function DetailPage() {
 
               <div className="mt-10 space-y-6">
                 {locationFacts.length > 0 && (
-                  <div className="rounded-[2.5rem] bg-white border border-border/60 p-8 shadow-sm">
-                    <p className="flex items-center gap-3 text-[#1A1A1A] font-black uppercase tracking-[0.3em] text-[11px] mb-6">
-                      <MapPin className="h-5 w-5 text-primary" />
+                  <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+                    <p className="flex flex-wrap items-center gap-3 text-foreground font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[11px] mb-6 min-w-0 break-words">
+                      <MapPin className="h-5 w-5 shrink-0 text-primary" />
                       Location Facts
                     </p>
                     <div className="grid gap-6 sm:grid-cols-2">
                       {locationFacts.map((fact) => (
                         <div key={fact.label} className="space-y-1">
                           <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60 font-black">{fact.label}</span>
-                          <p className="text-sm font-black text-[#1A1A1A]">{fact.value}</p>
+                          <p className="text-sm font-black text-foreground break-words">{fact.value}</p>
                         </div>
                       ))}
                     </div>
@@ -477,13 +506,13 @@ export function DetailPage() {
                 )}
 
                 {detailFacts.length > 0 && (
-                  <div className="rounded-[2.5rem] bg-white border border-border/60 p-8 shadow-sm">
-                    <p className="text-[#1A1A1A] font-black uppercase tracking-[0.3em] text-[11px] mb-6">Discovery Details</p>
+                  <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+                    <p className="text-foreground font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[11px] mb-6 break-words">Discovery Details</p>
                     <div className="grid gap-6 sm:grid-cols-2 md:grid-cols-3">
                       {detailFacts.map((fact) => (
                         <div key={`${fact.label}-${fact.value}`} className="space-y-1">
                           <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">{fact.label}</span>
-                          <p className="text-sm font-black text-[#1A1A1A]">{fact.value}</p>
+                          <p className="text-sm font-black text-foreground break-words">{fact.value}</p>
                         </div>
                       ))}
                     </div>
@@ -495,9 +524,9 @@ export function DetailPage() {
                     {detailSections.map((section) => (
                       <div
                         key={section.title}
-                        className="rounded-[2.5rem] bg-white border border-border/60 p-8 shadow-sm"
+                        className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border"
                       >
-                        <h2 className="text-[#1A1A1A] font-black uppercase tracking-[0.3em] text-[11px] mb-6">{section.title}</h2>
+                        <h2 className="text-2xl font-bold text-foreground mb-6">{section.title}</h2>
 
                         {section.bulletGroups.map((group) => (
                           <div key={`${section.title}-${group.label}`} className="mb-6">
@@ -506,7 +535,7 @@ export function DetailPage() {
                               {group.items.map((item) => (
                                 <span
                                   key={`${group.label}-${item}`}
-                                  className="rounded-xl bg-[#FAFAFA] border border-border/40 px-3.5 py-1.5 text-[11px] font-black uppercase tracking-widest text-[#1A1A1A]"
+                                  className="rounded-xl max-w-full bg-background border border-border/40 px-3.5 py-1.5 text-[11px] font-black uppercase tracking-widest text-foreground break-words"
                                 >
                                   {item}
                                 </span>
@@ -532,10 +561,10 @@ export function DetailPage() {
             </div>
 
             {/* variant options */}
-            <div className="bg-white rounded-[3rem] border border-border/50 p-8 md:p-12 shadow-sm">
+            <div className="bg-card rounded-3xl border border-border p-6 md:p-8 shadow-sm">
                 <div className="mb-8">
-                  <span className="text-primary font-black uppercase tracking-[0.3em] text-[10px] mb-2 block">Choose your experience</span>
-                  <h2 className="text-3xl font-black text-[#1A1A1A] tracking-tighter">Available Options</h2>
+                  <span className="text-primary font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[10px] mb-2 block break-words">Choose your experience</span>
+                  <h2 className="text-2xl font-bold text-foreground">Available Options</h2>
                 </div>
 
                 <div className="space-y-4">
@@ -550,25 +579,25 @@ export function DetailPage() {
                             type="button"
                             onClick={() => setSelectedVariantId(option.id)}
                             className={cn(
-                                "w-full border-2 rounded-[2rem] p-6 text-left transition-all group overflow-hidden relative",
+                                "w-full border-2 rounded-2xl p-6 text-left transition-all group overflow-hidden relative",
                                 isSelected
                                   ? "border-primary bg-primary/[0.02] shadow-xl shadow-primary/5"
-                                  : "border-border/60 hover:border-primary/40 hover:bg-[#FAFAFA]"
+                                  : "border-border/60 hover:border-primary/40 hover:bg-background"
                             )}
                           >
                             {isSelected && <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-full -mr-12 -mt-12" />}
                             
-                            <div className="flex items-start justify-between gap-6 relative">
-                              <div className="flex-1">
+                            <div className="flex flex-col sm:flex-row items-start sm:justify-between gap-3 sm:gap-6 relative min-w-0">
+                              <div className="flex-1 min-w-0">
                                 <div className="flex flex-wrap items-center gap-3 mb-2">
-                                  <p className="text-xl font-black text-[#1A1A1A] tracking-tight">{option.name}</p>
+                                  <p className="text-xl font-black text-foreground tracking-tight min-w-0 break-words">{option.name}</p>
                                   {option.isRecommended && (
                                       <span className="bg-primary/10 text-primary font-black uppercase tracking-widest text-[9px] px-2 py-0.5 rounded-full">
                                         Best Choice
                                       </span>
                                   )}
                                 </div>
-                                <div className="flex flex-wrap gap-4 text-muted-foreground font-bold uppercase text-[10px] tracking-widest opacity-60">
+                                <div className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground font-bold uppercase text-[10px] tracking-widest opacity-60 min-w-0 [&>*]:min-w-0 [&>*]:max-w-full [&>*]:break-words">
                                   {option.occupancyLabel && (
                                       <span className="flex items-center gap-1.5">
                                           <Users className="w-3 h-3" />
@@ -578,8 +607,8 @@ export function DetailPage() {
                                   <span>{option.bookingLabel}</span>
                                 </div>
                               </div>
-                              <div className="text-right">
-                                <p className="text-2xl font-black text-primary tracking-tight leading-none mb-1">
+                              <div className="text-left sm:text-right sm:shrink-0 min-w-0">
+                                <p className="text-2xl font-black text-primary tracking-tight leading-none mb-1 break-words">
                                   {formatCurrency(option.price, option.currency)}
                                 </p>
                                 <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">
@@ -604,13 +633,13 @@ export function DetailPage() {
             {/* Review Metrics & Guest Reviews */}
             <div className="grid md:grid-cols-2 gap-8">
                 {metrics.length > 0 && (
-                    <div className="bg-white rounded-[3rem] border border-border/50 p-8 shadow-sm">
-                      <p className="text-[#1A1A1A] font-black uppercase tracking-[0.3em] text-[11px] mb-8">Trust Metrics</p>
+                    <div className="bg-card rounded-3xl border border-border p-6 md:p-8 shadow-sm">
+                      <p className="text-foreground font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[11px] mb-8 break-words">Trust Metrics</p>
                       <div className="space-y-6">
                         {metrics.map((metric) => (
                           <div key={metric.id} className="space-y-2">
-                            <div className="flex justify-between items-center px-1">
-                                <span className="text-[10px] font-black uppercase tracking-widest text-[#1A1A1A]">
+                            <div className="flex justify-between items-center gap-2 px-1 min-w-0">
+                                <span className="text-[10px] font-black uppercase tracking-widest text-foreground min-w-0 break-words">
                                   {metric.label}
                                 </span>
                                 <span className="text-[11px] font-black text-primary">{metric.score.toFixed(1)}</span>
@@ -628,15 +657,15 @@ export function DetailPage() {
                 )}
 
                 {reviews.length > 0 && (
-                    <div className="bg-white rounded-[3rem] border border-border/50 p-8 shadow-sm">
-                      <p className="text-[#1A1A1A] font-black uppercase tracking-[0.3em] text-[11px] mb-8">Guest Stories</p>
+                    <div className="bg-card rounded-3xl border border-border p-6 md:p-8 shadow-sm">
+                      <p className="text-foreground font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[11px] mb-8 break-words">Guest Stories</p>
                       <div className="space-y-4">
                         {reviews.slice(0, 3).map((review) => (
-                          <div key={review.id} className="border border-border/40 rounded-[1.5rem] p-5 bg-[#FAFAFA]/50 group hover:bg-white hover:border-primary/20 transition-all">
-                            <p className="text-sm font-medium leading-relaxed italic text-foreground/80">"{review.quote}"</p>
-                            <div className="flex items-center gap-2 mt-4 text-muted-foreground">
-                                <div className="h-[1px] w-4 bg-border" />
-                                <p className="text-[10px] font-black uppercase tracking-widest">{review.author}</p>
+                          <div key={review.id} className="border border-border/40 rounded-2xl p-5 bg-background/50 group hover:bg-card hover:border-primary/20 transition-all">
+                            <p className="text-sm font-medium leading-relaxed italic text-foreground/80 break-words">"{review.quote}"</p>
+                            <div className="flex items-center gap-2 mt-4 text-muted-foreground min-w-0">
+                                <div className="h-[1px] w-4 shrink-0 bg-border" />
+                                <p className="text-[10px] font-black uppercase tracking-widest min-w-0 break-words">{review.author}</p>
                             </div>
                           </div>
                         ))}
@@ -646,16 +675,16 @@ export function DetailPage() {
             </div>
           </div>
 
-          <div className="space-y-8">
-            <div className="sticky top-24 space-y-6">
+          <div className="min-w-0 space-y-8">
+            <div className="lg:sticky lg:top-[calc(var(--navbar-pinned-top)_+_1.5rem)] min-w-0 space-y-6">
                 {/* Price Sidebar */}
-                <div className="bg-white rounded-[3rem] shadow-2xl shadow-primary/5 border border-border/80 p-8 md:p-10 space-y-8 overflow-hidden relative group">
+                <div className="bg-card rounded-3xl border border-border p-6 shadow-xl shadow-primary/10 space-y-8 overflow-hidden relative group">
                     <div className="absolute top-0 right-0 w-32 h-32 bg-primary/[0.03] rounded-full -mr-16 -mt-16 blur-2xl" />
                     
                     <div className="relative">
-                        <span className="text-primary font-black uppercase tracking-[0.3em] text-[10px] mb-2 block">Premium Discovery</span>
-                        <div className="flex items-baseline gap-1">
-                            <span className="text-5xl font-black text-[#1A1A1A] tracking-tighter">
+                        <span className="text-primary font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[10px] mb-2 block break-words">Premium Discovery</span>
+                        <div className="flex flex-wrap items-baseline gap-1 min-w-0">
+                            <span className="text-[clamp(1.875rem,9vw,3rem)] font-black text-foreground tracking-tighter min-w-0 break-words">
                                 {formatCurrency(
                                   selectedVariant?.pricing?.amount ??
                                     listing.from_price?.amount ??
@@ -666,7 +695,7 @@ export function DetailPage() {
                                 )}
                             </span>
                         </div>
-                        <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60 mt-1 block px-1">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60 mt-1 block px-1 break-words">
                             All Inclusive Pricing
                         </span>
                     </div>
@@ -680,10 +709,10 @@ export function DetailPage() {
                                 router.push(`/booking/contact?type=${bookingType}`);
                             }}
                             className={cn(
-                                "w-full h-14 rounded-2xl flex items-center justify-center gap-3 font-black uppercase text-xs tracking-[0.2em] transition-all transform active:scale-95 shadow-xl",
+                                "w-full min-h-14 h-auto py-3 rounded-2xl flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all active:scale-[0.98] shadow-xl shadow-primary/20",
                                 inCart
-                                    ? "bg-secondary text-primary hover:bg-secondary/80 shadow-secondary/20"
-                                    : "bg-primary text-white hover:bg-primary/90 shadow-primary/20"
+                                    ? "bg-[var(--forest-green)]/10 text-[color:var(--forest-green)] border border-[var(--forest-green)]/30 hover:bg-[var(--forest-green)]/15"
+                                    : "bg-primary text-primary-foreground hover:bg-secondary"
                             )}
                         >
                             {inCart ? (
@@ -708,7 +737,7 @@ export function DetailPage() {
                                 }
                             }}
                             className={cn(
-                                "w-full h-14 rounded-2xl border-2 flex items-center justify-center gap-3 font-black uppercase text-xs tracking-[0.2em] transition-all transform active:scale-95",
+                                "w-full min-h-14 h-auto py-3 rounded-2xl border-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all transform active:scale-95",
                                 isSaved
                                     ? "border-primary text-primary bg-primary/5"
                                     : "border-border/60 text-muted-foreground hover:bg-muted hover:border-primary/40"
@@ -724,10 +753,10 @@ export function DetailPage() {
                         <div className="grid gap-6">
                             {normalizedListing.includes.length > 0 && (
                               <div className="space-y-4">
-                                <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-[#1A1A1A]">What's Included</h3>
+                                <h3 className="text-[11px] font-black uppercase tracking-[0.14em] sm:tracking-[0.2em] text-foreground break-words">What's Included</h3>
                                 <div className="space-y-3">
                                   {normalizedListing.includes.slice(0, 6).map((item) => (
-                                    <p key={item} className="flex items-start gap-3 text-sm font-medium text-foreground/70">
+                                    <p key={item} className="flex items-start gap-3 text-sm font-medium text-foreground/70 min-w-0 break-words">
                                       <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                                       {item}
                                     </p>
@@ -738,10 +767,10 @@ export function DetailPage() {
 
                             {listingExcludes.length > 0 && (
                               <div className="space-y-4">
-                                <h3 className="text-[11px] font-black uppercase tracking-[0.2em] text-[#1A1A1A]">Exclusions</h3>
+                                <h3 className="text-[11px] font-black uppercase tracking-[0.14em] sm:tracking-[0.2em] text-foreground break-words">Exclusions</h3>
                                 <div className="space-y-3">
                                   {listingExcludes.slice(0, 6).map((item) => (
-                                    <p key={item} className="flex items-start gap-3 text-sm font-medium text-muted-foreground">
+                                    <p key={item} className="flex items-start gap-3 text-sm font-medium text-muted-foreground min-w-0 break-words">
                                       <CircleX className="w-4 h-4 text-destructive shrink-0 mt-0.5 opacity-60" />
                                       {item}
                                     </p>
@@ -756,12 +785,12 @@ export function DetailPage() {
 
                 {/* Map Section */}
                 {typeof listing.latitude === "number" && typeof listing.longitude === "number" && (
-                    <div className="rounded-[3rem] overflow-hidden border border-border/80 shadow-xl shadow-primary/5 bg-white p-2">
-                        <div className="h-[300px] rounded-[2.5rem] overflow-hidden">
+                    <div className="rounded-3xl overflow-hidden border border-border/80 shadow-xl shadow-primary/5 bg-card p-2">
+                        <div className="h-[300px] rounded-2xl overflow-hidden">
                             <MiniMap latitude={listing.latitude} longitude={listing.longitude} />
                         </div>
                         <div className="p-6 text-center">
-                            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">Exact location provided after booking</p>
+                            <p className="text-[10px] font-black uppercase tracking-wider sm:tracking-widest text-muted-foreground opacity-60 break-words">Exact location provided after booking</p>
                         </div>
                     </div>
                 )}

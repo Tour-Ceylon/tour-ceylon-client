@@ -54,6 +54,16 @@ import {
   Image as ImageIcon
 } from "lucide-react";
 import { StayInPageNav } from "@/components/stays/StayInPageNav";
+import {
+  DetailHero,
+  DetailTopBar,
+  HERO_BADGE,
+  HERO_BADGE_GLASS,
+  HERO_BADGE_ROW,
+  HERO_META,
+  HERO_META_ICON,
+  HERO_TITLE,
+} from "@/components/detail/DetailHero";
 import { StayWhyLoveSection, StayNearbySection } from "@/components/stays/StayAttractions";
 import { StayCategorizedAmenities } from "@/components/stays/StayCategorizedAmenities";
 
@@ -300,94 +310,103 @@ export function StayDetailTemplate({
   }, [listing.id]);
 
   return (
-    <div className="min-h-screen bg-white font-sans text-slate-800 antialiased">
-      {/* Top Nav Breadcrumb Area */}
-      <div className="bg-white border-b border-slate-200 shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
-          <button
-            onClick={() => router.back()}
-            className="flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-[#051f36] transition-colors"
-          >
-            <ChevronLeft className="w-4 h-4" /> Back to Search
-          </button>
-          <div className="flex items-center gap-4">
-            <button
-              onClick={() => {
-                if (!tripItem) return;
-                if (isSaved) removeFromShortlist(tripItem.id);
-                else addToShortlist(tripItem);
-              }}
-              className={cn(
-                "flex items-center gap-2 px-4 py-2 rounded-full border transition-all text-sm font-semibold",
-                isSaved
-                  ? "border-rose-200 bg-rose-50 text-rose-600"
-                  : "border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700"
-              )}
-            >
-              <Heart className={cn("w-4 h-4", isSaved && "fill-rose-500")} />
-              {isSaved ? "Saved" : "Save"}
-            </button>
-          </div>
-        </div>
-      </div>
-
+    <div className="min-h-screen bg-background font-sans text-foreground antialiased">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
 
-        {/* 1. Hero Section */}
-        <div className="mb-8">
-          <div className="flex flex-col md:flex-row md:items-start justify-between gap-4 mb-6">
-            <div>
-              <div className="flex flex-wrap items-center gap-2 mb-2">
-                <span className="px-2.5 py-1 bg-[#051f36]/10 text-[#051f36] text-xs font-bold uppercase tracking-wider rounded-md">
-                  {listing.hotel_detail?.property_type
-                    ? toTitleCase(listing.hotel_detail.property_type)
-                    : "Stay"}
-                </span>
-                {typeof normalizedListing.rating === "number" && (
-                  <div className="flex items-center gap-1 bg-[#051f36] text-white px-2 py-1 rounded-md text-sm font-bold">
-                    {normalizedListing.rating.toFixed(1)} <Star className="w-3.5 h-3.5 fill-white" />
-                  </div>
-                )}
-                {typeof normalizedListing.reviewCount === "number" && (
-                  <span className="text-sm font-medium text-slate-500 underline decoration-slate-300 underline-offset-4">
-                    {normalizedListing.reviewCount} verified reviews
-                  </span>
-                )}
-              </div>
-              <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight mb-2">
-                {listing.title}
-              </h1>
-              <div className="flex items-center gap-1.5 text-slate-600 text-sm font-medium">
-                <MapPin className="w-4 h-4 text-[#051f36]" />
-                {normalizedListing.location}
-                <span className="mx-2 text-slate-300">•</span>
-                <button
-                  onClick={() => document.getElementById('location')?.scrollIntoView({ behavior: 'smooth' })}
-                  className="text-[#051f36] hover:underline font-semibold"
-                >
-                  View on map
-                </button>
-              </div>
-            </div>
+        {/* The back link leaves its own full-width bar and takes the same spot
+            as the other three pages: first thing in the container, above the
+            hero. The save button rides along on the right. */}
+        <DetailTopBar label="Back to search" onClick={() => router.back()}>
+          <button
+            onClick={() => {
+              if (!tripItem) return;
+              if (isSaved) removeFromShortlist(tripItem.id);
+              else addToShortlist(tripItem);
+            }}
+            className={cn(
+              "flex items-center gap-2 px-4 py-2 rounded-full border transition-all text-sm font-semibold",
+              isSaved
+                ? "border-destructive/30 bg-destructive/10 text-destructive"
+                : "border-border hover:bg-muted/40 text-foreground/80"
+            )}
+          >
+            <Heart className={cn("w-4 h-4", isSaved && "fill-destructive")} />
+            {isSaved ? "Saved" : "Save"}
+          </button>
+        </DetailTopBar>
 
-            <div className="flex flex-col items-end gap-2 text-right">
-              <div className="text-sm text-slate-500 font-medium">Price starts from</div>
-              <div className="text-3xl font-extrabold text-[#051f36]">
-                {formatCurrency(minRoomPrice, normalizedListing.baseCurrency)}
-              </div>
-              <button
-                onClick={() => {
-                  document.getElementById('rooms')?.scrollIntoView({ behavior: 'smooth' });
-                }}
-                className="bg-[#051f36] hover:bg-[#0a2f4c] text-white px-6 py-3 rounded-lg font-bold shadow-lg shadow-[#051f36]/20 transition-all active:scale-95"
-              >
-                Select Room
-              </button>
+        {/* 1. HERO — the selected gallery frame, now carrying the scrim and the
+            overlaid title the other pages use, instead of sitting under a plain
+            title bar. The gallery itself is untouched: its category tabs and
+            every thumbnail follow directly beneath. */}
+        <DetailHero
+          image={
+            <ImageWithFallback
+              src={activeMedia?.url ?? normalizedListing.image}
+              alt={activeMedia?.alt ?? normalizedListing.imageAlt}
+              className="w-full h-full object-cover transition-transform duration-700 hover:scale-[1.01]"
+            />
+          }
+        >
+          <div className={HERO_BADGE_ROW}>
+            <span className={HERO_BADGE}>
+              {listing.hotel_detail?.property_type
+                ? toTitleCase(listing.hotel_detail.property_type)
+                : "Stay"}
+            </span>
+            {typeof normalizedListing.rating === "number" && (
+              <span className={HERO_BADGE_GLASS}>
+                {normalizedListing.rating.toFixed(1)}
+                <Star className="w-3.5 h-3.5 fill-accent text-accent" />
+              </span>
+            )}
+            {typeof normalizedListing.reviewCount === "number" && (
+              <span className={HERO_BADGE_GLASS}>
+                {normalizedListing.reviewCount} verified reviews
+              </span>
+            )}
+          </div>
+          <h1 className={HERO_TITLE}>{listing.title}</h1>
+          <div className={`${HERO_META} mt-2 sm:mt-4`}>
+            <span className="flex items-start sm:items-center gap-2 min-w-0">
+              <MapPin className={`${HERO_META_ICON} mt-0.5 sm:mt-0`} />
+              <span className="min-w-0 break-words">{normalizedListing.location}</span>
+            </span>
+            <button
+              onClick={() => document.getElementById('location')?.scrollIntoView({ behavior: 'smooth' })}
+              className="pointer-events-auto font-semibold underline underline-offset-4 hover:text-accent transition-colors"
+            >
+              View on map
+            </button>
+            <span className="flex items-center gap-1.5 text-primary-foreground/70 min-w-0 max-w-full">
+              <ImageIcon className={HERO_META_ICON} />
+              <span className="min-w-0 truncate">{activeMedia?.alt ?? normalizedListing.imageAlt}</span>
+            </span>
+          </div>
+        </DetailHero>
+
+        {/* Price + Select Room, moved out of the old title bar into its own
+            card so the banner stays legible. Same data, same action. */}
+        <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
+          <div className="min-w-0">
+            <div className="text-sm text-muted-foreground font-medium">Price starts from</div>
+            <div className="text-2xl sm:text-3xl font-extrabold text-primary min-w-0 break-words">
+              {formatCurrency(minRoomPrice, normalizedListing.baseCurrency)}
             </div>
           </div>
+          <button
+            onClick={() => {
+              document.getElementById('rooms')?.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="bg-primary hover:bg-secondary text-primary-foreground px-6 py-3 rounded-xl font-bold shadow-lg shadow-primary/20 transition-all active:scale-95 w-max max-w-full shrink-0"
+          >
+            Select Room
+          </button>
+        </div>
 
-          {/* Categorized Photo Gallery Tabs */}
-          <div className="flex gap-2 border-b border-slate-200 pb-3 mb-4 overflow-x-auto no-scrollbar">
+        {/* 1b. GALLERY — kept in full. Category tabs, then every thumbnail. */}
+        <div className="mb-8">
+          <div className="flex gap-2 border-b border-border pb-3 mb-4 min-w-0 max-w-full overflow-x-auto no-scrollbar">
             {[
               { id: "all", label: "All Photos", count: normalizedListing?.mediaGallery?.length || 0 },
               { id: "rooms", label: "Rooms & Suites", count: Math.ceil((normalizedListing?.mediaGallery?.length || 0) / 2) },
@@ -397,10 +416,10 @@ export function StayDetailTemplate({
                 key={tab.id}
                 onClick={() => setActivePhotoTab(tab.id)}
                 className={cn(
-                  "px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap",
+                  "px-4 py-1.5 shrink-0 rounded-full text-xs font-bold transition-all whitespace-nowrap",
                   activePhotoTab === tab.id
-                    ? "bg-[#051f36] text-white"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-muted text-muted-foreground hover:bg-border"
                 )}
               >
                 {tab.label} ({tab.count})
@@ -408,66 +427,49 @@ export function StayDetailTemplate({
             ))}
           </div>
 
-          {/* Gallery View */}
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-2 md:h-[450px] rounded-2xl overflow-hidden shadow-sm">
-            <div className="md:col-span-3 relative h-[300px] md:h-full group cursor-pointer">
-              <ImageWithFallback
-                src={activeMedia?.url ?? normalizedListing.image}
-                alt={activeMedia?.alt ?? normalizedListing.imageAlt}
-                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-[1.01]"
-              />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent p-6 text-white">
-                <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider mb-1 bg-[#051f36]/80 backdrop-blur w-max px-2.5 py-0.5 rounded">
-                  <ImageIcon className="w-3.5 h-3.5" /> Featured Image
-                </span>
-                <p className="text-sm font-semibold opacity-90">{activeMedia?.alt ?? normalizedListing.imageAlt}</p>
-              </div>
-            </div>
-            <div className="hidden md:flex flex-col gap-2 h-full overflow-y-auto no-scrollbar pb-2 pr-1">
-              {filteredGallery.map((mediaItem: any) => (
-                <button
-                  key={mediaItem.id}
-                  onClick={() => setSelectedMediaId(mediaItem.id)}
-                  className={cn(
-                    "relative h-[142px] w-full shrink-0 overflow-hidden rounded-lg transition-all border-2",
-                    mediaItem.id === selectedMediaId
-                      ? "border-[#051f36] opacity-100"
-                      : "border-transparent opacity-75 hover:opacity-100"
-                  )}
-                >
-                  <ImageWithFallback
-                    src={mediaItem.url}
-                    alt={mediaItem.alt}
-                    className="h-full w-full object-cover"
-                  />
-                </button>
-              ))}
-            </div>
+          <div className="grid grid-cols-3 gap-2 sm:flex sm:gap-3 min-w-0 max-w-full sm:overflow-x-auto pb-2 no-scrollbar">
+            {filteredGallery.map((mediaItem: any) => (
+              <button
+                key={mediaItem.id}
+                onClick={() => setSelectedMediaId(mediaItem.id)}
+                className={cn(
+                  "w-full sm:w-28 md:w-36 aspect-[4/3] shrink-0 overflow-hidden rounded-2xl border transition-all",
+                  mediaItem.id === selectedMediaId
+                    ? "border-primary ring-4 ring-primary/20"
+                    : "border-border/60 hover:border-primary/40 opacity-80 hover:opacity-100"
+                )}
+              >
+                <ImageWithFallback
+                  src={mediaItem.url}
+                  alt={mediaItem.alt}
+                  className="h-full w-full object-cover"
+                />
+              </button>
+            ))}
           </div>
         </div>
 
         {/* 2. Sticky Sub Navigation (Agoda style) */}
-        <StayInPageNav />
-
         <div className="grid lg:grid-cols-3 gap-8 mt-6">
-          <div className="lg:col-span-2 space-y-8">
+          <div className="lg:col-span-2 min-w-0 space-y-8">
+            <StayInPageNav />
 
             {/* 3. Overview Section */}
-            <div id="overview" className="scroll-mt-32 space-y-6">
-              <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
-                <h2 className="text-xl font-bold text-slate-900 mb-4">About this property</h2>
+            <div id="overview" className="scroll-mt-[var(--navbar-pinned-anchor)] space-y-6">
+              <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+                <h2 className="text-2xl font-bold text-foreground mb-4">About this property</h2>
                 {normalizedListing.description && (
-                  <p className="text-slate-600 leading-relaxed font-medium">
+                  <p className="text-muted-foreground leading-relaxed font-medium break-words">
                     {normalizedListing.description}
                   </p>
                 )}
 
                 {highlights.length > 0 && (
-                  <div className="mt-6 pt-6 border-t border-slate-100">
-                    <h3 className="text-sm font-bold uppercase tracking-wider text-slate-900 mb-4">Property Highlights</h3>
+                  <div className="mt-6 pt-6 border-t border-border/60">
+                    <h3 className="text-sm font-bold uppercase tracking-wider text-foreground mb-4">Property Highlights</h3>
                     <div className="flex flex-wrap gap-2">
                       {highlights.map((item) => (
-                        <span key={item} className="px-3 py-1.5 bg-[#051f36]/5 text-[#051f36] text-xs font-bold uppercase tracking-wider rounded-lg border border-slate-100">
+                        <span key={item} className="px-3 py-1.5 max-w-full break-words bg-primary/5 text-primary text-xs font-bold uppercase tracking-wider rounded-lg border border-border/60">
                           {item}
                         </span>
                       ))}
@@ -477,26 +479,26 @@ export function StayDetailTemplate({
               </div>
 
               {/* Host/Property Information */}
-              <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-full bg-[#051f36]/10 flex items-center justify-center font-bold text-[#051f36] text-lg">
+              <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="w-12 h-12 shrink-0 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary text-lg">
                     TC
                   </div>
-                  <div>
-                    <h3 className="font-bold text-slate-900 flex items-center gap-1.5">
-                      Managed by Tour Ceylon Stay <UserCheck className="w-4 h-4 text-emerald-600" />
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-foreground flex flex-wrap items-center gap-1.5 min-w-0 break-words">
+                      Managed by Tour Ceylon Stay <UserCheck className="w-4 h-4 shrink-0 text-[color:var(--forest-green)]" />
                     </h3>
-                    <p className="text-xs text-slate-500">Premium verified accommodation host since 2022</p>
+                    <p className="text-xs text-muted-foreground break-words">Premium verified accommodation host since 2022</p>
                   </div>
                 </div>
-                <div className="flex items-center gap-6 border-t sm:border-t-0 sm:border-l border-slate-100 pt-3 sm:pt-0 sm:pl-6">
+                <div className="flex flex-wrap items-center gap-4 sm:gap-6 border-t sm:border-t-0 sm:border-l border-border/60 pt-3 sm:pt-0 sm:pl-6 min-w-0">
                   <div className="text-center">
-                    <div className="text-sm font-extrabold text-[#051f36]">100%</div>
-                    <div className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Response Rate</div>
+                    <div className="text-sm font-extrabold text-primary">100%</div>
+                    <div className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Response Rate</div>
                   </div>
                   <div className="text-center">
-                    <div className="text-sm font-extrabold text-[#051f36]">&lt; 1 hour</div>
-                    <div className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Response Time</div>
+                    <div className="text-sm font-extrabold text-primary">&lt; 1 hour</div>
+                    <div className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Response Time</div>
                   </div>
                 </div>
               </div>
@@ -506,14 +508,14 @@ export function StayDetailTemplate({
             </div>
 
             {/* 4. Amenities Section */}
-            <div id="amenities" className="scroll-mt-32">
+            <div id="amenities" className="scroll-mt-[var(--navbar-pinned-anchor)]">
               <StayCategorizedAmenities amenities={listing.hotel_detail?.amenities ?? []} />
             </div>
 
             {/* 5. Room Types Section */}
-            <div id="rooms" className="scroll-mt-32 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
-              <h2 className="text-xl font-bold text-slate-900 mb-2">Available Rooms</h2>
-              <p className="text-sm text-slate-500 mb-6 font-medium">Select your room option below. All options are fully inclusive of taxes & stay benefits.</p>
+            <div id="rooms" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+              <h2 className="text-2xl font-bold text-foreground mb-2">Available Rooms</h2>
+              <p className="text-sm text-muted-foreground mb-6 font-medium">Select your room option below. All options are fully inclusive of taxes & stay benefits.</p>
 
               <div className="space-y-4">
                 {hotelRoomOptions.map((option) => {
@@ -535,40 +537,40 @@ export function StayDetailTemplate({
                       className={cn(
                         "flex flex-col md:flex-row gap-6 p-5 rounded-xl border-2 transition-all relative overflow-hidden",
                         isSoldOut
-                          ? "border-slate-200 bg-slate-50 opacity-80"
+                          ? "border-border bg-muted/40 opacity-80"
                           : isSelected
-                          ? "border-[#051f36] bg-[#051f36]/[0.02]"
-                          : "border-slate-200 hover:border-slate-300"
+                          ? "border-primary bg-primary/[0.02]"
+                          : "border-border hover:border-border"
                       )}
                     >
                       {/* Left: Room Details */}
-                      <div className="flex-1 space-y-3">
-                        <div className="flex items-center justify-between">
-                          <h3 className="text-lg font-bold text-slate-900">{option.name}</h3>
-                          <div className="flex items-center gap-2">
+                      <div className="flex-1 min-w-0 space-y-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
+                          <h3 className="text-lg font-bold text-foreground min-w-0 break-words">{option.name}</h3>
+                          <div className="flex flex-wrap items-center gap-2 min-w-0">
                             <span className={cn(
-                              "px-2 py-0.5 text-[11px] font-bold rounded",
-                              isSoldOut ? "bg-rose-100 text-rose-700" : "bg-slate-100 text-slate-600"
+                              "px-2 py-0.5 text-[11px] font-bold rounded max-w-full break-words",
+                              isSoldOut ? "bg-destructive/15 text-destructive" : "bg-muted text-muted-foreground"
                             )}>
                               {isSoldOut ? "0 Available (Sold Out)" : `${maxCap} Available (${listedCount} Listed)`}
                             </span>
                             {option.isRecommended && !isSoldOut && (
-                              <span className="px-2.5 py-1 bg-[#051f36]/10 text-[#051f36] text-xs font-bold uppercase tracking-wider rounded">
+                              <span className="px-2.5 py-1 max-w-full break-words bg-primary/10 text-primary text-xs font-bold uppercase tracking-wider rounded">
                                 Popular Choice
                               </span>
                             )}
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap gap-4 text-sm font-medium text-slate-600">
+                        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-muted-foreground min-w-0 [&>*]:min-w-0 [&>*]:max-w-full">
                           {option.occupancyLabel && (
                             <div className="flex items-center gap-1.5">
-                              <Users className="w-4 h-4 text-[#051f36]" />
+                              <Users className="w-4 h-4 shrink-0 text-primary" />
                               <span>{option.maxGuests ? `Up to ${option.maxGuests} Guests` : option.occupancyLabel}</span>
                             </div>
                           )}
                           <div className="flex items-center gap-1.5">
-                            <BedDouble className="w-4 h-4 text-[#051f36]" />
+                            <BedDouble className="w-4 h-4 shrink-0 text-primary" />
                             <span>
                               {(() => {
                                 if (!option.bedConfiguration || !option.bedConfiguration.hasBeds) {
@@ -586,13 +588,13 @@ export function StayDetailTemplate({
                           </div>
                           {option.size && (
                             <div className="flex items-center gap-1.5">
-                              <div className="w-4 h-4 text-[#051f36] flex items-center justify-center border border-current rounded-sm text-[7px] font-bold">m²</div>
+                              <div className="w-4 h-4 shrink-0 text-primary flex items-center justify-center border border-current rounded-sm text-[7px] font-bold">m²</div>
                               <span>{option.size} {option.sizeUnit || "sqm"}</span>
                             </div>
                           )}
                           {option.bathroom && (option.bathroom.hasPrivateBathroom || option.bathroom.hasSharedBathroom) && (
                             <div className="flex items-center gap-1.5">
-                              <Droplets className="w-4 h-4 text-[#051f36]" />
+                              <Droplets className="w-4 h-4 shrink-0 text-primary" />
                               <span>{option.bathroom.hasPrivateBathroom ? "Private Bathroom" : "Shared Bathroom"}</span>
                             </div>
                           )}
@@ -600,40 +602,40 @@ export function StayDetailTemplate({
 
                         {/* Availability Calendar Indicators */}
                         {isSoldOut ? (
-                          <div className="inline-flex items-center gap-1.5 bg-rose-50 border border-rose-100 text-rose-800 text-xs px-2.5 py-1 rounded font-bold">
-                            <span className="w-2 h-2 rounded-full bg-rose-600" />
+                          <div className="inline-flex max-w-full items-center gap-1.5 bg-destructive/10 border border-destructive/20 text-destructive text-xs px-2.5 py-1 rounded font-bold break-words">
+                            <span className="w-2 h-2 shrink-0 rounded-full bg-destructive" />
                             Sold Out / Blocked for Selected Dates
                           </div>
                         ) : (
-                          <div className="inline-flex items-center gap-1.5 bg-emerald-50 border border-emerald-100 text-emerald-800 text-xs px-2.5 py-1 rounded font-bold">
-                            <span className="w-2 h-2 rounded-full bg-emerald-600 animate-pulse" />
+                          <div className="inline-flex max-w-full items-center gap-1.5 bg-[var(--forest-green)]/10 border border-[var(--forest-green)]/20 text-[color:var(--forest-green)] text-xs px-2.5 py-1 rounded font-bold break-words">
+                            <span className="w-2 h-2 shrink-0 rounded-full bg-[var(--forest-green)] animate-pulse" />
                             Only {maxCap} Available for Selected Dates
                           </div>
                         )}
 
                         <ul className="space-y-1.5 mt-2">
-                          <li className="flex items-center gap-2 text-sm text-emerald-700 font-semibold">
-                            <Check className="w-4 h-4 text-emerald-600" /> Free cancellation before check-in
+                          <li className="flex items-start gap-2 text-sm text-[color:var(--forest-green)] font-semibold min-w-0 break-words">
+                            <Check className="w-4 h-4 shrink-0 mt-0.5 text-[color:var(--forest-green)]" /> Free cancellation before check-in
                           </li>
-                          <li className="flex items-center gap-2 text-sm text-emerald-700 font-semibold">
-                            <Check className="w-4 h-4 text-emerald-600" /> Pay at property accepted
+                          <li className="flex items-start gap-2 text-sm text-[color:var(--forest-green)] font-semibold min-w-0 break-words">
+                            <Check className="w-4 h-4 shrink-0 mt-0.5 text-[color:var(--forest-green)]" /> Pay at property accepted
                           </li>
                         </ul>
                       </div>
 
                       {/* Right: Price and CTA */}
-                      <div className="md:w-[220px] flex flex-col justify-end md:items-end gap-3 md:border-l border-slate-200 md:pl-6 pt-4 md:pt-0">
+                      <div className="w-full min-w-0 md:w-[220px] md:shrink-0 flex flex-col justify-end md:items-end gap-3 md:border-l border-border md:pl-6 pt-4 md:pt-0">
                         <div className="text-left md:text-right w-full">
-                          <div className="text-2xl font-extrabold text-[#051f36]">
+                          <div className="text-2xl font-extrabold text-primary break-words">
                             {formatCurrency(option.price * (currentQty || 1), option.currency)}
                           </div>
-                          <div className="text-xs text-slate-500 font-medium">
+                          <div className="text-xs text-muted-foreground font-medium break-words">
                             Includes taxes & fees {(currentQty || 1) > 1 ? `(${currentQty} rooms)` : ""}
                           </div>
                         </div>
 
                         {/* Room Quantity Selector */}
-                        <div className="flex items-center justify-between border border-slate-200 rounded-lg p-1 w-full bg-slate-50">
+                        <div className="flex items-center justify-between gap-2 border border-border rounded-lg p-1 w-full min-w-0 bg-muted/40">
                           <button
                             type="button"
                             disabled={isSoldOut || currentQty <= 0}
@@ -644,11 +646,11 @@ export function StayDetailTemplate({
                                 [option.id]: Math.max(0, (prev[option.id] || 0) - 1)
                               }));
                             }}
-                            className="w-7 h-7 rounded flex items-center justify-center bg-white border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="w-7 h-7 rounded flex items-center justify-center bg-card border border-border text-foreground/80 font-bold hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             -
                           </button>
-                          <span className="text-xs font-bold text-slate-900">
+                          <span className="text-xs font-bold text-foreground min-w-0 truncate">
                             {currentQty} Room{currentQty !== 1 ? "s" : ""}
                           </span>
                           <button
@@ -661,7 +663,7 @@ export function StayDetailTemplate({
                               }));
                             }}
                             disabled={isSoldOut || currentQty >= maxCap}
-                            className="w-7 h-7 rounded flex items-center justify-center bg-white border border-slate-200 text-slate-700 font-bold hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="w-7 h-7 rounded flex items-center justify-center bg-card border border-border text-foreground/80 font-bold hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             +
                           </button>
@@ -680,10 +682,10 @@ export function StayDetailTemplate({
                           className={cn(
                             "w-full py-2.5 rounded-lg font-bold transition-all text-sm shadow-sm",
                             isSoldOut
-                              ? "bg-slate-200 text-slate-400 border border-slate-200 cursor-not-allowed"
+                              ? "bg-border text-muted-foreground/70 border border-border cursor-not-allowed"
                               : isSelected
-                              ? "bg-[#051f36] text-white border border-[#051f36]"
-                              : "bg-transparent border border-[#051f36] text-[#051f36] hover:bg-[#051f36] hover:text-white"
+                              ? "bg-primary text-primary-foreground border border-primary"
+                              : "bg-transparent border border-primary text-primary hover:bg-primary hover:text-primary-foreground"
                           )}
                         >
                           {isSoldOut ? "Sold Out" : isSelected ? "Room Selected" : "Select Option"}
@@ -696,16 +698,16 @@ export function StayDetailTemplate({
             </div>
 
             {/* 8. Reviews Section */}
-            <div id="reviews" className="scroll-mt-32 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
-              <div className="flex items-center justify-between mb-6">
-                <h2 className="text-xl font-bold text-slate-900">Guest Reviews</h2>
+            <div id="reviews" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-6 min-w-0">
+                <h2 className="text-2xl font-bold text-foreground min-w-0 break-words">Guest Reviews</h2>
                 {typeof normalizedListing.rating === "number" && (
-                  <div className="flex items-center gap-2">
-                    <div className="flex flex-col text-right">
-                      <span className="text-sm font-bold text-[#051f36]">Excellent Stay</span>
-                      <span className="text-xs text-slate-500">{normalizedListing.reviewCount} verified reviews</span>
+                  <div className="flex items-center gap-2 min-w-0">
+                    <div className="flex flex-col text-right min-w-0">
+                      <span className="text-sm font-bold text-primary">Excellent Stay</span>
+                      <span className="text-xs text-muted-foreground">{normalizedListing.reviewCount} verified reviews</span>
                     </div>
-                    <div className="bg-[#051f36] text-white w-12 h-12 flex items-center justify-center rounded-xl text-lg font-extrabold">
+                    <div className="bg-primary text-primary-foreground w-12 h-12 shrink-0 flex items-center justify-center rounded-xl text-lg font-extrabold">
                       {normalizedListing.rating.toFixed(1)}
                     </div>
                   </div>
@@ -713,16 +715,16 @@ export function StayDetailTemplate({
               </div>
 
               {metrics.length > 0 && (
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-y-4 gap-x-8 mb-8 pb-8 border-b border-slate-100">
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-y-4 gap-x-4 sm:gap-x-8 mb-8 pb-8 border-b border-border/60">
                   {metrics.map((metric) => (
                     <div key={metric.id}>
-                      <div className="flex justify-between text-sm font-bold text-slate-700 mb-1">
+                      <div className="flex justify-between gap-2 text-sm font-bold text-foreground/80 mb-1">
                         <span>{metric.label}</span>
                         <span>{metric.score.toFixed(1)}</span>
                       </div>
-                      <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
+                      <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
                         <div
-                          className="h-full bg-[#051f36] rounded-full"
+                          className="h-full bg-primary rounded-full"
                           style={{ width: `${(metric.score / 5) * 100}%` }}
                         />
                       </div>
@@ -733,34 +735,34 @@ export function StayDetailTemplate({
 
               <div className="grid sm:grid-cols-2 gap-4">
                 {reviews.slice(0, 4).map((review) => (
-                  <div key={review.id} className="p-5 rounded-xl border border-slate-200 bg-slate-50 relative overflow-hidden group hover:border-[#051f36]/20 transition-all">
+                  <div key={review.id} className="p-5 rounded-xl border border-border bg-muted/40 relative overflow-hidden group hover:border-primary/20 transition-all">
                     <div className="flex items-center gap-1 mb-2">
                       {[...Array(5)].map((_, i) => (
-                        <Star key={i} className="w-3 h-3 fill-amber-400 text-amber-400" />
+                        <Star key={i} className="w-3 h-3 fill-accent text-accent" />
                       ))}
                     </div>
-                    <p className="text-sm text-slate-700 font-medium italic mb-3">"{review.quote}"</p>
-                    <div className="text-xs font-bold text-slate-500">— {review.author}</div>
+                    <p className="text-sm text-foreground/80 font-medium italic mb-3 break-words">"{review.quote}"</p>
+                    <div className="text-xs font-bold text-muted-foreground">— {review.author}</div>
                   </div>
                 ))}
               </div>
             </div>
 
             {/* 6. Location Section */}
-            <div id="location" className="scroll-mt-32 space-y-6">
-              <div className="bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
-                <h2 className="text-xl font-bold text-slate-900 mb-6">Location</h2>
+            <div id="location" className="scroll-mt-[var(--navbar-pinned-anchor)] space-y-6">
+              <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+                <h2 className="text-2xl font-bold text-foreground mb-6">Location</h2>
                 {typeof listing.latitude === "number" && typeof listing.longitude === "number" && (
-                  <div className="h-[350px] rounded-xl overflow-hidden border border-slate-200 mb-6">
+                  <div className="h-[350px] rounded-xl overflow-hidden border border-border mb-6">
                     <MiniMap latitude={listing.latitude} longitude={listing.longitude} />
                   </div>
                 )}
                 {locationFacts.length > 0 && (
                   <div className="grid sm:grid-cols-2 gap-4 mt-6">
                     {locationFacts.map((fact) => (
-                      <div key={fact.label} className="flex flex-col">
-                        <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">{fact.label}</span>
-                        <span className="text-sm font-semibold text-slate-900">{fact.value}</span>
+                      <div key={fact.label} className="flex flex-col min-w-0">
+                        <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider break-words">{fact.label}</span>
+                        <span className="text-sm font-semibold text-foreground break-words">{fact.value}</span>
                       </div>
                     ))}
                   </div>
@@ -772,8 +774,8 @@ export function StayDetailTemplate({
             </div>
 
             {/* 7. Policies Section */}
-            <div id="policies" className="scroll-mt-32 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
-              <h2 className="text-xl font-bold text-slate-900 mb-6">House Rules & Policies</h2>
+            <div id="policies" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+              <h2 className="text-2xl font-bold text-foreground mb-6">House Rules & Policies</h2>
               <div className="space-y-6">
                 {(cancellationPolicy.length > 0 || groupSize !== null) && (
                   <div className="grid md:grid-cols-2 gap-4">
@@ -784,7 +786,7 @@ export function StayDetailTemplate({
                   </div>
                 )}
                 {listingPolicies(listing).length > 0 && (
-                  <div className="pt-4 border-t border-slate-100">
+                  <div className="pt-4 border-t border-border/60">
                     <PolicyChips items={listingPolicies(listing)} />
                   </div>
                 )}
@@ -793,16 +795,16 @@ export function StayDetailTemplate({
 
             {/* 9. Similar Stays Section */}
             {similarStays.length > 0 && (
-              <div id="similar" className="scroll-mt-32 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
-                <h2 className="text-xl font-bold text-slate-900 mb-6">Similar Properties You Might Like</h2>
+              <div id="similar" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+                <h2 className="text-2xl font-bold text-foreground mb-6">Similar Properties You Might Like</h2>
                 <div className="grid sm:grid-cols-3 gap-4">
                   {similarStays.map((stay) => (
                     <button
                       key={stay.id}
                       onClick={() => router.push(`/detail/${stay.id}`)}
-                      className="group text-left rounded-xl border border-slate-200 overflow-hidden hover:border-[#051f36]/30 hover:shadow-md transition-all"
+                      className="group text-left rounded-xl border border-border overflow-hidden hover:border-primary/30 hover:shadow-md transition-all"
                     >
-                      <div className="h-40 overflow-hidden bg-slate-100">
+                      <div className="h-40 overflow-hidden bg-muted">
                         <ImageWithFallback
                           src={stay.image}
                           alt={stay.imageAlt}
@@ -811,27 +813,27 @@ export function StayDetailTemplate({
                       </div>
                       <div className="p-4">
                         <div className="flex items-start justify-between gap-2 mb-1">
-                          <h3 className="text-sm font-bold text-slate-900 leading-tight line-clamp-2">
+                          <h3 className="text-sm font-bold text-foreground leading-tight line-clamp-2 min-w-0 break-words">
                             {stay.title}
                           </h3>
                           {typeof stay.rating === "number" && (
-                            <div className="flex items-center gap-1 bg-[#051f36] text-white px-1.5 py-0.5 rounded text-xs font-bold shrink-0">
+                            <div className="flex items-center gap-1 bg-primary text-primary-foreground px-1.5 py-0.5 rounded text-xs font-bold shrink-0">
                               {stay.rating.toFixed(1)}
-                              <Star className="w-2.5 h-2.5 fill-white" />
+                              <Star className="w-2.5 h-2.5 fill-primary-foreground" />
                             </div>
                           )}
                         </div>
                         {stay.location && (
-                          <div className="flex items-center gap-1 text-xs text-slate-500 font-medium mb-3">
-                            <MapPin className="w-3 h-3 text-[#051f36]" />
-                            {stay.location}
+                          <div className="flex items-center gap-1 text-xs text-muted-foreground font-medium mb-3 min-w-0">
+                            <MapPin className="w-3 h-3 shrink-0 text-primary" />
+                            <span className="min-w-0 truncate">{stay.location}</span>
                           </div>
                         )}
-                        <div className="flex items-baseline gap-1">
-                          <span className="text-base font-extrabold text-[#051f36]">
+                        <div className="flex flex-wrap items-baseline gap-1 min-w-0">
+                          <span className="text-base font-extrabold text-primary min-w-0 break-words">
                             {formatCurrency(stay.price, stay.baseCurrency)}
                           </span>
-                          <span className="text-xs text-slate-500 font-medium">/ night</span>
+                          <span className="text-xs text-muted-foreground font-medium">/ night</span>
                         </div>
                       </div>
                     </button>
@@ -843,14 +845,14 @@ export function StayDetailTemplate({
           </div>
 
           {/* Sticky Booking Card (Desktop) */}
-          <div className="hidden lg:block relative">
-            <div className="sticky top-32 bg-white rounded-2xl shadow-xl shadow-[#051f36]/10 border border-slate-200 p-6 overflow-hidden">
+          <div className="relative min-w-0">
+            <div className="lg:sticky lg:top-[calc(var(--navbar-pinned-top)_+_1.5rem)] min-w-0 bg-card rounded-3xl border border-border p-6 shadow-xl shadow-primary/10 overflow-hidden">
               {/* Decorative top accent */}
-              <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#051f36] to-blue-600" />
+              <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-primary to-secondary" />
 
               <div className="mb-6">
-                <div className="text-sm font-bold text-slate-500 mb-1">Price per night</div>
-                <div className="text-3xl font-extrabold text-[#051f36]">
+                <div className="text-sm font-bold text-muted-foreground mb-1">Price per night</div>
+                <div className="text-2xl sm:text-3xl font-extrabold text-primary break-words">
                   {formatCurrency(
                     totalCalculatedPrice,
                     selectedVariant?.pricing?.currency ??
@@ -858,50 +860,50 @@ export function StayDetailTemplate({
                     normalizedListing.baseCurrency
                   )}
                 </div>
-                <div className="text-xs font-medium text-slate-500 mt-1 flex items-center gap-1">
-                  <Info className="w-3 h-3 text-[#051f36]" /> Includes taxes and fees
+                <div className="text-xs font-medium text-muted-foreground mt-1 flex flex-wrap items-center gap-1 min-w-0 break-words">
+                  <Info className="w-3 h-3 shrink-0 text-primary" /> Includes taxes and fees
                 </div>
               </div>
 
               {/* Editable Check-In & Check-Out Date Pickers */}
-              <div className="grid grid-cols-2 gap-2 mb-4">
-                <div className="p-2 border border-slate-200 rounded-lg bg-slate-50">
-                  <label className="text-[10px] uppercase font-bold text-slate-500 tracking-wider block mb-1">Check-In</label>
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                    <Calendar className="w-3.5 h-3.5 text-[#051f36] shrink-0" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
+                <div className="p-2 border border-border rounded-lg bg-muted/40">
+                  <label className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block mb-1">Check-In</label>
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground min-w-0">
+                    <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
                     <input
                       type="date"
                       value={checkInDate}
                       onChange={(e) => handleCheckInChange(e.target.value)}
-                      className="w-full bg-transparent border-0 font-bold text-xs text-slate-800 p-0 focus:outline-none cursor-pointer"
+                      className="w-full min-w-0 max-w-full bg-transparent border-0 font-bold text-xs text-foreground p-0 focus:outline-none cursor-pointer"
                     />
                   </div>
                 </div>
-                <div className="p-2 border border-slate-200 rounded-lg bg-slate-50">
-                  <label className="text-[10px] uppercase font-bold text-slate-500 tracking-wider block mb-1">Check-Out</label>
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-                    <Calendar className="w-3.5 h-3.5 text-[#051f36] shrink-0" />
+                <div className="p-2 border border-border rounded-lg bg-muted/40">
+                  <label className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block mb-1">Check-Out</label>
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-foreground min-w-0">
+                    <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
                     <input
                       type="date"
                       value={checkOutDate}
                       min={checkInDate}
                       onChange={(e) => handleCheckOutChange(e.target.value)}
-                      className="w-full bg-transparent border-0 font-bold text-xs text-slate-800 p-0 focus:outline-none cursor-pointer"
+                      className="w-full min-w-0 max-w-full bg-transparent border-0 font-bold text-xs text-foreground p-0 focus:outline-none cursor-pointer"
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="p-4 rounded-xl border border-slate-200 mb-6 bg-slate-50 flex flex-col gap-3">
-                <div className="flex justify-between items-start pb-3 border-b border-slate-200">
-                  <div className="text-sm font-bold text-slate-900 shrink-0">Room Option</div>
-                  <div className="text-sm font-semibold text-[#051f36] text-right truncate max-w-[170px]">
+              <div className="p-4 rounded-xl border border-border mb-6 bg-muted/40 flex flex-col gap-3">
+                <div className="flex justify-between items-start gap-3 pb-3 border-b border-border min-w-0">
+                  <div className="text-sm font-bold text-foreground shrink-0">Room Option</div>
+                  <div className="text-sm font-semibold text-primary text-right truncate flex-1 min-w-0">
                     {roomOptionLabel}
                   </div>
                 </div>
-                <div className="flex justify-between items-center">
-                  <div className="text-sm font-bold text-slate-900">Guests</div>
-                  <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap justify-between items-center gap-2 min-w-0">
+                  <div className="text-sm font-bold text-foreground shrink-0">Guests</div>
+                  <div className="flex items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => {
@@ -910,7 +912,7 @@ export function StayDetailTemplate({
                         setGuestCount(next);
                         setTravelers(next);
                       }}
-                      className="w-6 h-6 rounded bg-slate-200 text-slate-700 font-bold hover:bg-slate-300 text-xs flex items-center justify-center transition active:scale-95"
+                      className="w-6 h-6 shrink-0 rounded bg-border text-foreground/80 font-bold hover:bg-border text-xs flex items-center justify-center transition active:scale-95"
                     >
                       -
                     </button>
@@ -925,9 +927,9 @@ export function StayDetailTemplate({
                         setGuestCount(next);
                         setTravelers(next);
                       }}
-                      className="w-12 h-6 text-center text-xs font-bold text-[#051f36] bg-white border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-[#051f36]"
+                      className="w-12 h-6 shrink-0 min-w-0 text-center text-xs font-bold text-primary bg-card border border-border rounded focus:outline-none focus:ring-1 focus:ring-primary"
                     />
-                    <span className="text-xs font-bold text-slate-600">Guest{guestCount !== 1 ? "s" : ""}</span>
+                    <span className="text-xs font-bold text-muted-foreground shrink-0">Guest{guestCount !== 1 ? "s" : ""}</span>
                     <button
                       type="button"
                       onClick={() => {
@@ -936,7 +938,7 @@ export function StayDetailTemplate({
                         setGuestCount(next);
                         setTravelers(next);
                       }}
-                      className="w-6 h-6 rounded bg-slate-200 text-slate-700 font-bold hover:bg-slate-300 text-xs flex items-center justify-center transition active:scale-95"
+                      className="w-6 h-6 shrink-0 rounded bg-border text-foreground/80 font-bold hover:bg-border text-xs flex items-center justify-center transition active:scale-95"
                     >
                       +
                     </button>
@@ -977,12 +979,12 @@ export function StayDetailTemplate({
                     }
                   }}
                   className={cn(
-                    "w-full h-12 rounded-lg flex items-center justify-center gap-2 font-bold transition-all shadow-md active:scale-[0.98]",
+                    "w-full min-h-14 h-auto py-3 rounded-2xl flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all active:scale-[0.98] shadow-xl shadow-primary/20",
                     allRoomsSoldOut
-                      ? "bg-slate-200 text-slate-400 border border-slate-200 cursor-not-allowed shadow-none"
+                      ? "bg-border text-muted-foreground/70 border border-border cursor-not-allowed shadow-none"
                       : inCart
-                      ? "bg-emerald-50 text-emerald-600 border border-emerald-200 hover:bg-emerald-100"
-                      : "bg-[#051f36] text-white hover:bg-[#0a2f4c] shadow-[#051f36]/20"
+                      ? "bg-[var(--forest-green)]/10 text-[color:var(--forest-green)] border border-[var(--forest-green)]/30 hover:bg-[var(--forest-green)]/15"
+                      : "bg-primary text-primary-foreground hover:bg-secondary"
                   )}
                 >
                   {allRoomsSoldOut ? (
@@ -995,26 +997,26 @@ export function StayDetailTemplate({
                     "Reserve Now"
                   )}
                 </button>
-                <div className="text-center text-xs font-medium text-slate-500">
+                <div className="text-center text-xs font-medium text-muted-foreground">
                   You won't be charged yet
                 </div>
               </div>
 
-              <div className="mt-6 pt-6 border-t border-slate-200 space-y-3">
-                <div className="flex items-center justify-between text-sm text-slate-600">
-                  <span>Base rate</span>
-                  <span className="font-semibold">{formatCurrency(
+              <div className="mt-6 pt-6 border-t border-border space-y-3">
+                <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground min-w-0">
+                  <span className="shrink-0">Base rate</span>
+                  <span className="font-semibold min-w-0 text-right break-words">{formatCurrency(
                     totalCalculatedPrice,
                     selectedVariant?.pricing?.currency ?? listing.from_price?.currency ?? normalizedListing.baseCurrency
                   )}</span>
                 </div>
-                <div className="flex items-center justify-between text-sm text-slate-600">
-                  <span>Taxes</span>
-                  <span className="font-semibold">$0.00</span>
+                <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground min-w-0">
+                  <span className="shrink-0">Taxes</span>
+                  <span className="font-semibold min-w-0 text-right break-words">$0.00</span>
                 </div>
-                <div className="flex items-center justify-between text-base font-bold text-slate-900 pt-3 border-t border-slate-200">
-                  <span>Total</span>
-                  <span>{formatCurrency(
+                <div className="flex items-center justify-between gap-3 text-base font-bold text-foreground pt-3 border-t border-border min-w-0">
+                  <span className="shrink-0">Total</span>
+                  <span className="min-w-0 text-right break-words">{formatCurrency(
                     totalCalculatedPrice,
                     selectedVariant?.pricing?.currency ?? listing.from_price?.currency ?? normalizedListing.baseCurrency
                   )}</span>
@@ -1022,11 +1024,11 @@ export function StayDetailTemplate({
               </div>
 
               {/* Easy Booking Trust Badge */}
-              <div className="mt-4 p-3 bg-slate-50 rounded-lg border border-slate-100 flex items-start gap-2.5">
-                <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
-                <div>
-                  <h4 className="text-xs font-bold text-slate-900">Secure Reservation</h4>
-                  <p className="text-[10px] text-slate-500 leading-normal">Your payment details are protected. Free cancellations are standard on most room bookings.</p>
+              <div className="mt-4 p-3 bg-muted/40 rounded-lg border border-border/60 flex items-start gap-2.5 min-w-0">
+                <ShieldCheck className="w-5 h-5 text-[color:var(--forest-green)] shrink-0 mt-0.5" />
+                <div className="min-w-0">
+                  <h4 className="text-xs font-bold text-foreground">Secure Reservation</h4>
+                  <p className="text-[10px] text-muted-foreground leading-normal break-words">Your payment details are protected. Free cancellations are standard on most room bookings.</p>
                 </div>
               </div>
 

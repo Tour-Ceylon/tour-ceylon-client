@@ -271,8 +271,11 @@ export function AdminDashboard() {
 
               <div>
                 <h3 className="mb-4" style={{ fontSize: "1rem", fontWeight: 500 }}>Recent Packages</h3>
+                {/* overflow-x-auto so the columns scroll on a phone instead
+                    of forcing the page sideways; min-w keeps them readable. */}
                 <div className="bg-white rounded-xl border border-border overflow-hidden">
-                  <table className="w-full">
+                  <div className="overflow-x-auto">
+                  <table className="w-full min-w-[32rem]">
                     <thead>
                       <tr className="border-b border-border">
                         <th className="text-left px-5 py-3 text-muted-foreground" style={{ fontSize: "0.75rem", fontWeight: 500 }}>Package</th>
@@ -302,6 +305,7 @@ export function AdminDashboard() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                 </div>
               </div>
             </div>
