@@ -23,10 +23,10 @@ const HERO_PILL_TOP_AT_REST =
 
 // Reuse images that look like packages (safari, beach, etc.)
 const FALLBACK_IMAGES = [
-  "https://images.unsplash.com/photo-1586339277861-8c94c164a117?w=1600&h=900&fit=crop&q=80",
-  "https://images.unsplash.com/photo-1549318993-218c4c0d2694?w=1600&h=900&fit=crop&q=80",
-  "https://images.unsplash.com/photo-1564498947595-b5b6d6b6bb66?w=1600&h=900&fit=crop&q=80",
-  "https://images.unsplash.com/photo-1580674285054-bed31e145f59?w=1600&h=900&fit=crop&q=80",
+  "https://res.cloudinary.com/dzpcned7u/image/upload/v1784113538/wilpattu_sj3dj5.jpg",
+  "https://res.cloudinary.com/dzpcned7u/image/upload/v1784135081/Tangalle_m2trtv.jpg",
+  "https://res.cloudinary.com/dzpcned7u/image/upload/v1784139061/Hill_Country_ladg1f.jpg",
+  "https://res.cloudinary.com/dzpcned7u/image/upload/v1784007943/WELIGAMA_BAY_frf70p.jpg",
 ];
 
 function HeroCarousel({ images }: { images: string[] }) {
