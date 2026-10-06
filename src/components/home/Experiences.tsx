@@ -1,233 +1,253 @@
 "use client";
 
-import { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import Link from 'next/link';
-import { ImageWithFallback } from '@/components/figma/ImageWithFallback';
-import { ChevronLeft, ChevronRight, Loader2, MapPin } from 'lucide-react';
-import { searchListings } from '@/lib/api/services';
-import { normalizeListing, type UiListing } from '@/lib/mappers/listings';
+import { useEffect, useRef, useState } from "react";
+import {
+  motion,
+  useMotionTemplate,
+  useReducedMotion,
+  useScroll,
+  useTransform,
+} from "framer-motion";
+import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
+import { Reveal } from "@/components/motion/Reveal";
 
-export function Experiences() {
-  const [experiences, setExperiences] = useState<UiListing[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [stackOrder, setStackOrder] = useState<number[]>([]);
+/**
+ * "Unveil the Magic of Ceylon" — three horizontal card strips that slide as the
+ * page scrolls past them.
+ *
+ *   row 1  →  right to left
+ *   row 2  →  left to right, a little slower
+ *   row 3  →  right to left, a little faster
+ *
+ * NOT A PIN AND NOT A HIJACK. The page scrolls normally through this section;
+ * the rows simply read its progress and translate on X. One section-local
+ * useScroll over ["start end", "end start"] measures 0 as the section's top
+ * meets the viewport's bottom and 1 as its bottom clears the top, so the strips
+ * are moving for exactly as long as they are on screen — and because every row
+ * is a pure function of that value, scrolling back up runs them backwards.
+ *
+ * X ONLY. Each row's transform is a single translate3d on the X axis; nothing
+ * here touches width, height or position. will-change sits on the row wrappers
+ * alone, which is where the compositing is wanted — putting it on the cards
+ * would promote every one of them to its own layer for no gain.
+ *
+ * NEVER RUNS OUT OF STRIP. Each row renders SET_REPEATS copies of its cards
+ * inside a wrapper held one copy to the left — the -33.333% below is one set of
+ * three, resolved against the strip's own width, so it is exact at any card
+ * size without measuring anything. A copy is far wider than ROW_TRAVEL, so at
+ * both ends of the range a full set still sits beyond each edge of the viewport
+ * and no gap can appear. The head start is a separate, static transform on an
+ * outer element rather than part of the animated one: folding the two together
+ * would mean emitting calc() with a signed length in it, which is exactly the
+ * kind of expression browsers disagree about.
+ *
+ * SELF-CONTAINED. Its own ref, its own useScroll; nothing is shared with the
+ * hero, the navbar or the packages showcase.
+ */
 
-  useEffect(() => {
-    async function fetchExperiences() {
-      try {
-        const response = await searchListings({
-          listing_type: 'experience',
-          is_active: true,
-          per_page: 3
-        });
-        
-        const normalizedExperiences = response.listings.map(listing => normalizeListing(listing));
-        setExperiences(normalizedExperiences);
-        
-        // Initialize stack order based on number of experiences
-        if (normalizedExperiences.length > 0) {
-          setStackOrder(Array.from({ length: normalizedExperiences.length }, (_, i) => i));
-        }
-      } catch (error) {
-        console.error('Failed to fetch experiences for stack:', error);
-      } finally {
-        setIsLoading(false);
-      }
-    }
+export type MarqueeCard = {
+  src: string;
+  /** Short label printed over the card. This is texture, not a content grid —
+   *  keep it to a word or two. */
+  label: string;
+};
 
-    fetchExperiences();
-  }, []);
+/** Copies of the card set per row. Three means one full set sits off each edge
+ *  at all times — see the note above. */
+const SET_REPEATS = 3;
 
-  const nextImage = () => {
-    if (stackOrder.length === 0) return;
-    setStackOrder(prev => {
-      const newOrder = [...prev];
-      const first = newOrder.shift()!;
-      newOrder.push(first);
-      return newOrder;
-    });
-  };
+/** How far each row travels, in px, across the section: it starts at +TRAVEL
+ *  and ends at -TRAVEL, or the reverse for a left-to-right row. Row 2 is
+ *  deliberately the slowest so the three never look locked together. */
+const ROW_TRAVEL = [340, 210, 400] as const;
 
-  const prevImage = () => {
-    if (stackOrder.length === 0) return;
-    setStackOrder(prev => {
-      const newOrder = [...prev];
-      const last = newOrder.pop()!;
-      newOrder.unshift(last);
-      return newOrder;
-    });
-  };
+/** +1 moves the row left to right as the page scrolls down, -1 right to left. */
+const ROW_DIRECTION = [-1, 1, -1] as const;
 
-  const getImageStyles = (position: number) => {
-    if (position === 0) {
-      return {
-        rotate: -8,
-        x: -20,
-        y: 10,
-        scale: 1,
-        opacity: 1,
-        zIndex: 30
-      };
-    } else if (position === 1) {
-      return {
-        rotate: -2,
-        x: 80,
-        y: -15,
-        scale: 0.95,
-        opacity: 1,
-        zIndex: 20
-      };
-    } else if (position === 2) {
-      return {
-        rotate: 2,
-        x: 140,
-        y: -10,
-        scale: 0.92,
-        opacity: 1,
-        zIndex: 10
-      };
-    } else {
-      return {
-        rotate: 5,
-        x: 180,
-        y: 0,
-        scale: 0.85,
-        opacity: 0,
-        zIndex: 0
-      };
-    }
-  };
+/**
+ * Placeholder cards — swap these for the real photography. Every row draws from
+ * the whole list and simply starts at a different point in it, so the three
+ * strips never show the same card in the same place.
+ */
+const DEFAULT_CARDS: MarqueeCard[] = [
+  {
+    src: "https://images.unsplash.com/photo-1586339277861-8c94c164a117?w=600&q=80",
+    label: "Jeep Safari",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600&q=80",
+    label: "Coastal stays",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1578517929034-db013fd86597?w=600&q=80",
+    label: "Tea country",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1549318993-218c4c0d2694?w=600&q=80",
+    label: "Rock fortress",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1616422285623-13ff0162193c?w=600&q=80",
+    label: "Hill railway",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1580674285054-bed31e145f59?w=600&q=80",
+    label: "Southern beaches",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1533473359331-0135ef1b58bf?w=600&q=80",
+    label: "Elephant herds",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1569670380686-85f045c172cd?w=600&q=80",
+    label: "Ancient Temples",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1605640840605-14ac1855827b?w=600&q=80",
+    label: "Stilt fishing",
+  },
+];
+
+/** Row n starts a third of the way further into the list than row n-1, so the
+ *  strips are offset from each other rather than three copies of one row. */
+function rotate(cards: MarqueeCard[], by: number): MarqueeCard[] {
+  if (cards.length === 0) return cards;
+  const offset = by % cards.length;
+  return [...cards.slice(offset), ...cards.slice(0, offset)];
+}
+
+function Card({ card, hidden }: { card: MarqueeCard; hidden: boolean }) {
+  return (
+    <div
+      aria-hidden={hidden || undefined}
+      className="relative h-[140px] w-[200px] shrink-0 overflow-hidden rounded-2xl bg-white/5 sm:h-[170px] sm:w-[250px]"
+    >
+      <ImageWithFallback
+        src={card.src}
+        alt={hidden ? "" : card.label}
+        loading="lazy"
+        className="h-full w-full object-cover"
+      />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-primary/85 to-transparent p-3 pt-8">
+        <span className="text-[11px] font-bold uppercase tracking-[0.15em] text-white/90">
+          {card.label}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export function Experiences({
+  cards = DEFAULT_CARDS,
+}: {
+  cards?: MarqueeCard[];
+}) {
+  const reduced = useReducedMotion();
+  const sectionRef = useRef<HTMLElement>(null);
+
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ["start end", "end start"],
+  });
+
+  /* One transform per row, spelled out rather than mapped: hooks must run in
+     the same order every render, so the row count is fixed at three. */
+  const x0 = useTransform(
+    scrollYProgress,
+    [0, 1],
+    [-ROW_DIRECTION[0] * ROW_TRAVEL[0], ROW_DIRECTION[0] * ROW_TRAVEL[0]]
+  );
+  const x1 = useTransform(
+    scrollYProgress,
+    [0, 1],
+    [-ROW_DIRECTION[1] * ROW_TRAVEL[1], ROW_DIRECTION[1] * ROW_TRAVEL[1]]
+  );
+  const x2 = useTransform(
+    scrollYProgress,
+    [0, 1],
+    [-ROW_DIRECTION[2] * ROW_TRAVEL[2], ROW_DIRECTION[2] * ROW_TRAVEL[2]]
+  );
+
+  /* translate3d written out by hand rather than framer's `x`, so the row is
+     explicitly handed to the compositor on the Z-enabled form. */
+  const transform0 = useMotionTemplate`translate3d(${x0}px, 0, 0)`;
+  const transform1 = useMotionTemplate`translate3d(${x1}px, 0, 0)`;
+  const transform2 = useMotionTemplate`translate3d(${x2}px, 0, 0)`;
+  const rowTransforms = [transform0, transform1, transform2];
+
+  /**
+   * Same mounted gate the navbar and hero use. The server has no scroll
+   * position, and framer attaches its scroll observer in a microtask, so a real
+   * progress value can reach these transforms while React is still hydrating —
+   * a mismatch on any load that starts part-way down the page. Until the effect
+   * commits, and under reduced motion, every row renders at the identical
+   * static offset instead.
+   */
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const animated = mounted && !reduced;
+
+  const rows = [0, 1, 2].map((row) =>
+    rotate(cards, Math.round((cards.length / 3) * row))
+  );
 
   return (
-    <section id="experiences" className="relative py-32 px-8 bg-transparent overflow-visible hidden lg:block">
-      <div className="max-w-[1440px] mx-auto">
-        <div className="relative inline-block ml-8">
-          {/* Left: Horizontal Deep Blue Gradient Banner */}
-          <div
-            className="relative z-0 backdrop-blur-xl border border-primary/20"
-            style={{
-              width: '900px',
-              height: '380px',
-              borderRadius: '32px',
-              background: 'linear-gradient(135deg, rgba(5, 31, 54, 0.8) 0%, rgba(5, 31, 54, 0.4) 100%)',
-              padding: '56px 64px 48px 56px',
-              boxShadow: '0 20px 40px rgba(5, 31, 54, 0.15)'
-            }}
+    <section
+      id="experiences"
+      ref={sectionRef}
+      className="relative overflow-x-hidden bg-primary py-20 md:py-28"
+    >
+      <div className="mx-auto mb-12 max-w-xl px-6 text-center md:mb-16">
+        <Reveal>
+          <p className="mb-4 text-xs font-bold uppercase tracking-[0.25em] text-accent">
+            Experiences
+          </p>
+          <h2
+            className="mb-5 font-extrabold tracking-tight text-white"
+            style={{ fontSize: "clamp(2rem, 4vw, 3.5rem)", lineHeight: 1.1 }}
           >
-            <div className="flex flex-col justify-center h-full max-w-lg text-left">
-              <h2 className="text-white mb-6 font-extrabold tracking-tight" style={{ fontSize: 'clamp(2.5rem, 4vw, 3.5rem)', lineHeight: 1.1 }}>
-                Unveil the Magic<br />of Ceylon
-              </h2>
-              <p className="text-white/90 text-base leading-relaxed mb-8 max-w-md">
-                Immerse yourself in authentic cultural encounters, breathtaking wildlife, and experiences that will stay with you forever.
-              </p>
-              <Link
-                href="/browse?tab=Experiences"
-                className="bg-transparent border-2 border-white text-white px-8 py-3 hover:bg-white hover:text-primary transition-colors self-start font-bold rounded-full shadow-lg inline-flex items-center gap-2 group"
-              >
-                <span>Discover Activities</span>
-                <span className="group-hover:translate-x-1 transition-transform">→</span>
-              </Link>
-            </div>
-          </div>
+            Unveil the Magic
+            <br />
+            of Ceylon
+          </h2>
+          <p className="mx-auto max-w-md text-sm leading-relaxed text-white/85 sm:text-base">
+            Authentic culture, breathtaking wildlife, moments that stay with you.
+          </p>
+        </Reveal>
+      </div>
 
-          {/* Right: Overlapping Stacked Polaroid Photos - ABSOLUTELY POSITIONED */}
+      {/* The strips. flex-nowrap and w-max on the row keep the cards on one
+          line at every width — they shrink on small screens, they never wrap
+          or stack. */}
+      <div className="flex flex-col gap-3 sm:gap-4">
+        {rows.map((rowCards, row) => (
+          /* Static one-set head start. Never animates. */
           <div
-            className="absolute top-1/2 -translate-y-1/2 z-20"
-            style={{
-              right: '-280px',
-              width: '560px',
-              height: '450px'
-            }}
+            key={row}
+            className="w-max"
+            style={{ transform: "translate3d(-33.333%, 0, 0)" }}
           >
-            <div className="relative w-full h-full">
-              {isLoading ? (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-50/50 rounded-2xl border-2 border-dashed border-primary/10">
-                  <Loader2 className="w-8 h-8 text-primary animate-spin mb-3" />
-                  <p className="text-primary/60 text-sm font-medium">Loading adventures...</p>
-                </div>
-              ) : experiences.length > 0 ? (
-                <AnimatePresence mode="popLayout">
-                  {stackOrder.map((experienceIndex, position) => {
-                    const styles = getImageStyles(position);
-                    const experience = experiences[experienceIndex];
-
-                    return (
-                      <motion.div
-                        key={experience.id}
-                        className="absolute top-0 left-0 w-full rounded-sm bg-white"
-                        style={{
-                          aspectRatio: '16 / 10',
-                          padding: '20px',
-                          transformOrigin: 'center center',
-                          boxShadow: position === 0
-                            ? '0 14px 32px -2px rgba(0, 0, 0, 0.08), 0 6px 16px rgba(0, 0, 0, 0.05)'
-                            : position === 1
-                            ? '0 8px 20px rgba(0, 0, 0, 0.06)'
-                            : '0 4px 12px rgba(0, 0, 0, 0.05)'
-                        }}
-                        initial={position === stackOrder.length - 1 ? { opacity: 0, scale: 0.8 } : false}
-                        animate={styles}
-                        exit={{ opacity: 0, scale: 0.8, x: 200 }}
-                        transition={{
-                          duration: 0.55,
-                          ease: [0.34, 1.56, 0.64, 1]
-                        }}
-                      >
-                        <div className="w-full h-full rounded-sm overflow-hidden relative group">
-                          <ImageWithFallback
-                            src={experience.image}
-                            alt={experience.title}
-                            className="w-full h-full object-cover"
-                          />
-                          
-                          {/* Info Overlay (Visible on top card) */}
-                          {position === 0 && (
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent flex flex-col justify-end p-6 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-                              <h3 className="text-white font-bold text-lg mb-1">{experience.title}</h3>
-                              <div className="flex items-center gap-2 text-white/90 text-xs">
-                                <MapPin className="w-3.5 h-3.5" />
-                                <span>{experience.location}</span>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Navigation controls - only on top card, bottom-right corner */}
-                        {position === 0 && (
-                          <div className="absolute bottom-5 right-5 flex gap-2 z-50">
-                            <button
-                              onClick={prevImage}
-                              className="w-10 h-10 rounded-full bg-white/95 backdrop-blur-sm border border-primary/10 flex items-center justify-center hover:bg-white hover:border-primary/30 transition-all shadow-lg"
-                              aria-label="Previous image"
-                            >
-                              <ChevronLeft className="w-5 h-5 text-primary" />
-                            </button>
-                            <button
-                              onClick={nextImage}
-                              className="w-10 h-10 rounded-full bg-primary text-white flex items-center justify-center hover:bg-primary/90 transition-all shadow-lg"
-                              aria-label="Next image"
-                            >
-                              <ChevronRight className="w-5 h-5" />
-                            </button>
-                          </div>
-                        )}
-                      </motion.div>
-                    );
-                  })}
-                </AnimatePresence>
-              ) : (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-gray-50 rounded-2xl border-2 border-dashed border-primary/10 p-8 text-center">
-                  <p className="text-primary/40 text-sm mb-4">No experiences found.</p>
-                  <Link href="/browse?tab=Experiences" className="text-primary text-xs font-bold hover:underline">
-                    Browse all catalog
-                  </Link>
-                </div>
+            <motion.div
+              className="flex w-max flex-nowrap gap-3 sm:gap-4"
+              style={{
+                transform: animated ? rowTransforms[row] : undefined,
+                willChange: "transform",
+              }}
+            >
+              {Array.from({ length: SET_REPEATS }).flatMap((_, copy) =>
+                rowCards.map((card) => (
+                  <Card
+                    key={`${copy}-${card.src}`}
+                    card={card}
+                    /* Only the first copy is real content; the rest exist to
+                       keep the strip wide and are hidden from screen readers. */
+                    hidden={copy > 0}
+                  />
+                ))
               )}
-            </div>
+            </motion.div>
           </div>
-        </div>
+        ))}
       </div>
     </section>
   );

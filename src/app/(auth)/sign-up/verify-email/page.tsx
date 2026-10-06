@@ -169,14 +169,7 @@ function VerifyEmailContent() {
                 />
               </div>
 
-              {error && (
-                <div
-                  role="alert"
-                  className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
-                >
-                  {error}
-                </div>
-              )}
+              <FormAlert message={error} />
 
               <button
                 type="submit"
@@ -213,6 +206,7 @@ function VerifyEmailContent() {
 }
 
 import { Suspense } from "react";
+import { FormAlert } from "@/components/states";
 
 export default function VerifyEmailPage() {
   return (

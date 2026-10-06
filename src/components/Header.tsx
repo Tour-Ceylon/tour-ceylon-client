@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   Heart, Globe, DollarSign, User, Compass, LogOut,
-  Home, Navigation, Star, Car, X, ChevronDown, Briefcase, Package
+  Home, Navigation, Star, Car, X, Menu, ChevronDown, Briefcase, Package
 } from "lucide-react";
 import { useTrip } from "@/context/TripContext";
 import { useUser, UserButton, useClerk } from '@clerk/nextjs';
@@ -13,6 +13,8 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ShortlistSheet } from "@/components/ShortlistSheet";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { motion } from "framer-motion";
+import { useNavbarMetrics } from "@/components/hero/HeroScrollContext";
 
 const navItems = [
   { label: "Packages", path: "/packages", icon: Package },
@@ -34,6 +36,16 @@ function HeaderContent() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [shortlistOpen, setShortlistOpen] = useState(false);
 
+  /* Shared with the hero pill — see HeroScrollContext. Never call useScroll here:
+     a second observer would drift a frame behind the pill's dock offset.
+
+     useNavbarMetrics, never the context directly: Header hydrates inside its own
+     <Suspense> boundary, so the mounted gate has to belong to THIS component.
+     All three heights below come from it, so the whole navbar flips from its
+     static SSR values to the live ones on one signal, in one render. */
+  const { navTopRowHeight, navCategoryRowHeight, navLiveHeight } =
+    useNavbarMetrics();
+
   const handleSignOut = async () => {
     try {
       await clerk.signOut();
@@ -51,10 +63,24 @@ function HeaderContent() {
   };
 
   return (
-    <header className="nav-glass sticky top-0 z-50">
+    <header
+      className="sticky top-0 z-50 pointer-events-none"
+      style={{ height: "var(--navbar-height)" }}
+    >
+      {/* The painted shell. Its height is scroll-driven while the <header> above
+          keeps reserving the static --navbar-height, so nothing below the navbar
+          shifts as it shrinks — which is what keeps the hero's scroll ruler (and
+          therefore this very value) stable. */}
+      <motion.div
+        className="nav-glass pointer-events-auto relative"
+        style={{ height: navLiveHeight }}
+      >
       {/* ── ROW 1: Brand + Utility actions ── */}
       <div className="nav-row-top">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between h-28">
+        <motion.div
+          className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between"
+          style={{ height: navTopRowHeight }}
+        >
 
           {/* Logo */}
           <Link href="/" className="flex items-center gap-4 no-underline shrink-0 group">
@@ -63,8 +89,8 @@ function HeaderContent() {
               alt="Tour Ceylon Logo"
               className="h-16 w-auto object-contain transition-transform group-hover:scale-105"
             />
-            <span className="text-2xl font-black tracking-tighter text-foreground uppercase hidden sm:block">
-              Travel Ready <span className="text-primary">Tours</span>
+            <span className="text-2xl font-black tracking-tighter text-primary-foreground uppercase hidden sm:block">
+              Travel Ready <span className="text-accent">Tours</span>
             </span>
           </Link>
 
@@ -125,6 +151,22 @@ function HeaderContent() {
             {/* Notifications */}
             <NotificationBell />
 
+            {/* Hamburger — the only way into the panel below lg. */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-nav-panel"
+              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+              className="lg:hidden size-11 -mr-1 shrink-0 flex items-center justify-center rounded-xl text-primary-foreground/80 hover:text-accent hover:bg-white/8 transition-colors"
+            >
+              {mobileMenuOpen ? (
+                <X className="w-5 h-5" />
+              ) : (
+                <Menu className="w-5 h-5" />
+              )}
+            </button>
+
             {/* Auth - Always show buttons for debugging */}
             <div className="flex items-center gap-1.5 ml-2">
               {!isLoaded && (
@@ -132,12 +174,12 @@ function HeaderContent() {
               )}
               
               {isLoaded && !isSignedIn && (
-                <>
+                <div className="hidden sm:flex items-center gap-1.5">
                   <button
                     type="button"
                     id="sign-in-btn"
                     onClick={() => openAuthModal({ mode: 'sign-in' })}
-                    className="px-4 py-2 text-sm font-medium text-foreground hover:text-primary transition-colors border border-border rounded-lg hover:bg-muted"
+                    className="px-4 py-2 text-sm font-medium text-primary-foreground/80 hover:text-accent transition-colors border border-primary-foreground/25 rounded-lg hover:bg-white/8"
                   >
                     Sign in
                   </button>
@@ -145,11 +187,11 @@ function HeaderContent() {
                     type="button"
                     id="sign-up-btn"
                     onClick={() => openAuthModal({ mode: 'sign-up' })}
-                    className="px-4 py-2 text-sm font-medium bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 transition-colors"
+                    className="px-4 py-2 text-sm font-medium bg-accent text-accent-foreground rounded-lg hover:bg-accent/90 transition-colors shadow-md"
                   >
                     Sign up
                   </button>
-                </>
+                </div>
               )}
 
               {isLoaded && isSignedIn && (
@@ -167,13 +209,17 @@ function HeaderContent() {
               )}
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
 
       {/* ── ROW 2: Primary navigation links (desktop only) ── */}
-      <div className="nav-row-bottom">
+      <div className="nav-row-bottom bg-[#0a1628]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <nav className="hidden lg:flex items-center gap-0.5 h-11" aria-label="Main navigation">
+          <motion.nav
+            className="hidden lg:flex items-center gap-0.5"
+            style={{ height: navCategoryRowHeight }}
+            aria-label="Main navigation"
+          >
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = isItemActive(item.path);
@@ -188,13 +234,16 @@ function HeaderContent() {
                 </Link>
               );
             })}
-          </nav>
+          </motion.nav>
         </div>
       </div>
 
       {/* ── Mobile slide-down menu ── */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-[rgba(10,25,47,0.1)] py-3 space-y-1 bg-white/95 backdrop-blur-md">
+        <div
+          id="mobile-nav-panel"
+          className="lg:hidden absolute top-full inset-x-0 z-50 border-t border-white/10 py-3 space-y-1 bg-primary/95 backdrop-blur-md shadow-2xl max-h-[calc(100vh-var(--navbar-height))] overflow-y-auto overscroll-contain"
+        >
           <div className="max-w-7xl mx-auto px-4 sm:px-6">
             {/* Nav links */}
             {navItems.map((item) => {
@@ -207,8 +256,8 @@ function HeaderContent() {
                   onClick={() => setMobileMenuOpen(false)}
                   className={`flex items-center gap-3 px-4 py-3 rounded-lg no-underline transition-all ${
                     active
-                      ? "bg-primary text-white font-semibold"
-                      : "text-muted-foreground hover:bg-primary/8 hover:text-primary"
+                      ? "bg-accent text-accent-foreground font-semibold"
+                      : "text-primary-foreground/70 hover:bg-white/8 hover:text-accent"
                   }`}
                 >
                   <Icon className="w-5 h-5" />
@@ -248,11 +297,11 @@ function HeaderContent() {
 
             {/* Mobile Auth */}
             {isLoaded && !isSignedIn && (
-              <div className="pt-3 border-t border-[rgba(10,25,47,0.08)] mt-3 space-y-2 sm:hidden">
+              <div className="pt-3 border-t border-white/10 mt-3 space-y-2 sm:hidden">
                 <button
                   type="button"
                   onClick={() => { openAuthModal({ mode: 'sign-in' }); setMobileMenuOpen(false); }}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border text-foreground hover:bg-muted font-medium transition-colors"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-primary-foreground/25 text-primary-foreground/80 hover:bg-white/8 font-medium transition-colors"
                 >
                   <User className="w-4 h-4" />
                   Sign in
@@ -260,7 +309,7 @@ function HeaderContent() {
                 <button
                   type="button"
                   onClick={() => { openAuthModal({ mode: 'sign-up' }); setMobileMenuOpen(false); }}
-                  className="w-full px-4 py-3 rounded-lg bg-primary text-white hover:opacity-90 font-medium transition-all shadow-sm"
+                  className="w-full px-4 py-3 rounded-lg bg-accent text-accent-foreground hover:opacity-90 font-medium transition-all shadow-sm"
                 >
                   Sign up
                 </button>
@@ -293,6 +342,7 @@ function HeaderContent() {
           </div>
         </div>
       )}
+      </motion.div>
     </header>
   );
 }

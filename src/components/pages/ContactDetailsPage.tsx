@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
+import { FieldError, FormAlert, INVALID_FIELD } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
 import { ArrowRight, ArrowLeft, Info } from "lucide-react";
 import { formatCurrency } from "@/lib/mappers/listings";
@@ -43,14 +44,48 @@ export function ContactDetailsPage() {
   });
 
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /* Per-field messages, alongside the form-level banner this page already had.
+     The banner alone told you something was missing but not which thing. */
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const handleChange = (field: string, value: string | number) => {
     setForm((prev) => ({ ...prev, [field]: value }));
+    /* Clear a field's message as soon as the user edits it, so the form stops
+       scolding them while they are fixing it. */
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const REQUIRED_FIELDS: Record<string, string> = {
+    firstName: "First name is required",
+    lastName: "Last name is required",
+    email: "Email is required",
+    phone: "Phone number is required",
+    nationality: "Nationality is required",
+  };
+
+  const validate = () => {
+    const found: Record<string, string> = {};
+    for (const [field, message] of Object.entries(REQUIRED_FIELDS)) {
+      if (!String(form[field as keyof typeof form] ?? "").trim()) {
+        found[field] = message;
+      }
+    }
+    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
+      found.email = "Enter a valid email address";
+    }
+    setFieldErrors(found);
+    return found;
   };
 
   const handleContinue = () => {
-    if (!form.firstName || !form.lastName || !form.email || !form.phone || !form.nationality) {
-      setSubmitError("Please fill in all required fields including nationality.");
+    const found = validate();
+    if (Object.keys(found).length > 0) {
+      setSubmitError("Please correct the highlighted fields before continuing.");
       return;
     }
 
@@ -201,8 +236,9 @@ export function ContactDetailsPage() {
                   value={form.firstName}
                   onChange={(e) => handleChange("firstName", e.target.value)}
                   placeholder="As on passport"
-                  className="w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all"
+                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.firstName ? ` ${INVALID_FIELD}` : ""}`}
                 />
+                <FieldError message={fieldErrors.firstName} />
               </div>
               <div className="space-y-1.5">
                 <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider">
@@ -213,8 +249,9 @@ export function ContactDetailsPage() {
                   value={form.lastName}
                   onChange={(e) => handleChange("lastName", e.target.value)}
                   placeholder="As on passport"
-                  className="w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all"
+                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.lastName ? ` ${INVALID_FIELD}` : ""}`}
                 />
+                <FieldError message={fieldErrors.lastName} />
               </div>
             </div>
 
@@ -228,8 +265,9 @@ export function ContactDetailsPage() {
                   value={form.email}
                   onChange={(e) => handleChange("email", e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all"
+                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.email ? ` ${INVALID_FIELD}` : ""}`}
                 />
+                <FieldError message={fieldErrors.email} />
               </div>
               <div className="space-y-1.5">
                 <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider">
@@ -240,8 +278,9 @@ export function ContactDetailsPage() {
                   value={form.phone}
                   onChange={(e) => handleChange("phone", e.target.value)}
                   placeholder="+1 234 567 8900"
-                  className="w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all"
+                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.phone ? ` ${INVALID_FIELD}` : ""}`}
                 />
+                <FieldError message={fieldErrors.phone} />
               </div>
             </div>
 
@@ -255,8 +294,9 @@ export function ContactDetailsPage() {
                   value={form.nationality}
                   onChange={(e) => handleChange("nationality", e.target.value)}
                   placeholder="e.g., American, British"
-                  className="w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all"
+                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.nationality ? ` ${INVALID_FIELD}` : ""}`}
                 />
+                <FieldError message={fieldErrors.nationality} />
               </div>
               <div className="space-y-1.5">
                 <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider">
@@ -299,12 +339,7 @@ export function ContactDetailsPage() {
               />
             </div>
             
-            {submitError && (
-              <div className="flex items-start gap-2 bg-rose-50 text-rose-600 p-4 rounded-xl border border-rose-100 text-xs font-medium">
-                <Info className="w-4 h-4 shrink-0 mt-0.5" />
-                <p>{submitError}</p>
-              </div>
-            )}
+            <FormAlert message={submitError} />
             
             <div className="flex flex-col sm:flex-row gap-4 pt-4">
                <button

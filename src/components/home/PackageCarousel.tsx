@@ -50,7 +50,7 @@ export function PackageCarousel() {
 
   if (isLoading) {
     return (
-      <div className="bg-white rounded-xl h-[220px] flex items-center justify-center shadow-md">
+      <div className="bg-card rounded-xl h-[220px] flex items-center justify-center shadow-md">
         <Loader2 className="w-8 h-8 text-primary animate-spin" />
       </div>
     );

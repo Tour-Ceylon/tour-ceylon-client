@@ -16,7 +16,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { X, Minus, Plus, Locate, Maximize, Loader2 } from "lucide-react";
+import { X, Minus, Plus, Locate, Lock, Maximize, Loader2 } from "lucide-react";
 
 import { cn } from "@/components/ui/utils";
 
@@ -779,6 +779,9 @@ function MapControls({
 }: MapControlsProps) {
   const { map } = useMap();
   const [waitingForLocation, setWaitingForLocation] = useState(false);
+  /* A refused location permission used to go to console.error only, so the
+     spinner just stopped and nothing explained why. */
+  const [locationDenied, setLocationDenied] = useState(false);
 
   const handleZoomIn = useCallback(() => {
     map?.zoomTo(map.getZoom() + 1, { duration: 300 });
@@ -794,6 +797,7 @@ function MapControls({
 
   const handleLocate = useCallback(() => {
     setWaitingForLocation(true);
+    setLocationDenied(false);
     if ("geolocation" in navigator) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
@@ -811,6 +815,7 @@ function MapControls({
         },
         (error) => {
           console.error("Error getting location:", error);
+          setLocationDenied(error.code === error.PERMISSION_DENIED);
           setWaitingForLocation(false);
         },
       );
@@ -864,6 +869,19 @@ function MapControls({
             )}
           </ControlButton>
         </ControlGroup>
+      )}
+      {locationDenied && (
+        <div
+          role="alert"
+          className="max-w-[220px] rounded-xl border border-destructive/20 bg-destructive/10 px-3 py-2 text-[10px] font-black uppercase tracking-widest text-destructive shadow-sm"
+        >
+          <span className="flex items-center gap-1.5">
+            <Lock className="size-3.5 shrink-0" /> Location blocked
+          </span>
+          <span className="mt-1 block font-bold normal-case tracking-normal opacity-80">
+            Allow location access in your browser to use this.
+          </span>
+        </div>
       )}
       {showFullscreen && (
         <ControlGroup>

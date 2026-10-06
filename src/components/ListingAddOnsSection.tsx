@@ -29,8 +29,8 @@ function AddOnCard({
 }) {
   return (
     <div className="rounded-xl border border-border bg-white p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
+      <div className="flex items-start justify-between gap-3 min-w-0">
+        <div className="min-w-0">
           {label && (
             <span
               className="inline-flex rounded-full bg-muted px-2.5 py-1 text-muted-foreground"
@@ -39,12 +39,12 @@ function AddOnCard({
               {label}
             </span>
           )}
-          <p className={label ? "mt-2" : ""} style={{ fontSize: "0.9375rem", fontWeight: 500 }}>
+          <p className={label ? "mt-2 break-words" : "break-words"} style={{ fontSize: "0.9375rem", fontWeight: 500 }}>
             {addOn.name}
           </p>
           {addOn.description && (
             <p
-              className="mt-1 text-muted-foreground"
+              className="mt-1 text-muted-foreground break-words"
               style={{ fontSize: "0.8125rem", lineHeight: 1.6 }}
             >
               {addOn.description}
@@ -65,8 +65,8 @@ export function ListingAddOnsSection({
 }: ListingAddOnsSectionProps) {
   return (
     <div className="bg-white rounded-2xl border border-border p-6">
-      <div className="flex items-center gap-2 mb-4">
-        <Puzzle className="w-5 h-5 text-primary" />
+      <div className="flex items-center gap-2 mb-4 min-w-0">
+        <Puzzle className="w-5 h-5 shrink-0 text-primary" />
         <h2 style={{ fontSize: "1.125rem", fontWeight: 500 }}>Add-ons</h2>
       </div>
 
@@ -98,10 +98,10 @@ export function ListingAddOnsSection({
             {roomAddOns.map((group) => (
               <div key={group.roomId} className="rounded-xl bg-muted/40 p-4">
                 <p
-                  className="flex items-center gap-2 mb-3"
+                  className="flex items-center gap-2 mb-3 min-w-0 break-words"
                   style={{ fontSize: "0.875rem", fontWeight: 500 }}
                 >
-                  <BedDouble className="w-4 h-4 text-primary" />
+                  <BedDouble className="w-4 h-4 shrink-0 text-primary" />
                   {group.roomName}
                 </p>
                 <div className="grid gap-3 sm:grid-cols-2">

@@ -9,29 +9,152 @@
 
 :root {
   --font-size: 16px;
-  --background: #ffffff;
-  --foreground: #333333;
+
+  /* ── Layout metrics ─────────────────────────────────────────────
+     Single source of truth for anything that has to sit flush under
+     the sticky navbar. Never re-measure the navbar elsewhere — read
+     var(--navbar-height).
+
+     Navbar = .nav-row-top (h-28 / 112px) + .nav-row-bottom
+     (nav h-11 / 44px, which is `hidden lg:flex`, so it only
+     contributes at the lg breakpoint and up).
+
+     --navbar-height is the STATIC, at-rest total. It must never become
+     scroll-driven: the hero's scroll ruler is offset by it, so a live value
+     there would move the very element whose position produces the progress.
+     The live (shrinking) height is built in HeroScrollContext from the
+     *-expanded / *-collapsed pairs below. */
+  --navbar-height: 112px;
+
+  /* Scroll-driven navbar shrink endpoints. Below lg the collapsed values equal
+     the expanded ones, so the navbar does not shrink there — the category row is
+     `hidden lg:flex`, the specified 112->80 / 44->36 figures are the desktop
+     layout, and keeping mobile static also leaves the mobile slide-down menu
+     behaving exactly as it does today. */
+  --navbar-top-expanded: 112px;
+  --navbar-top-collapsed: 112px;
+  --navbar-cat-expanded: 0px;
+  --navbar-cat-collapsed: 0px;
+  /* How much the navbar loses in total. The hero track subtracts this so the
+     next section still lands exactly on the docked pill's bottom edge. */
+  --navbar-shrink: 0px;
+
+  /* WHERE A STICKY ELEMENT PINS so its top edge is flush against the navbar.
+     This is NOT --navbar-height, and the difference is the whole point.
+
+     --navbar-height is the constant FLOW height the <header> reserves (156px at
+     lg) — an invariant the hero depends on, since its scroll ruler is offset by
+     it. The PAINTED shell inside that header collapses to the two *-collapsed
+     rows below (116px at lg) as soon as you scroll. The header is sticky and
+     transparent beneath the painted shell, so reserving the larger number costs
+     nothing — but pinning to it leaves a 40px gap with the page sliding through
+     it, which is exactly the bug this variable exists to prevent.
+
+     Composed from the collapsed pair rather than restated as a number, so it
+     tracks them at every breakpoint: below lg the collapsed values equal the
+     expanded ones and the category row is 0, making this simply the navbar
+     height there. Anything that pins (in-page section navs, booking sidebars,
+     the homepage's pinned panes) sits far enough down the page that the navbar
+     has always finished collapsing by the time it sticks. */
+  --navbar-pinned-top: calc(
+    var(--navbar-top-collapsed) + var(--navbar-cat-collapsed)
+  );
+
+  /* WHERE AN ANCHORED SECTION STOPS: clear of the navbar AND of the detail
+     pages' in-page section nav pinned underneath it, which is ~53px of its own
+     (py-4 either side of a text-sm row, plus its bottom border). Used as
+     scroll-margin-top on every section those navs link to, so a jump leaves the
+     heading just below the bar rather than hidden behind it.
+
+     Derived from --navbar-pinned-top so it follows the navbar automatically;
+     the two were previously unrelated magic numbers, which is why the stays
+     page stopped 128px down and the packages page 224px down for the same
+     job. */
+  --navbar-pinned-anchor: calc(var(--navbar-pinned-top) + 4rem);
+
+  /* Hero scroll-track metrics (see ScrollHero.tsx).
+     Invariant: --hero-scroll-distance must stay larger than
+     --hero-image-height, otherwise the sticky pane unpins before the
+     collapse finishes. */
+  --hero-image-height: 34vh; /* image height at rest — stacked layout */
+  --hero-search-height: 264px; /* search pill height, stacked layout */
+  /* How far the pill sits OVER the image. Zero on phones: there the pill is a
+     full-width section below the hero rather than a card docked onto it, so
+     any overlap just clips the photograph. Restored at lg. */
+  --hero-search-overlap: 0px;
+  --hero-scroll-distance: 72vh; /* scroll room the collapse animation gets */
+
+  /* The pill's flow arithmetic, as tokens so it can differ by breakpoint —
+     inline styles cannot be scoped to a media query, but the variables they
+     read can.
+
+     At lg the pill is pinned OVER the hero, so it must consume no flow: the
+     track pulls back by the pill's docked height and the track's own height
+     gives the same amount back. On a phone the pill is an ordinary section
+     under the hero, so both are zero and the track simply starts after it. */
+  --hero-track-pullback: 0px;
+  /* The hero track's own height. On a phone it is exactly the image: there is
+     no collapse to scroll through (see useHeroCollapseEnabled), so reserving
+     --hero-scroll-distance would just park the search card a screen below the
+     photograph. */
+  --hero-track-height: var(--hero-image-height);
+
+  /* Pill size at the two ends of the collapse (desktop only — see the
+     .hero-pill-* rules below).
+
+     The compact width is the EXACT sum of the collapsed parts, so flex free
+     space is zero and the icons cannot drift apart:
+       2   (box border 1px x2 — border-box, so it counts against this width)
+     + 46  (row padding 23x2)
+     + 234 (3 fields x [29x2 padding + 20 icon])
+     + 2   (2 dividers x 1px)
+     + 34  (search button: 7x2 padding + 20 icon)
+     = 318px
+     If you change any padding in the lg block below, recompute this. */
+  --hero-pill-expanded-width: 64rem; /* matches max-w-5xl */
+  --hero-pill-compact-width: 318px;
+
+  /* Collapsed height. --hero-search-height above is the EXPANDED height and
+     doubles as the flow height the pill reserves (see .hero-pill-wrapper), so
+     the two must stay separate: the wrapper keeps reserving the expanded height
+     while the visible box shrinks to this. Below lg there is no collapse, so
+     this equals the stacked height. */
+  --hero-pill-compact-height: 264px;
+
+  /* Core palette */
+  --navy-dark: #0a1628;
+  --navy-medium: #1a2f4d;
+  --gold: #c9a961;
+  --gold-light: #d4af37;
+  --cream: #f5f1e8;
+  --forest-green: #2d5016;
+
+  /* Semantic tokens — Light mode */
+  --background: var(--cream);
+  --foreground: var(--navy-dark);
   --card: #ffffff;
-  --card-foreground: #333333;
+  --card-foreground: var(--navy-dark);
   --popover: #ffffff;
-  --popover-foreground: #333333;
-  --primary: #051f36;
+  --popover-foreground: var(--navy-dark);
+  --primary: var(--navy-dark);
   --primary-foreground: #ffffff;
-  --secondary: #f0f4f8;
-  --secondary-foreground: #0A192F;
-  --muted: #f1f5f9;
-  --muted-foreground: #64748b;
-  --accent: #e2e8f0;
-  --accent-foreground: #0A192F;
-  --destructive: #ef4444;
+  --secondary: var(--navy-medium);
+  --secondary-foreground: var(--cream);
+  --muted: #ede8dd;
+  --muted-foreground: #6b6257;
+  --accent: var(--gold);
+  --accent-foreground: var(--navy-dark);
+  --destructive: #d4183d;
   --destructive-foreground: #ffffff;
-  --border: #e2e8f0;
-  --input: transparent;
+  --border: #e0dacb;
+  --input: #e0dacb;
+  --ring: var(--gold);
+
   --input-background: #f8fafc;
   --switch-background: #cbd5e1;
   --font-weight-medium: 500;
   --font-weight-normal: 400;
-  --ring: #e5e7eb;
+
   --chart-1: oklch(0.646 0.222 41.116);
   --chart-2: oklch(0.6 0.118 184.704);
   --chart-3: oklch(0.398 0.07 227.392);
@@ -48,28 +171,204 @@
   --sidebar-ring: oklch(0.708 0 0);
 }
 
+/* At lg+ the second navbar row (primary nav links) becomes visible and the
+   search pill lays out as a single horizontal row. */
+@media (min-width: 1024px) {
+  :root {
+    --navbar-height: 156px;
+    --navbar-top-expanded: 112px;
+    --navbar-top-collapsed: 80px;
+    --navbar-cat-expanded: 44px;
+    --navbar-cat-collapsed: 36px;
+    --navbar-shrink: 40px; /* (112+44) - (80+36) */
+    --hero-image-height: 60vh;
+    --hero-scroll-distance: 110vh;
+    --hero-search-overlap: 44px;
+    --hero-search-height: 88px; /* expanded height = reserved flow height */
+    --hero-pill-compact-height: 58px; /* flat, docked pill */
+    --hero-track-pullback: calc(-1 * var(--hero-pill-compact-height));
+    --hero-track-height: calc(
+      var(--hero-scroll-distance) + var(--hero-pill-compact-height) -
+        var(--navbar-shrink)
+    );
+  }
+}
+
+/* ── Hero search pill: scroll-driven collapse to an icons-only pill ──────────
+   ScrollHero publishes --pill-expand on the pill root from a single scroll-linked
+   motion value: 1 = fully expanded, 0 = fully compact. Every rule below is a
+   linear blend on that one number, written as
+
+       calc(COMPACT + var(--pill-expand) * (EXPANDED - COMPACT))
+
+   so the whole pill contracts in lockstep with one value and reverses exactly.
+   The fallback of 1 is what renders before hydration.
+
+   These rules OWN padding, gap, width and height for the pill rather than
+   overriding Tailwind utilities, so there is no cascade-layer subtlety to
+   reason about. The base block applies at every width; the lg block replaces
+   the values with scroll-linked blends, because below lg the pill is a stacked
+   column where collapsing widths makes no sense.
+
+   At --pill-expand: 1 every lg value equals its base counterpart, so the
+   resting appearance is identical at and above the breakpoint. */
+
+/* Fixes the flow height the pill reserves. The visible box inside shrinks as it
+   collapses, but a sticky element occupies flow space equal to its height — if
+   that changed, everything below (including the scroll ruler that drives
+   progress) would drift upward as you scroll. */
+.hero-pill-wrapper {
+  /* Auto on phones: stacked, it is a normal section and sizing it to the
+     desktop reservation would either clip it or leave a gap. */
+  height: auto;
+}
+
+@media (min-width: 1024px) {
+  .hero-pill-wrapper {
+    height: var(--hero-search-height);
+  }
+}
+
+.hero-pill-box {
+  width: 100%;
+  max-width: var(--hero-pill-expanded-width);
+  margin-inline: auto;
+  /* Clips every child to the pill's rounded silhouette at every point in the
+     animation. Without it the search button's own rounded-full edge and its
+     drop shadow spill past the pill's curved cap mid-shrink, where the pill's
+     radius curves inward faster than the button's straight edge follows.
+     Safe for the sticky positioning: the sticky element is the wrapper ABOVE
+     this box, so making this box a scroll container cannot affect it. */
+  overflow: hidden;
+  /* The reference sits on a dark background; here the pill sits on cream, so it
+     needs a real drop shadow plus a hairline edge to read as floating. */
+  box-shadow:
+    0 12px 32px -10px rgba(10, 22, 40, 0.3),
+    0 3px 8px -2px rgba(10, 22, 40, 0.14);
+  border: 1px solid rgba(10, 22, 40, 0.06);
+}
+
+.hero-pill-row {
+  padding-inline: 1.5rem;
+  padding-block: 1.25rem;
+  gap: 1rem;
+}
+
+.hero-pill-field {
+  gap: 1rem;
+  /* THE FIX for the button being sliced mid-shrink.
+     These fields are flex items, so without this they get min-width: auto,
+     meaning they refuse to shrink below their own min-content width. That
+     min-content includes the label/input wrapper (clamped by its max-width),
+     so as the pill narrows the three fields stop shrinking, the row overflows
+     the box, and the search button — being last and shrink-0 — is the item
+     pushed past the right edge, where overflow: hidden slices it.
+     min-width: 0 lets the flex algorithm shrink them as far as needed; the
+     wrapper's own overflow: hidden makes the text clip cleanly as it goes. */
+  min-width: 0;
+}
+
+.hero-pill-btn {
+  padding-inline: 2rem;
+  gap: 0.5rem;
+  height: 3rem;
+}
+
+@media (min-width: 1024px) {
+  .hero-pill-box {
+    /* min() guards a viewport narrower than the expanded width, which would
+       otherwise overflow the page's horizontal padding. */
+    width: min(
+      100%,
+      calc(
+        var(--hero-pill-compact-width) + var(--pill-expand, 1) *
+          (var(--hero-pill-expanded-width) - var(--hero-pill-compact-width))
+      )
+    );
+    max-width: none;
+    /* 58px flat -> 88px expanded. Set on the box, not the inner row, so that
+       border-box sizing absorbs the 1px border — otherwise the rendered height
+       would be 2px more than --hero-pill-compact-height and the next section
+       would no longer land exactly on the docked pill's bottom edge. */
+    height: calc(
+      var(--hero-pill-compact-height) + var(--pill-expand, 1) *
+        (var(--hero-search-height) - var(--hero-pill-compact-height))
+    );
+  }
+
+  .hero-pill-row {
+    height: 100%;
+    padding-block: 0;
+    /* 23 -> 18px. This padding is the button's clearance from the pill's
+       rounded cap, and the cap is the tight spot: rounded-full makes the corner
+       radius half the pill height, whose curve cuts ~5-7px inward at the
+       button's top and bottom edges. Both ends are kept generous so the gap
+       never closes at any point mid-animation, not just at the endpoints. */
+    padding-inline: calc(23px - var(--pill-expand, 1) * 5px);
+    gap: 0;
+  }
+
+  /* 29px -> 24px side padding; the icon-to-text gap closes to 0. The compact end
+     is what sets the breathing room on either side of each icon and around the
+     dividers in the collapsed pill — it is the knob to turn to widen the
+     collapsed pill further, at 6px of total width per 1px here. */
+  .hero-pill-field {
+    padding-inline: calc(29px - var(--pill-expand, 1) * 5px);
+    gap: calc(var(--pill-expand, 1) * 1rem);
+  }
+
+  /* Collapsing max-width is what actually reclaims the space; overflow hidden
+     clips the text away instead of letting it reflow. */
+  .hero-pill-text {
+    max-width: calc(var(--pill-expand, 1) * 24rem);
+    overflow: hidden;
+  }
+
+  /* Shrinks with the pill so it stays proportionate to a 58px-tall bar. */
+  .hero-pill-divider {
+    height: calc(22px + var(--pill-expand, 1) * 18px);
+  }
+
+  /* Shrinks in step with the pill's height rather than staying near full size:
+     48px -> 34px, i.e. ~71% of expanded, matching the pill's own 88 -> 58px
+     (66%). Collapses to a 34px circle: 7x2 padding + 20px icon, 34px tall, so
+     the 20px icon is unchanged and simply sits in a tighter circle. */
+  .hero-pill-btn {
+    height: calc(34px + var(--pill-expand, 1) * 14px);
+    padding-inline: calc(7px + var(--pill-expand, 1) * 25px);
+    gap: calc(var(--pill-expand, 1) * 0.5rem);
+  }
+
+  .hero-pill-btn-label {
+    max-width: calc(var(--pill-expand, 1) * 6rem);
+    overflow: hidden;
+  }
+}
+
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.145 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.145 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.396 0.141 25.723);
-  --destructive-foreground: oklch(0.637 0.237 25.331);
-  --border: oklch(0.269 0 0);
-  --input: oklch(0.269 0 0);
-  --ring: oklch(0.439 0 0);
+  --background: var(--navy-dark);
+  --foreground: var(--cream);
+  --card: var(--navy-medium);
+  --card-foreground: var(--cream);
+  --popover: var(--navy-medium);
+  --popover-foreground: var(--cream);
+  --primary: var(--gold);
+  --primary-foreground: var(--navy-dark);
+  --secondary: var(--navy-medium);
+  --secondary-foreground: var(--cream);
+  --muted: var(--navy-medium);
+  --muted-foreground: #a8a296;
+  --accent: var(--gold-light);
+  --accent-foreground: var(--navy-dark);
+  --destructive: #d4183d;
+  --destructive-foreground: #ffffff;
+  --border: #2a3f5f;
+  --input: #2a3f5f;
+  --ring: var(--gold);
+
   --font-weight-medium: 500;
   --font-weight-normal: 400;
+
   --chart-1: oklch(0.488 0.243 264.376);
   --chart-2: oklch(0.696 0.17 162.48);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -134,6 +433,13 @@
   body {
     @apply bg-background text-foreground;
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
+
+    /* No sideways scroll at any width. `clip` rather than `hidden` on purpose:
+       `overflow-x: hidden` would turn body into a scroll container and break
+       every `position: sticky` on the site — the navbar, the detail pages'
+       section tabs and their booking sidebars all stick to the VIEWPORT. The
+       homepage root already used overflow-x-clip for the same reason. */
+    overflow-x: clip;
   }
 
   html {
@@ -144,28 +450,28 @@
     font-size: var(--text-2xl);
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
-    color: #0A192F;
+    color: var(--foreground);
   }
 
   h2 {
     font-size: var(--text-xl);
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
-    color: #0A192F;
+    color: var(--foreground);
   }
 
   h3 {
     font-size: var(--text-lg);
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
-    color: #0A192F;
+    color: var(--foreground);
   }
 
   h4 {
     font-size: var(--text-base);
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
-    color: #0A192F;
+    color: var(--foreground);
   }
 
   label {
@@ -204,10 +510,10 @@
 
 /* ── Two-Row Glassmorphism Navbar ── */
 .nav-glass {
-  background: rgba(255, 255, 255, 0.92);
+  background: var(--navy-dark);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  box-shadow: 0 2px 24px 0 rgba(10, 25, 47, 0.07);
+  box-shadow: 0 2px 24px 0 rgba(0, 0, 0, 0.3);
 }
 
 /* Row 1 — Brand + utility actions (Sign in/up, currency, Trip Planner) */
@@ -224,41 +530,51 @@
 .nav-logo-icon {
   width: 2.125rem;
   height: 2.125rem;
-  background-color: #0A192F;
+  background-color: var(--foreground);
   border-radius: 0.5rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 2px 8px rgba(10, 25, 47, 0.25);
+  box-shadow: 0 2px 8px rgba(10, 22, 40, 0.25);
 }
 
 /* Brand name */
 .nav-brand-name {
   font-size: 1.0625rem;
   font-weight: 700;
-  color: #0A192F;
+  color: var(--foreground);
   letter-spacing: -0.01em;
 }
 
-/* Shared utility pill button (language, currency, trip planner, saved) */
-.nav-util-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  padding: 0.375rem 0.75rem;
-  border-radius: 0.5rem;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  color: #4b5563;
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  transition: background-color 0.18s ease, color 0.18s ease;
-}
+/* Shared utility pill button (language, currency, trip planner, saved)
 
-.nav-util-btn:hover {
-  background-color: rgba(10, 25, 47, 0.06);
-  color: #0A192F;
+   IN @layer components ON PURPOSE. Unlayered CSS outranks anything in
+   Tailwind's `utilities` layer, so while this rule sat outside a layer its
+   `display: inline-flex` beat the `hidden md:flex` on the markup and these
+   buttons stayed on screen at 320px, squeezed off the right edge. Inside the
+   layer the utilities win again and the navbar collapses as intended. Any new
+   rule here that sets a property a utility might also set belongs in this
+   layer for the same reason. */
+@layer components {
+  .nav-util-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.375rem 0.75rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: rgba(245, 241, 232, 0.7);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: background-color 0.18s ease, color 0.18s ease;
+  }
+
+  .nav-util-btn:hover {
+    background-color: rgba(255, 255, 255, 0.08);
+    color: var(--gold);
+  }
 }
 
 /* Small badge for counts */
@@ -268,8 +584,8 @@
   right: 0;
   width: 1.125rem;
   height: 1.125rem;
-  background: #0A192F;
-  color: #ffffff;
+  background: var(--primary);
+  color: var(--primary-foreground);
   border-radius: 9999px;
   display: flex;
   align-items: center;
@@ -285,15 +601,16 @@
   border-radius: 0.5rem;
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #0A192F;
+  color: rgba(245, 241, 232, 0.8);
   background: transparent;
-  border: none;
+  border: 1px solid rgba(245, 241, 232, 0.25);
   cursor: pointer;
-  transition: background-color 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease;
 }
 
 .nav-auth-ghost:hover {
-  background-color: rgba(10, 25, 47, 0.05);
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(245, 241, 232, 0.4);
 }
 
 /* Solid "Sign up" button */
@@ -302,17 +619,17 @@
   border-radius: 0.5rem;
   font-size: 0.8125rem;
   font-weight: 600;
-  color: #ffffff;
-  background: #0A192F;
-  border: 1.5px solid #0A192F;
+  color: var(--navy-dark);
+  background: var(--gold);
+  border: 1.5px solid var(--gold);
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(10, 25, 47, 0.2);
+  box-shadow: 0 2px 8px rgba(201, 169, 97, 0.3);
   transition: opacity 0.18s ease, box-shadow 0.18s ease;
 }
 
 .nav-auth-solid:hover {
-  opacity: 0.88;
-  box-shadow: 0 4px 16px rgba(10, 25, 47, 0.28);
+  opacity: 0.9;
+  box-shadow: 0 4px 16px rgba(201, 169, 97, 0.4);
 }
 
 /* Bottom-row nav links */
@@ -324,29 +641,28 @@
   height: 100%;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #4b5563;
+  color: rgba(245, 241, 232, 0.7);
   text-decoration: none;
   border-bottom: 2.5px solid transparent;
   margin-bottom: -2px;
-  /* bleed over the row border */
   transition: color 0.18s ease, border-color 0.18s ease, background-color 0.18s ease;
   white-space: nowrap;
 }
 
 .nav-bottom-link:hover {
-  color: #0A192F;
-  background-color: rgba(10, 25, 47, 0.04);
-  border-bottom-color: rgba(10, 25, 47, 0.3);
+  color: var(--gold);
+  background-color: rgba(255, 255, 255, 0.05);
+  border-bottom-color: var(--gold);
 }
 
 .nav-bottom-link--active {
-  color: #0A192F;
+  color: var(--gold);
   font-weight: 700;
-  border-bottom-color: #0A192F;
+  border-bottom-color: var(--gold);
 }
 
 .nav-bottom-link--active:hover {
-  border-bottom-color: #0A192F;
+  border-bottom-color: var(--gold);
 }
 
 /* --- CTA Button: Lift, Scale & Glow on Hover --- */
@@ -355,8 +671,8 @@
   align-items: center;
   justify-content: center;
   gap: 0.5rem;
-  background-color: #0A192F;
-  color: #ffffff;
+  background-color: var(--foreground);
+  color: var(--primary-foreground);
   font-weight: 700;
   font-size: 1rem;
   padding: 0.75rem 1.75rem;
@@ -367,26 +683,26 @@
     transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
     box-shadow 0.22s ease,
     background-color 0.18s ease;
-  box-shadow: 0 2px 8px rgba(10, 25, 47, 0.18);
+  box-shadow: 0 2px 8px rgba(10, 22, 40, 0.18);
   will-change: transform;
 }
 
 .btn-cta:hover,
 .btn-cta:focus-visible {
   transform: translateY(-3px) scale(1.03);
-  box-shadow: 0 10px 32px rgba(10, 25, 47, 0.28);
-  background-color: #112240;
+  box-shadow: 0 10px 32px rgba(10, 22, 40, 0.28);
+  background-color: var(--secondary);
 }
 
 .btn-cta:active {
   transform: translateY(0) scale(0.98);
-  box-shadow: 0 2px 8px rgba(10, 25, 47, 0.18);
+  box-shadow: 0 2px 8px rgba(10, 22, 40, 0.18);
 }
 
 /* --- Card: Subtle border + glow on hover --- */
 .card-interactive {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--card);
+  border: 1px solid var(--border);
   border-radius: 12px;
   transition:
     box-shadow 0.28s ease,
@@ -396,8 +712,8 @@
 
 .card-interactive:hover,
 .card-interactive:focus-within {
-  box-shadow: 0 8px 40px rgba(10, 25, 47, 0.16), 0 1px 4px rgba(10, 25, 47, 0.06);
-  border-color: rgba(10, 25, 47, 0.18);
+  box-shadow: 0 8px 40px rgba(10, 22, 40, 0.16), 0 1px 4px rgba(10, 22, 40, 0.06);
+  border-color: rgba(10, 22, 40, 0.18);
   transform: translateY(-4px);
 }
 
@@ -428,7 +744,7 @@ button {
 }
 
 a:hover {
-  color: #0A192F;
+  color: var(--foreground);
 }
 
 /* Icon hover: inherit navy from parent link/button */
@@ -461,7 +777,7 @@ button:focus-visible svg {
 }
 
 .custom-dots li.slick-active div {
-  background-color: #0A192F !important;
+  background-color: var(--primary) !important;
   width: 20px !important;
   border-radius: 4px !important;
 }

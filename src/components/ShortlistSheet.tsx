@@ -24,6 +24,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { cn } from "@/components/ui/utils";
+import { EmptyState } from "@/components/states";
 
 interface ShortlistSheetProps {
   open: boolean;
@@ -77,21 +78,20 @@ export function ShortlistSheet({ open, onOpenChange }: ShortlistSheetProps) {
 
         <div className="flex-1 overflow-y-auto px-8 pb-20">
           {shortlist.length === 0 ? (
-            <div className="h-full flex flex-col items-center justify-center text-center space-y-4">
-              <div className="w-20 h-20 bg-muted/30 rounded-full flex items-center justify-center">
-                <Heart className="w-10 h-10 text-muted-foreground/30" />
-              </div>
-              <div>
-                <p className="font-black text-foreground">Your shortlist is empty</p>
-                <p className="text-xs text-muted-foreground mt-1 max-w-[200px]">Save items you like to compare later.</p>
-              </div>
-              <Button 
-                onClick={() => onOpenChange(false)}
-                className="rounded-xl font-black uppercase text-[10px] tracking-widest h-11 px-8"
-              >
-                Browse Stays
-              </Button>
-            </div>
+            <EmptyState
+              variant="inline"
+              icon={Heart}
+              title="Your shortlist is empty"
+              description="Save items you like to compare later."
+              actions={
+                <Button
+                  onClick={() => onOpenChange(false)}
+                  className="rounded-xl font-black uppercase text-[10px] tracking-widest h-11 px-8"
+                >
+                  Browse Stays
+                </Button>
+              }
+            />
           ) : (
             <div className="space-y-10 py-4">
               {categories.map((category) => (

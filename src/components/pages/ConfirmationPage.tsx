@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
-import { CheckCircle, Headphones } from "lucide-react";
+import { CheckCircle, Headphones, FileQuestion } from "lucide-react";
+import { EmptyState, SuccessState } from "@/components/states";
 
 export function ConfirmationPage() {
   const router = useRouter();
@@ -10,32 +11,34 @@ export function ConfirmationPage() {
 
   if (!bookingConfirmation) {
     return (
-      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 md:py-16 text-center">
-        <h1 style={{ fontSize: "1.75rem", fontWeight: 600 }}>No booking confirmation found</h1>
-        <p className="text-muted-foreground mt-2" style={{ fontSize: "0.9375rem" }}>
-          Complete checkout to create a booking.
-        </p>
-        <button
-          onClick={() => router.push("/")}
-          className="mt-6 px-6 py-3 rounded-xl bg-primary text-primary-foreground"
-        >
-          Go home
-        </button>
+      <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 md:py-16">
+        <EmptyState
+          icon={FileQuestion}
+          title="No booking confirmation found"
+          description="Complete checkout to create a booking."
+          actions={
+            <button
+              onClick={() => router.push("/")}
+              className="px-10 py-4 rounded-2xl bg-primary text-primary-foreground font-black uppercase tracking-widest shadow-xl shadow-primary/20 hover:bg-secondary transition-all active:scale-[0.98]"
+            >
+              Go home
+            </button>
+          }
+        />
       </div>
     );
   }
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 md:py-16">
-      <div className="text-center mb-10">
-        <div className="w-16 h-16 rounded-full bg-blue-100 flex items-center justify-center mx-auto mb-4">
-          <CheckCircle className="w-8 h-8 text-blue-600" />
-        </div>
-        <h1 style={{ fontSize: "1.75rem", fontWeight: 600 }}>Booking request received</h1>
-        <p className="text-muted-foreground mt-2" style={{ fontSize: "0.9375rem" }}>
-          Your booking request has been received. Our team will contact you shortly to confirm availability and next steps.
-        </p>
-        <div className="inline-block mt-4 px-4 py-2 bg-muted rounded-xl">
+      <div className="mb-10">
+        <SuccessState
+          variant="inline"
+          icon={CheckCircle}
+          title="Booking request received"
+          description="Our team will contact you shortly to confirm availability and next steps."
+        >
+        <div className="inline-block mt-6 px-4 py-2 bg-muted rounded-xl">
           <span className="text-muted-foreground" style={{ fontSize: "0.8125rem" }}>
             Inquiry reference:{" "}
           </span>
@@ -43,6 +46,7 @@ export function ConfirmationPage() {
             {bookingConfirmation.reference}
           </span>
         </div>
+        </SuccessState>
       </div>
 
       <div className="bg-white rounded-2xl border border-border p-6 mb-6">

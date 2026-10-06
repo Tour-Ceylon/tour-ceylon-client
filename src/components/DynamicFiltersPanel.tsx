@@ -140,7 +140,7 @@ export function DynamicFiltersPanel({
                         "flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl border-2 transition-all font-black text-[10px]",
                         filters.rating === star 
                           ? "bg-primary/5 border-primary text-primary" 
-                          : "bg-white border-border/50 hover:border-border text-muted-foreground shadow-xs"
+                          : "bg-card border-border/50 hover:border-border text-muted-foreground shadow-xs"
                       )}
                     >
                       <Star className={cn("w-3 h-3", filters.rating === star ? "fill-primary" : "fill-muted-foreground/40 text-muted-foreground/40")} />
@@ -218,7 +218,7 @@ export function DynamicFiltersPanel({
                             "flex flex-col items-center gap-2 p-3 rounded-2xl border-2 transition-all",
                             filters.wildlife.includes(item)
                                 ? "bg-primary/5 border-primary text-primary"
-                                : "bg-white border-border/50 text-muted-foreground"
+                                : "bg-card border-border/50 text-muted-foreground"
                         )}
                     >
                         <span className="text-xs font-black uppercase tracking-tighter">{item}</span>
@@ -250,7 +250,7 @@ export function DynamicFiltersPanel({
                         "flex items-center justify-between p-4 rounded-2xl border-2 cursor-pointer transition-all",
                         filters.vehicleTypes.includes(vehicle.name)
                             ? "bg-primary/5 border-primary shadow-lg shadow-primary/5"
-                            : "bg-white border-border/50 hover:border-border"
+                            : "bg-card border-border/50 hover:border-border"
                     )}
                   >
                     <div className="flex items-center gap-3">
@@ -310,7 +310,7 @@ export function DynamicFiltersPanel({
                                     "px-2 py-2 rounded-xl border-2 transition-all font-black text-[9px] uppercase tracking-tighter",
                                     filters.difficulty.includes(level)
                                         ? "bg-primary/5 border-primary text-primary"
-                                        : "bg-white border-border/50 text-muted-foreground"
+                                        : "bg-card border-border/50 text-muted-foreground"
                                 )}
                             >
                                 {level}

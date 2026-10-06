@@ -23,7 +23,7 @@ export function FeaturedPackages() {
   ];
 
   return (
-    <section id="packages" className="relative bg-white pt-32 pb-20 px-8">
+    <section id="packages" className="relative bg-background pt-32 pb-20 px-8">
       {/* Thin accent line at top */}
       <div className="absolute top-0 left-0 right-0 h-[1px] bg-primary/10" />
 
