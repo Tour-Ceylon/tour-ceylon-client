@@ -7,6 +7,7 @@ import { X, CheckCircle, Shield, ArrowRight } from "lucide-react";
 import { getAuthSyncErrorMessage, syncAuthenticatedUserWithRetry } from "@/lib/auth/auth-completion";
 import { finalizeClientSignIn, finalizeClientSignUp, getSafeRedirectTarget } from "@/lib/auth/clerk-flow";
 import { useTrip } from "@/context/TripContext";
+import { FormAlert } from "@/components/states";
 
 function getClerkErrorText(error: unknown): string {
   const clerkError = error as { errors?: Array<{ longMessage?: string; message?: string }> };
@@ -270,11 +271,7 @@ export function AuthModal() {
             )}
 
             {/* Error Message Alert */}
-            {errorMessage && (
-              <div className="mb-4 p-3 text-xs bg-rose-50 border border-rose-100 text-rose-600 rounded-xl font-semibold">
-                {errorMessage}
-              </div>
-            )}
+            <FormAlert message={errorMessage} className="mb-4" />
 
             {modalMode === 'sign-in' && (
               <div>

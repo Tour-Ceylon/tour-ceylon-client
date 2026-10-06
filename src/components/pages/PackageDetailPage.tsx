@@ -3,12 +3,22 @@
 import React, { useCallback, useEffect, useState, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { PackageInPageNav } from "@/components/packages/PackageInPageNav";
+import {
+  DetailHero,
+  DetailTopBar,
+  HERO_BADGE,
+  HERO_BADGE_GLASS,
+  HERO_BADGE_ROW,
+  HERO_META,
+  HERO_META_ICON,
+  HERO_SUBTITLE,
+  HERO_TITLE,
+} from "@/components/detail/DetailHero";
 import { useTrip } from "@/context/TripContext";
 import useEmblaCarousel from "embla-carousel-react";
 import * as Accordion from "@radix-ui/react-accordion";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import {
-  ArrowLeft,
   Calendar,
   Check,
   ChevronDown,
@@ -182,7 +192,12 @@ export function PackageDetailPage() {
     setTimeout(() => {
       const element = document.getElementById(dayId);
       if (element) {
-        const y = element.getBoundingClientRect().top + window.scrollY - 100; // offset for sticky header
+        /* Same rule as the in-page nav: take the stop position from the
+           element's own scroll-margin-top rather than a literal. The 100px
+           this replaces predated the navbar's collapsed height and left the
+           day tucked behind both the navbar and the section nav. */
+        const offset = parseFloat(getComputedStyle(element).scrollMarginTop) || 0;
+        const y = element.getBoundingClientRect().top + window.scrollY - offset;
         window.scrollTo({ top: y, behavior: "smooth" });
       }
     }, 50);
@@ -250,119 +265,112 @@ export function PackageDetailPage() {
   const hasMultiple = galleryImages.length > 1;
 
   return (
+    <div className="min-h-screen bg-background">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
-      <button
-        onClick={() => router.push("/packages")}
-        className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground mb-6"
-        style={{ fontSize: "0.875rem" }}
+      <DetailTopBar label="Back to packages" onClick={() => router.push("/packages")} />
+
+      {/* 1. HERO SECTION — the shared banner every detail page now uses. */}
+      <DetailHero
+        image={
+          <div className="overflow-hidden h-full" ref={emblaRef}>
+            <div className="flex h-full">
+              {galleryImages.map((img) => (
+                <div key={img.id} className="relative flex-none w-full h-full">
+                  <ImageWithFallback
+                    src={img.url}
+                    alt={img.alt}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        }
       >
-        <ArrowLeft className="w-4 h-4" /> Back to packages
-      </button>
-
-      {/* 1. HERO SECTION */}
-      <div className="relative mb-8 rounded-3xl overflow-hidden shadow-2xl">
-        <div className="overflow-hidden aspect-[21/9] bg-muted" ref={emblaRef}>
-          <div className="flex h-full">
-            {galleryImages.map((img) => (
-              <div key={img.id} className="relative flex-none w-full h-full">
-                <ImageWithFallback
-                  src={img.url}
-                  alt={img.alt}
-                  className="w-full h-full object-cover"
-                />
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
-        <div className="absolute bottom-8 left-8 right-8 pointer-events-none">
-          <div className="flex flex-wrap gap-2 mb-4">
-            <span className="px-3 py-1 rounded-full bg-primary text-primary-foreground font-semibold" style={{ fontSize: "0.75rem" }}>
-              {formatCategoryLabel(pkg.category)}
-            </span>
-            {pkg.tripStyle && (
-              <span className="px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-white font-medium" style={{ fontSize: "0.75rem" }}>
-                {pkg.tripStyle}
-              </span>
-            )}
-          </div>
-          <h1 className="text-white mb-2 leading-tight" style={{ fontSize: "clamp(1.75rem, 5vw, 3rem)", fontWeight: 700 }}>
-            {pkg.name}
-          </h1>
-          {pkg.summary && (
-             <p className="text-white/90 max-w-2xl mb-4 font-medium" style={{ fontSize: "clamp(0.9rem, 2vw, 1.1rem)" }}>
-               {pkg.summary}
-             </p>
+        <div className={HERO_BADGE_ROW}>
+          <span className={HERO_BADGE}>{formatCategoryLabel(pkg.category)}</span>
+          {pkg.tripStyle && (
+            <span className={HERO_BADGE_GLASS}>{pkg.tripStyle}</span>
           )}
-          <div className="flex flex-wrap items-center gap-6 text-white/80">
-            <span className="flex items-center gap-2">
-              <Calendar className="w-5 h-5 text-primary" /> 
-              <span className="font-bold">
-                {pkg.nights ? `${pkg.nights} Nights / ` : ""}{pkg.duration} Days
-              </span> 
-            </span>
-            <span className="flex items-center gap-2">
-              <Navigation className="w-5 h-5 text-primary" /> {pkg.route}
-            </span>
-          </div>
         </div>
+        <h1 className={HERO_TITLE}>{pkg.name}</h1>
+        {pkg.summary && <p className={`${HERO_SUBTITLE} mt-2`}>{pkg.summary}</p>}
+        <div className={`${HERO_META} mt-2 sm:mt-4`}>
+          <span className="flex items-center gap-2">
+            <Calendar className={HERO_META_ICON} />
+            <span className="font-bold min-w-0 break-words">
+              {pkg.nights ? `${pkg.nights} Nights / ` : ""}{pkg.duration} Days
+            </span>
+          </span>
+          <span className="flex items-start sm:items-center gap-2">
+            <Navigation className={`${HERO_META_ICON} mt-0.5 sm:mt-0`} />
+            <span className="min-w-0 break-words">{pkg.route}</span>
+          </span>
+        </div>
+      </DetailHero>
 
-        {hasMultiple && (
-          <>
-            <button onClick={scrollPrev} className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 backdrop-blur-md hover:bg-white/20 text-white flex items-center justify-center transition-all pointer-events-auto">
-              <ChevronLeft className="w-6 h-6" />
-            </button>
-            <button onClick={scrollNext} className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 backdrop-blur-md hover:bg-white/20 text-white flex items-center justify-center transition-all pointer-events-auto">
-              <ChevronRight className="w-6 h-6" />
-            </button>
-          </>
-        )}
-      </div>
-
-      <PackageInPageNav />
-
-      <div className="grid lg:grid-cols-3 gap-12 mt-6">
-        <div className="lg:col-span-2 space-y-12">
+      {/* Carousel controls. They used to float on the photo; moved below it so
+          they never sit on top of the overlaid title. */}
+      {hasMultiple && (
+        <div className="flex items-center justify-end gap-2 -mt-1 mb-6">
+          <button
+            onClick={scrollPrev}
+            aria-label="Previous photo"
+            className="w-10 h-10 rounded-full bg-card border border-border text-primary hover:bg-primary hover:text-primary-foreground flex items-center justify-center transition-all shadow-sm"
+          >
+            <ChevronLeft className="w-5 h-5" />
+          </button>
+          <button
+            onClick={scrollNext}
+            aria-label="Next photo"
+            className="w-10 h-10 rounded-full bg-card border border-border text-primary hover:bg-primary hover:text-primary-foreground flex items-center justify-center transition-all shadow-sm"
+          >
+            <ChevronRight className="w-5 h-5" />
+          </button>
+        </div>
+      )}
+      <div className="grid lg:grid-cols-3 gap-8 lg:gap-12 mt-6">
+        <div className="lg:col-span-2 min-w-0 space-y-12">
+          <PackageInPageNav />
           
           {/* 3. OVERVIEW */}
-          <div id="overview" className="scroll-mt-44 lg:scroll-mt-56">
-            <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-8">
-              <h2 className="text-2xl font-bold text-slate-900 mb-4">Overview</h2>
-              <p className="text-slate-600 leading-relaxed text-lg">{pkg.description}</p>
+          <div id="overview" className="scroll-mt-[var(--navbar-pinned-anchor)]">
+            <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-8">
+              <h2 className="text-2xl font-bold text-foreground mb-4">Overview</h2>
+              <p className="text-muted-foreground leading-relaxed text-lg">{pkg.description}</p>
             </div>
             
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex flex-col justify-center">
-                <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1">Duration</div>
-                <div className="text-sm font-semibold text-[#051f36]">{pkg.nights ? `${pkg.nights} Nights / ` : ""}{pkg.duration} Days</div>
+              <div className="bg-muted/40 p-4 rounded-xl border border-border/60 flex flex-col justify-center">
+                <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-1">Duration</div>
+                <div className="text-sm font-semibold text-primary break-words">{pkg.nights ? `${pkg.nights} Nights / ` : ""}{pkg.duration} Days</div>
               </div>
-              <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex flex-col justify-center">
-                <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1">Tour Type</div>
-                <div className="text-sm font-semibold text-[#051f36]">{formatCategoryLabel(pkg.category)}</div>
+              <div className="bg-muted/40 p-4 rounded-xl border border-border/60 flex flex-col justify-center">
+                <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-1">Tour Type</div>
+                <div className="text-sm font-semibold text-primary break-words">{formatCategoryLabel(pkg.category)}</div>
               </div>
               {pkg.tripStyle && (
-                <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex flex-col justify-center">
-                  <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1">Pace / Style</div>
-                  <div className="text-sm font-semibold text-[#051f36]">{pkg.tripStyle}</div>
+                <div className="bg-muted/40 p-4 rounded-xl border border-border/60 flex flex-col justify-center">
+                  <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-1">Pace / Style</div>
+                  <div className="text-sm font-semibold text-primary break-words">{pkg.tripStyle}</div>
                 </div>
               )}
               {pkg.quickFacts?.privateTour !== undefined && (
-                <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex flex-col justify-center">
-                  <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1">Group Size</div>
-                  <div className="text-sm font-semibold text-[#051f36]">{pkg.quickFacts.privateTour ? "Private Tour" : "Group Tour"}</div>
+                <div className="bg-muted/40 p-4 rounded-xl border border-border/60 flex flex-col justify-center">
+                  <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-1">Group Size</div>
+                  <div className="text-sm font-semibold text-primary break-words">{pkg.quickFacts.privateTour ? "Private Tour" : "Group Tour"}</div>
                 </div>
               )}
               {pkg.startLocation && (
-                <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex flex-col justify-center">
-                  <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1">Starts In</div>
-                  <div className="text-sm font-semibold text-[#051f36]">{pkg.startLocation}</div>
+                <div className="bg-muted/40 p-4 rounded-xl border border-border/60 flex flex-col justify-center">
+                  <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-1">Starts In</div>
+                  <div className="text-sm font-semibold text-primary break-words">{pkg.startLocation}</div>
                 </div>
               )}
               {pkg.endLocation && (
-                <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex flex-col justify-center">
-                  <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider mb-1">Ends In</div>
-                  <div className="text-sm font-semibold text-[#051f36]">{pkg.endLocation}</div>
+                <div className="bg-muted/40 p-4 rounded-xl border border-border/60 flex flex-col justify-center">
+                  <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-1">Ends In</div>
+                  <div className="text-sm font-semibold text-primary break-words">{pkg.endLocation}</div>
                 </div>
               )}
             </div>
@@ -370,18 +378,18 @@ export function PackageDetailPage() {
 
           {/* 4. ROUTE FLOW */}
           {pkg.destinations && pkg.destinations.length > 0 && (
-            <div id="route" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-border">
-              <h2 className="text-2xl font-bold text-slate-900 mb-8">Journey Route</h2>
+            <div id="route" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+              <h2 className="text-2xl font-bold text-foreground mb-8">Journey Route</h2>
               
               <div className="relative">
-                 <div className="absolute top-[20px] left-0 right-0 h-1 bg-[#051f36]/10 rounded-full hidden sm:block" />
-                 <div className="flex flex-col sm:flex-row gap-6 sm:gap-2 justify-between relative z-10">
+                 <div className="absolute top-[20px] left-0 right-0 h-1 bg-primary/10 rounded-full hidden sm:block" />
+                 <div className="flex flex-col sm:flex-row sm:flex-wrap gap-6 sm:gap-x-2 sm:gap-y-6 justify-between relative z-10">
                    {pkg.destinations.map((dest, i) => (
-                     <div key={i} className="flex sm:flex-col items-center gap-4 sm:gap-3 text-center group">
-                        <div className="w-10 h-10 rounded-full bg-white border-2 border-[#051f36] flex items-center justify-center font-bold text-[#051f36] shadow-sm group-hover:bg-[#051f36] group-hover:text-white transition-colors shrink-0">
+                     <div key={i} className="flex sm:flex-col items-center gap-4 sm:gap-3 text-center group min-w-0 sm:grow sm:basis-24">
+                        <div className="w-10 h-10 rounded-full bg-card border-2 border-primary flex items-center justify-center font-bold text-primary shadow-sm group-hover:bg-primary group-hover:text-primary-foreground transition-colors shrink-0">
                           {i + 1}
                         </div>
-                        <div className="text-sm font-bold text-slate-900">{dest.name}</div>
+                        <div className="text-sm font-bold text-foreground min-w-0 break-words">{dest.name}</div>
                      </div>
                    ))}
                  </div>
@@ -391,12 +399,12 @@ export function PackageDetailPage() {
 
           {/* 5. HIGHLIGHTS */}
           {pkg.highlights && pkg.highlights.length > 0 && (
-            <div className="bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-border">
-              <h2 className="text-2xl font-bold text-slate-900 mb-6">Package Highlights</h2>
+            <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+              <h2 className="text-2xl font-bold text-foreground mb-6">Package Highlights</h2>
               <ul className="grid sm:grid-cols-2 gap-y-4 gap-x-6">
                 {pkg.highlights.map((h, i) => (
-                  <li key={i} className="flex items-start gap-3 text-sm font-medium text-slate-700">
-                    <Check className="w-4 h-4 text-[#051f36] shrink-0 mt-0.5" />
+                  <li key={i} className="flex items-start gap-3 text-sm font-medium text-foreground/80 min-w-0 break-words">
+                    <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                     {h}
                   </li>
                 ))}
@@ -405,13 +413,13 @@ export function PackageDetailPage() {
           )}
 
           {/* 6. DETAILED ITINERARY */}
-          <div id="itinerary" className="scroll-mt-44 lg:scroll-mt-56">
-            <h2 className="text-2xl font-bold text-slate-900 mb-6">Detailed Itinerary</h2>
+          <div id="itinerary" className="scroll-mt-[var(--navbar-pinned-anchor)]">
+            <h2 className="text-2xl font-bold text-foreground mb-6">Detailed Itinerary</h2>
             
             {hasStructured ? (
               <>
                 {/* Horizontal Day Selector */}
-                <div className="flex overflow-x-auto pb-4 mb-6 gap-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
+                <div className="flex min-w-0 max-w-full overflow-x-auto pb-4 mb-6 gap-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
                   {structuredDays.map(day => {
                     const dayId = `day-${day.day}`;
                     const isActive = activeDay === dayId;
@@ -421,8 +429,8 @@ export function PackageDetailPage() {
                         onClick={() => handleDayClick(dayId)}
                         className={`shrink-0 h-10 px-5 rounded-full text-sm font-bold transition-all border ${
                           isActive 
-                            ? "bg-[#051f36] border-[#051f36] text-white shadow-sm" 
-                            : "bg-white border-border text-slate-500 hover:bg-slate-50"
+                            ? "bg-primary border-primary text-primary-foreground shadow-sm" 
+                            : "bg-card border-border text-muted-foreground hover:bg-muted/40"
                         }`}
                       >
                         Day {formatDayNumber(day.day)}
@@ -438,26 +446,26 @@ export function PackageDetailPage() {
                     const transSummary = getTransferSummary(day);
                     
                     return (
-                      <Accordion.Item key={day.day} value={dayId} id={dayId} className="bg-white rounded-3xl border border-border shadow-sm overflow-hidden scroll-mt-32 data-[state=open]:border-[#051f36]/40 transition-colors">
-                        <Accordion.Trigger className="w-full text-left px-5 py-5 sm:px-6 sm:py-6 group hover:bg-[#051f36]/[0.02] transition-colors focus:outline-none">
+                      <Accordion.Item key={day.day} value={dayId} id={dayId} className="bg-card rounded-3xl border border-border shadow-sm overflow-hidden scroll-mt-[var(--navbar-pinned-anchor)] data-[state=open]:border-primary/40 transition-colors">
+                        <Accordion.Trigger className="w-full text-left px-5 py-5 sm:px-6 sm:py-6 group hover:bg-primary/[0.02] transition-colors focus:outline-none">
                           <div className="flex items-start sm:items-center justify-between gap-4">
-                            <div className="flex flex-col sm:flex-row sm:items-center gap-4 w-full pr-2">
-                              <div className="w-12 h-12 rounded-full bg-[#051f36]/10 text-[#051f36] flex items-center justify-center font-bold shrink-0 group-data-[state=open]:bg-[#051f36] group-data-[state=open]:text-white transition-colors">
+                            <div className="flex flex-col sm:flex-row sm:items-center gap-4 w-full min-w-0 pr-2">
+                              <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0 group-data-[state=open]:bg-primary group-data-[state=open]:text-primary-foreground transition-colors">
                                 {formatDayNumber(day.day)}
                               </div>
-                              <div className="flex-1">
-                                <h3 className="text-lg font-bold text-slate-900 leading-tight group-hover:text-[#051f36] group-data-[state=open]:text-[#051f36] transition-colors mb-1.5">
+                              <div className="flex-1 min-w-0">
+                                <h3 className="text-lg font-bold text-foreground leading-tight break-words group-hover:text-primary group-data-[state=open]:text-primary transition-colors mb-1.5">
                                   {formatDayTitle(day.day, day.title)}
                                 </h3>
-                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground font-medium">
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground font-medium min-w-0 [&>*]:min-w-0 [&>*]:max-w-full">
                                   {day.destination && (
-                                    <span className="flex items-center gap-1.5"><MapPin className="w-3.5 h-3.5" /> {day.destination}</span>
+                                    <span className="flex items-center gap-1.5 min-w-0"><MapPin className="w-3.5 h-3.5 shrink-0" /> <span className="min-w-0 break-words">{day.destination}</span></span>
                                   )}
                                   {transSummary && (
-                                    <span className="flex items-center gap-1.5"><Car className="w-3.5 h-3.5" /> {transSummary}</span>
+                                    <span className="flex items-center gap-1.5 min-w-0"><Car className="w-3.5 h-3.5 shrink-0" /> <span className="min-w-0 break-words">{transSummary}</span></span>
                                   )}
                                   {accLabel && (
-                                    <span className="flex items-center gap-1.5 line-clamp-1"><BedDouble className="w-3.5 h-3.5 shrink-0" /> Overnight: {accLabel}</span>
+                                    <span className="flex items-center gap-1.5 min-w-0"><BedDouble className="w-3.5 h-3.5 shrink-0" /> <span className="min-w-0 truncate">Overnight: {accLabel}</span></span>
                                   )}
                                 </div>
                               </div>
@@ -471,8 +479,8 @@ export function PackageDetailPage() {
                             
                             {/* Route / Transfer explicitly */}
                             {transSummary && (
-                              <div className="mb-6 mt-4 flex items-center gap-2 text-primary font-bold text-sm">
-                                <Car className="w-4 h-4" /> Transfer: {transSummary}
+                              <div className="mb-6 mt-4 flex flex-wrap items-center gap-2 text-primary font-bold text-sm min-w-0 break-words">
+                                <Car className="w-4 h-4 shrink-0" /> Transfer: {transSummary}
                               </div>
                             )}
                             
@@ -496,19 +504,19 @@ export function PackageDetailPage() {
                                     <div className="w-10 h-10 rounded-2xl bg-secondary flex items-center justify-center shrink-0">
                                       <BlockIcon type={block.type} />
                                     </div>
-                                    <div className="flex-1">
-                                      <div className="flex flex-wrap items-center gap-2 mb-1">
-                                        <h4 className="font-bold text-foreground">{cleanBlockTitle(block.title)}</h4>
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex flex-wrap items-center gap-2 mb-1 min-w-0">
+                                        <h4 className="font-bold text-foreground min-w-0 break-words">{cleanBlockTitle(block.title)}</h4>
                                         {block.badges?.map(b => (
                                           <span key={b} className="px-2 py-0.5 bg-primary/10 text-primary text-[10px] font-bold rounded-full uppercase tracking-wider">{b}</span>
                                         ))}
                                       </div>
                                       {block.description && (
-                                        <p className="text-sm text-muted-foreground leading-relaxed">{block.description}</p>
+                                        <p className="text-sm text-muted-foreground leading-relaxed break-words">{block.description}</p>
                                       )}
                                       {(block.fromLabel || block.toLabel) && block.type !== 'transfer' && (
-                                        <div className="mt-2 text-xs font-bold text-primary flex items-center gap-2">
-                                          <Navigation className="w-3 h-3" />
+                                        <div className="mt-2 text-xs font-bold text-primary flex flex-wrap items-center gap-2 min-w-0 break-words">
+                                          <Navigation className="w-3 h-3 shrink-0" />
                                           {block.fromLabel} {block.toLabel ? `→ ${block.toLabel}` : ""}
                                           {block.durationMinutes && <span className="text-muted-foreground font-normal">({formatDuration(block.durationMinutes)})</span>}
                                         </div>
@@ -526,21 +534,21 @@ export function PackageDetailPage() {
                                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-1 sm:mt-0">
                                     <BedDouble className="w-5 h-5 text-primary" />
                                   </div>
-                                  <div className="flex-1">
+                                  <div className="flex-1 min-w-0">
                                     <p className="text-[10px] font-black text-primary uppercase tracking-widest mb-1">Overnight Stay</p>
-                                    <p className="font-bold text-foreground text-lg mb-1.5">
+                                    <p className="font-bold text-foreground text-lg mb-1.5 break-words">
                                       {day.accommodation.hotelName || "Accommodation TBC"}
                                     </p>
-                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground">
+                                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground min-w-0 [&>*]:min-w-0 [&>*]:max-w-full [&>*]:break-words">
                                       {day.accommodation.roomType && (
-                                        <span className="flex items-center gap-1.5"><Tag className="w-3.5 h-3.5"/> Room: <span className="font-medium text-foreground">{day.accommodation.roomType}</span></span>
+                                        <span className="flex items-center gap-1.5"><Tag className="w-3.5 h-3.5 shrink-0"/> Room: <span className="font-medium text-foreground">{day.accommodation.roomType}</span></span>
                                       )}
                                       {day.accommodation.mealBasis && (
-                                        <span className="flex items-center gap-1.5"><Utensils className="w-3.5 h-3.5"/> Meals: <span className="font-medium text-foreground">{day.accommodation.mealBasis}</span></span>
+                                        <span className="flex items-center gap-1.5"><Utensils className="w-3.5 h-3.5 shrink-0"/> Meals: <span className="font-medium text-foreground">{day.accommodation.mealBasis}</span></span>
                                       )}
                                     </div>
                                     {day.accommodation.note && (
-                                      <p className="text-sm text-muted-foreground mt-3 italic bg-white p-3 rounded-xl border border-border/50">{day.accommodation.note}</p>
+                                      <p className="text-sm text-muted-foreground mt-3 italic bg-card p-3 rounded-xl border border-border/50 break-words">{day.accommodation.note}</p>
                                     )}
                                   </div>
                                 </div>
@@ -573,16 +581,16 @@ export function PackageDetailPage() {
                 {pkg.itinerary.map((day) => {
                   const dayId = `day-${day.day}`;
                   return (
-                    <Accordion.Item key={day.day} value={dayId} id={dayId} className="bg-white rounded-3xl border border-border shadow-sm overflow-hidden scroll-mt-32 data-[state=open]:border-[#051f36]/40 transition-colors">
-                      <Accordion.Trigger className="flex items-center gap-4 w-full px-5 py-5 sm:px-6 sm:py-6 text-left hover:bg-[#051f36]/[0.02] transition-colors group">
-                        <div className="w-12 h-12 rounded-full bg-[#051f36]/10 text-[#051f36] flex items-center justify-center font-bold shrink-0 group-data-[state=open]:bg-[#051f36] group-data-[state=open]:text-white transition-colors">
+                    <Accordion.Item key={day.day} value={dayId} id={dayId} className="bg-card rounded-3xl border border-border shadow-sm overflow-hidden scroll-mt-[var(--navbar-pinned-anchor)] data-[state=open]:border-primary/40 transition-colors">
+                      <Accordion.Trigger className="flex items-center gap-4 w-full px-5 py-5 sm:px-6 sm:py-6 text-left hover:bg-primary/[0.02] transition-colors group">
+                        <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0 group-data-[state=open]:bg-primary group-data-[state=open]:text-primary-foreground transition-colors">
                           {formatDayNumber(day.day)}
                         </div>
-                        <div className="flex-1">
-                           <span className="font-bold text-lg leading-tight block mb-1">{formatDayTitle(day.day, day.title)}</span>
+                        <div className="flex-1 min-w-0">
+                           <span className="font-bold text-lg leading-tight block mb-1 break-words">{formatDayTitle(day.day, day.title)}</span>
                            <span className="text-sm text-muted-foreground line-clamp-1">{day.description}</span>
                         </div>
-                        <ChevronDown className="w-5 h-5 text-muted-foreground transition-transform duration-300 group-data-[state=open]:rotate-180" />
+                        <ChevronDown className="w-5 h-5 shrink-0 text-muted-foreground transition-transform duration-300 group-data-[state=open]:rotate-180" />
                       </Accordion.Trigger>
                       <Accordion.Content className="overflow-hidden data-[state=open]:animate-[accordion-down_200ms_ease-out] data-[state=closed]:animate-[accordion-up_200ms_ease-out]">
                         <div className="px-6 pb-6 pt-2 text-foreground/80 leading-relaxed">
@@ -598,20 +606,20 @@ export function PackageDetailPage() {
 
           {/* HOTELS INCLUDED */}
           {packageHotels.length > 0 && (
-            <div id="hotels" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-border mt-12 mb-12">
-              <h2 className="text-2xl font-bold text-slate-900 mb-6">Where You'll Stay</h2>
+            <div id="hotels" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mt-12 mb-12">
+              <h2 className="text-2xl font-bold text-foreground mb-6">Where You'll Stay</h2>
               <div className="grid sm:grid-cols-2 gap-4">
                 {packageHotels.map((hotel, i) => (
-                  <div key={i} className="flex gap-4 p-5 rounded-2xl border border-slate-200 bg-slate-50 hover:border-[#051f36]/30 transition-colors">
-                    <div className="w-12 h-12 rounded-full bg-[#051f36]/10 flex items-center justify-center shrink-0">
-                       <BedDouble className="w-5 h-5 text-[#051f36]" />
+                  <div key={i} className="flex gap-4 p-5 rounded-2xl border border-border bg-muted/40 hover:border-primary/30 transition-colors">
+                    <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                       <BedDouble className="w-5 h-5 text-primary" />
                     </div>
-                    <div>
-                      <h3 className="font-bold text-slate-900 mb-1.5 leading-tight">{hotel.hotelName || "Accommodation TBC"}</h3>
-                      <div className="space-y-1.5 text-xs font-semibold text-slate-600">
-                         {hotel.roomType && <div className="flex items-center gap-1.5"><Tag className="w-3.5 h-3.5" /> {hotel.roomType}</div>}
-                         {hotel.mealBasis && <div className="flex items-center gap-1.5"><Utensils className="w-3.5 h-3.5" /> {hotel.mealBasis}</div>}
-                         <div className="flex items-center gap-1.5"><Star className="w-3.5 h-3.5 text-amber-500" /> Comfort Level</div>
+                    <div className="min-w-0">
+                      <h3 className="font-bold text-foreground mb-1.5 leading-tight break-words">{hotel.hotelName || "Accommodation TBC"}</h3>
+                      <div className="space-y-1.5 text-xs font-semibold text-muted-foreground min-w-0">
+                         {hotel.roomType && <div className="flex items-center gap-1.5 min-w-0"><Tag className="w-3.5 h-3.5 shrink-0" /> <span className="min-w-0 break-words">{hotel.roomType}</span></div>}
+                         {hotel.mealBasis && <div className="flex items-center gap-1.5 min-w-0"><Utensils className="w-3.5 h-3.5 shrink-0" /> <span className="min-w-0 break-words">{hotel.mealBasis}</span></div>}
+                         <div className="flex items-center gap-1.5 min-w-0"><Star className="w-3.5 h-3.5 shrink-0 text-accent" /> Comfort Level</div>
                       </div>
                     </div>
                   </div>
@@ -621,98 +629,98 @@ export function PackageDetailPage() {
           )}
 
           {/* TRANSPORT INCLUDED */}
-          <div id="transport" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
-            <h2 className="text-2xl font-bold text-slate-900 mb-6">Transport Included</h2>
+          <div id="transport" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
+            <h2 className="text-2xl font-bold text-foreground mb-6">Transport Included</h2>
             <div className="grid sm:grid-cols-2 gap-4">
-               <div className="flex items-start gap-4 p-5 bg-slate-50 rounded-2xl border border-slate-100">
-                 <div className="w-10 h-10 rounded-full bg-[#051f36]/10 flex items-center justify-center shrink-0 mt-0.5">
-                   <Car className="w-5 h-5 text-[#051f36]" />
+               <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
+                 <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                   <Car className="w-5 h-5 text-primary" />
                  </div>
-                 <div>
-                   <div className="text-sm font-bold text-slate-900 mb-1">Private Vehicle</div>
-                   <div className="text-xs text-slate-500 font-medium leading-relaxed">Air-conditioned comfort throughout the entire journey.</div>
+                 <div className="min-w-0">
+                   <div className="text-sm font-bold text-foreground mb-1 break-words">Private Vehicle</div>
+                   <div className="text-xs text-muted-foreground font-medium leading-relaxed">Air-conditioned comfort throughout the entire journey.</div>
                  </div>
                </div>
-               <div className="flex items-start gap-4 p-5 bg-slate-50 rounded-2xl border border-slate-100">
-                 <div className="w-10 h-10 rounded-full bg-[#051f36]/10 flex items-center justify-center shrink-0 mt-0.5">
-                   <Users className="w-5 h-5 text-[#051f36]" />
+               <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
+                 <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                   <Users className="w-5 h-5 text-primary" />
                  </div>
-                 <div>
-                   <div className="text-sm font-bold text-slate-900 mb-1">Chauffeur Guide</div>
-                   <div className="text-xs text-slate-500 font-medium leading-relaxed">Professional, English-speaking dedicated guide.</div>
+                 <div className="min-w-0">
+                   <div className="text-sm font-bold text-foreground mb-1 break-words">Chauffeur Guide</div>
+                   <div className="text-xs text-muted-foreground font-medium leading-relaxed">Professional, English-speaking dedicated guide.</div>
                  </div>
                </div>
                {pkg.quickFacts?.airportTransferIncluded && (
-                 <div className="flex items-start gap-4 p-5 bg-slate-50 rounded-2xl border border-slate-100">
-                   <div className="w-10 h-10 rounded-full bg-[#051f36]/10 flex items-center justify-center shrink-0 mt-0.5">
-                     <Plane className="w-5 h-5 text-[#051f36]" />
+                 <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
+                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                     <Plane className="w-5 h-5 text-primary" />
                    </div>
-                   <div>
-                     <div className="text-sm font-bold text-slate-900 mb-1">Airport Transfers</div>
-                     <div className="text-xs text-slate-500 font-medium leading-relaxed">Pickup and drop-off directly at the airport.</div>
+                   <div className="min-w-0">
+                     <div className="text-sm font-bold text-foreground mb-1 break-words">Airport Transfers</div>
+                     <div className="text-xs text-muted-foreground font-medium leading-relaxed">Pickup and drop-off directly at the airport.</div>
                    </div>
                  </div>
                )}
-               <div className="flex items-start gap-4 p-5 bg-slate-50 rounded-2xl border border-slate-100">
-                 <div className="w-10 h-10 rounded-full bg-[#051f36]/10 flex items-center justify-center shrink-0 mt-0.5">
-                   <ShieldCheck className="w-5 h-5 text-[#051f36]" />
+               <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
+                 <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                   <ShieldCheck className="w-5 h-5 text-primary" />
                  </div>
-                 <div>
-                   <div className="text-sm font-bold text-slate-900 mb-1">All Transport Costs</div>
-                   <div className="text-xs text-slate-500 font-medium leading-relaxed">Fuel, parking, highway tolls are fully covered.</div>
+                 <div className="min-w-0">
+                   <div className="text-sm font-bold text-foreground mb-1 break-words">All Transport Costs</div>
+                   <div className="text-xs text-muted-foreground font-medium leading-relaxed">Fuel, parking, highway tolls are fully covered.</div>
                  </div>
                </div>
             </div>
           </div>
 
           {/* 7. INCLUDED / EXCLUDED */}
-          <div id="inclusions" className="scroll-mt-44 lg:scroll-mt-56 grid md:grid-cols-2 gap-6 bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
+          <div id="inclusions" className="scroll-mt-[var(--navbar-pinned-anchor)] grid md:grid-cols-2 gap-6 bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
             <div>
-              <h3 className="text-slate-900 font-bold text-lg mb-6 flex items-center gap-2">
-                <Check className="w-5 h-5 text-emerald-600" /> What's Included
+              <h3 className="text-foreground font-bold text-lg mb-6 flex items-center gap-2">
+                <Check className="w-5 h-5 text-[color:var(--forest-green)]" /> What's Included
               </h3>
               <ul className="space-y-3">
                 {pkg.includes.map((item, i) => (
-                  <li key={i} className="flex items-start gap-3 text-slate-700 text-sm font-medium">
-                    <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" /> {item}
+                  <li key={i} className="flex items-start gap-3 text-foreground/80 text-sm font-medium min-w-0 break-words">
+                    <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[var(--forest-green)] shrink-0" /> {item}
                   </li>
                 ))}
               </ul>
             </div>
             <div>
-              <h3 className="text-slate-900 font-bold text-lg mb-6 flex items-center gap-2">
-                <X className="w-5 h-5 text-rose-500" /> What's Excluded
+              <h3 className="text-foreground font-bold text-lg mb-6 flex items-center gap-2">
+                <X className="w-5 h-5 text-destructive" /> What's Excluded
               </h3>
               <ul className="space-y-3">
                 {pkg.exclusions?.length > 0 ? (
                   pkg.exclusions.map((item, i) => (
-                    <li key={i} className="flex items-start gap-3 text-slate-700 text-sm font-medium">
-                      <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-rose-400 shrink-0" /> {item}
+                    <li key={i} className="flex items-start gap-3 text-foreground/80 text-sm font-medium min-w-0 break-words">
+                      <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-destructive shrink-0" /> {item}
                     </li>
                   ))
                 ) : (
-                  <li className="text-slate-500 text-sm font-medium italic">No exclusions specified</li>
+                  <li className="text-muted-foreground text-sm font-medium italic">No exclusions specified</li>
                 )}
               </ul>
             </div>
           </div>
 
           {/* REVIEWS SECTION */}
-          <div id="reviews" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
+          <div id="reviews" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4">
-              <h2 className="text-2xl font-bold text-slate-900">Traveler Reviews</h2>
-              <div className="flex items-center gap-4">
-                <div className="flex flex-col text-right">
-                  <span className="text-sm font-bold text-[#051f36]">Excellent</span>
-                  <span className="text-xs text-slate-500 font-medium">24 verified reviews</span>
+              <h2 className="text-2xl font-bold text-foreground">Traveler Reviews</h2>
+              <div className="flex items-center gap-4 min-w-0">
+                <div className="flex flex-col text-right min-w-0">
+                  <span className="text-sm font-bold text-primary">Excellent</span>
+                  <span className="text-xs text-muted-foreground font-medium">24 verified reviews</span>
                 </div>
-                <div className="bg-[#051f36] text-white w-12 h-12 flex items-center justify-center rounded-xl text-xl font-extrabold shadow-md">
+                <div className="bg-primary text-primary-foreground w-12 h-12 shrink-0 flex items-center justify-center rounded-xl text-xl font-extrabold shadow-md">
                   4.9
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-y-6 gap-x-8 mb-8 pb-8 border-b border-slate-100">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-y-6 gap-x-4 sm:gap-x-8 mb-8 pb-8 border-b border-border/60">
               {[
                 { label: "Itinerary", score: 4.9 },
                 { label: "Guide", score: 5.0 },
@@ -720,13 +728,13 @@ export function PackageDetailPage() {
                 { label: "Value", score: 4.7 }
               ].map((metric) => (
                 <div key={metric.label}>
-                  <div className="flex justify-between text-sm font-bold text-slate-700 mb-2">
+                  <div className="flex justify-between gap-2 text-sm font-bold text-foreground/80 mb-2">
                     <span>{metric.label}</span>
                     <span>{metric.score.toFixed(1)}</span>
                   </div>
-                  <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                  <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#051f36] rounded-full"
+                      className="h-full bg-primary rounded-full"
                       style={{ width: `${(metric.score / 5) * 100}%` }}
                     />
                   </div>
@@ -739,16 +747,16 @@ export function PackageDetailPage() {
                 { author: "Sarah M.", category: "Couples Tour", quote: "Absolutely incredible experience. The guide was knowledgeable and the hotels were fantastic." },
                 { author: "David & Emma", category: "Family Vacation", quote: "Perfectly organized from start to finish. Sri Lanka is beautiful and this tour covered all the best spots." }
               ].map((review, i) => (
-                <div key={i} className="p-6 rounded-2xl border border-slate-200 bg-slate-50 relative overflow-hidden group hover:border-[#051f36]/20 transition-all">
+                <div key={i} className="p-6 rounded-2xl border border-border bg-muted/40 relative overflow-hidden group hover:border-primary/20 transition-all">
                   <div className="flex items-center gap-1 mb-3">
                     {[...Array(5)].map((_, j) => (
-                      <Star key={j} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                      <Star key={j} className="w-3.5 h-3.5 fill-accent text-accent" />
                     ))}
                   </div>
-                  <p className="text-sm text-slate-700 font-medium italic mb-4 leading-relaxed">"{review.quote}"</p>
-                  <div className="flex items-center justify-between">
-                    <div className="text-xs font-bold text-slate-900">— {review.author}</div>
-                    <div className="text-[10px] uppercase font-bold text-slate-500 tracking-wider">{review.category}</div>
+                  <p className="text-sm text-foreground/80 font-medium italic mb-4 leading-relaxed">"{review.quote}"</p>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-xs font-bold text-foreground min-w-0 break-words">— {review.author}</div>
+                    <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">{review.category}</div>
                   </div>
                 </div>
               ))}
@@ -756,8 +764,8 @@ export function PackageDetailPage() {
           </div>
 
           {/* FAQ SECTION */}
-          <div id="faq" className="scroll-mt-44 lg:scroll-mt-56 bg-white rounded-3xl p-6 md:p-8 shadow-sm border border-border">
-            <h2 className="text-2xl font-bold text-slate-900 mb-6">Frequently Asked Questions</h2>
+          <div id="faq" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+            <h2 className="text-2xl font-bold text-foreground mb-6">Frequently Asked Questions</h2>
             <Accordion.Root type="single" collapsible className="space-y-4">
               {[
                 { q: "Is airport pickup included?", a: "Yes, airport pickup and drop-off are fully included in all our packages." },
@@ -766,13 +774,13 @@ export function PackageDetailPage() {
                 { q: "Are hotels and meals included?", a: "Accommodation is included as per the itinerary. Breakfast is included at all hotels, and you can request to add half-board (dinner) during the quote process." },
                 { q: "What is the booking process?", a: "Once you submit your booking request, our team will confirm availability and send you a secure payment link to finalize your reservation." }
               ].map((faq, i) => (
-                <Accordion.Item key={i} value={`faq-${i}`} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
-                  <Accordion.Trigger className="w-full flex items-center justify-between p-5 text-left font-bold text-slate-900 hover:text-[#051f36] transition-colors group focus:outline-none">
-                    {faq.q}
-                    <ChevronDown className="w-5 h-5 text-slate-400 group-data-[state=open]:rotate-180 transition-transform shrink-0 ml-4" />
+                <Accordion.Item key={i} value={`faq-${i}`} className="bg-card rounded-2xl border border-border overflow-hidden shadow-sm">
+                  <Accordion.Trigger className="w-full flex items-center justify-between gap-2 p-5 text-left font-bold text-foreground hover:text-primary transition-colors group focus:outline-none">
+                    <span className="min-w-0 break-words">{faq.q}</span>
+                    <ChevronDown className="w-5 h-5 text-muted-foreground/70 group-data-[state=open]:rotate-180 transition-transform shrink-0" />
                   </Accordion.Trigger>
                   <Accordion.Content className="overflow-hidden data-[state=open]:animate-[accordion-down_200ms_ease-out] data-[state=closed]:animate-[accordion-up_200ms_ease-out]">
-                    <div className="px-5 pb-5 pt-1 text-sm text-slate-600 font-medium leading-relaxed">
+                    <div className="px-5 pb-5 pt-1 text-sm text-muted-foreground font-medium leading-relaxed">
                       {faq.a}
                     </div>
                   </Accordion.Content>
@@ -784,31 +792,31 @@ export function PackageDetailPage() {
         </div>
 
         {/* 8. SIDEBAR - STICKY BOOKING CARD */}
-        <div className="space-y-6">
-          <div className="sticky top-24 space-y-6">
-            <div className="bg-white rounded-[32px] border border-border p-8 shadow-xl relative overflow-hidden">
+        <div className="min-w-0 space-y-6">
+          <div className="lg:sticky lg:top-[calc(var(--navbar-pinned-top)_+_1.5rem)] space-y-6">
+            <div className="bg-card rounded-3xl border border-border p-6 shadow-xl shadow-primary/10 relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 pointer-events-none" />
               
               <div className="mb-6">
                 <span className="text-muted-foreground font-bold text-xs uppercase tracking-widest">Starts from</span>
-                <div className="flex items-baseline gap-1 mt-1">
-                  <span className="text-4xl font-black text-primary">{formatPrice(pkg.basePrice)}</span>
+                <div className="flex flex-wrap items-baseline gap-x-1 gap-y-0 mt-1 min-w-0">
+                  <span className="text-3xl sm:text-4xl font-black text-primary min-w-0 break-words">{formatPrice(pkg.basePrice)}</span>
                   <span className="text-muted-foreground font-medium">/ person</span>
                 </div>
               </div>
 
               <div className="space-y-4 mb-8 pt-6 border-t border-border">
-                <div className="flex justify-between items-center text-sm">
-                  <span className="text-muted-foreground font-bold uppercase tracking-tighter text-[10px]">Duration</span>
-                  <span className="font-bold">{pkg.duration} Days {pkg.nights ? `/ ${pkg.nights} Nights` : ""}</span>
+                <div className="flex justify-between items-center gap-3 text-sm">
+                  <span className="text-muted-foreground font-bold uppercase tracking-tighter text-[10px] shrink-0">Duration</span>
+                  <span className="font-bold min-w-0 text-right break-words">{pkg.duration} Days {pkg.nights ? `/ ${pkg.nights} Nights` : ""}</span>
                 </div>
-                <div className="flex justify-between items-center text-sm">
-                  <span className="text-muted-foreground font-bold uppercase tracking-tighter text-[10px]">Trip Style</span>
-                  <span className="font-bold">{pkg.tripStyle || "Standard"}</span>
+                <div className="flex justify-between items-center gap-3 text-sm">
+                  <span className="text-muted-foreground font-bold uppercase tracking-tighter text-[10px] shrink-0">Trip Style</span>
+                  <span className="font-bold min-w-0 text-right break-words">{pkg.tripStyle || "Standard"}</span>
                 </div>
-                <div className="flex justify-between items-center text-sm">
-                  <span className="text-muted-foreground font-bold uppercase tracking-tighter text-[10px]">Category</span>
-                  <span className="font-bold">{formatCategoryLabel(pkg.category)}</span>
+                <div className="flex justify-between items-center gap-3 text-sm">
+                  <span className="text-muted-foreground font-bold uppercase tracking-tighter text-[10px] shrink-0">Category</span>
+                  <span className="font-bold min-w-0 text-right break-words">{formatCategoryLabel(pkg.category)}</span>
                 </div>
               </div>
 
@@ -826,7 +834,7 @@ export function PackageDetailPage() {
                     });
                     router.push("/booking/contact?type=package");
                   }}
-                  className="w-full h-14 flex items-center justify-center gap-3 bg-[#051f36] text-white rounded-2xl font-bold hover:bg-[#0a2f4c] hover:shadow-lg hover:shadow-[#051f36]/20 transition-all active:scale-[0.98]"
+                  className="w-full min-h-14 h-auto py-3 rounded-2xl flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all active:scale-[0.98] shadow-xl shadow-primary/20 bg-primary text-primary-foreground hover:bg-secondary"
                 >
                   <Navigation className="w-5 h-5" /> Book It Now
                 </button>
@@ -834,19 +842,20 @@ export function PackageDetailPage() {
                   onClick={() => {
                     router.push("/booking/contact?type=package_quote");
                   }}
-                  className="w-full h-14 flex items-center justify-center gap-3 border-2 border-[#051f36] text-[#051f36] rounded-2xl font-bold hover:bg-[#051f36] hover:text-white transition-all"
+                  className="w-full min-h-14 h-auto py-3 rounded-2xl flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all active:scale-[0.98] border-2 border-primary text-primary hover:bg-primary hover:text-primary-foreground"
                 >
                   <MessageCircle className="w-5 h-5" /> Get Custom Quote
                 </button>
               </div>
 
-              <div className="mt-6 flex items-center gap-2 justify-center text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" /> Secure booking via Tour Ceylon
+              <div className="mt-6 flex flex-wrap items-center gap-2 justify-center text-center text-[10px] font-bold text-muted-foreground uppercase tracking-wider sm:tracking-widest">
+                <ShieldCheck className="w-4 h-4 text-[color:var(--forest-green)]" /> Secure booking via Tour Ceylon
               </div>
             </div>
           </div>
         </div>
       </div>
+    </div>
     </div>
   );
 }

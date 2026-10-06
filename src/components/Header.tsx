@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   Heart, Globe, DollarSign, User, Compass, LogOut,
-  Home, Navigation, Star, Car, X, ChevronDown, Briefcase, Package
+  Home, Navigation, Star, Car, X, Menu, ChevronDown, Briefcase, Package
 } from "lucide-react";
 import { useTrip } from "@/context/TripContext";
 import { useUser, UserButton, useClerk } from '@clerk/nextjs';
@@ -72,7 +72,7 @@ function HeaderContent() {
           shifts as it shrinks — which is what keeps the hero's scroll ruler (and
           therefore this very value) stable. */}
       <motion.div
-        className="nav-glass pointer-events-auto"
+        className="nav-glass pointer-events-auto relative"
         style={{ height: navLiveHeight }}
       >
       {/* ── ROW 1: Brand + Utility actions ── */}
@@ -151,6 +151,22 @@ function HeaderContent() {
             {/* Notifications */}
             <NotificationBell />
 
+            {/* Hamburger — the only way into the panel below lg. */}
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-nav-panel"
+              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+              className="lg:hidden size-11 -mr-1 shrink-0 flex items-center justify-center rounded-xl text-primary-foreground/80 hover:text-accent hover:bg-white/8 transition-colors"
+            >
+              {mobileMenuOpen ? (
+                <X className="w-5 h-5" />
+              ) : (
+                <Menu className="w-5 h-5" />
+              )}
+            </button>
+
             {/* Auth - Always show buttons for debugging */}
             <div className="flex items-center gap-1.5 ml-2">
               {!isLoaded && (
@@ -158,7 +174,7 @@ function HeaderContent() {
               )}
               
               {isLoaded && !isSignedIn && (
-                <>
+                <div className="hidden sm:flex items-center gap-1.5">
                   <button
                     type="button"
                     id="sign-in-btn"
@@ -175,7 +191,7 @@ function HeaderContent() {
                   >
                     Sign up
                   </button>
-                </>
+                </div>
               )}
 
               {isLoaded && isSignedIn && (
@@ -224,7 +240,10 @@ function HeaderContent() {
 
       {/* ── Mobile slide-down menu ── */}
       {mobileMenuOpen && (
-        <div className="lg:hidden border-t border-white/10 py-3 space-y-1 bg-primary/95 backdrop-blur-md">
+        <div
+          id="mobile-nav-panel"
+          className="lg:hidden absolute top-full inset-x-0 z-50 border-t border-white/10 py-3 space-y-1 bg-primary/95 backdrop-blur-md shadow-2xl max-h-[calc(100vh-var(--navbar-height))] overflow-y-auto overscroll-contain"
+        >
           <div className="max-w-7xl mx-auto px-4 sm:px-6">
             {/* Nav links */}
             {navItems.map((item) => {

@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
+import { EmptyState } from "@/components/states";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { cn } from "@/components/ui/utils";
 import { Stepper } from "@/components/Stepper";
@@ -71,21 +72,19 @@ export function TripCartPage() {
       </p>
 
       {cart.length === 0 ? (
-        <div className="text-center py-32 bg-white rounded-[3rem] border-2 border-dashed border-border/60">
-          <div className="bg-primary/5 size-20 rounded-full flex items-center justify-center mx-auto mb-6">
-            <Briefcase className="w-10 h-10 text-primary" />
-          </div>
-          <h2 className="text-2xl font-black text-foreground mb-3 tracking-tight">Your itinerary is waiting to be built</h2>
-          <p className="text-muted-foreground max-w-xs mx-auto mb-10 font-bold uppercase text-[10px] tracking-widest opacity-70">
-            Browse stays, experiences, and more to start planning your perfect journey.
-          </p>
-          <button
-            onClick={() => router.push("/browse")}
-            className="px-10 py-4 rounded-2xl bg-primary text-primary-foreground font-black uppercase tracking-widest shadow-xl shadow-primary/20"
-          >
-            Explore Sri Lanka
-          </button>
-        </div>
+        <EmptyState
+          icon={Briefcase}
+          title="Your itinerary is waiting to be built"
+          description="Browse stays, experiences, and more to start planning your perfect journey."
+          actions={
+            <button
+              onClick={() => router.push("/browse")}
+              className="px-10 py-4 rounded-2xl bg-primary text-primary-foreground font-black uppercase tracking-widest shadow-xl shadow-primary/20 hover:bg-secondary transition-all active:scale-[0.98]"
+            >
+              Explore Sri Lanka
+            </button>
+          }
+        />
       ) : (
         <div className="grid lg:grid-cols-3 gap-8">
           {/* Left: Items */}

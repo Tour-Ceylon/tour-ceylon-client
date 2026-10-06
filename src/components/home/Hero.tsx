@@ -10,7 +10,7 @@ export function Hero() {
   return (
     <section id="hero-section" className="relative pt-20 pb-32 overflow-hidden bg-primary">
       <InteractiveHeroBackground />
-      <div className="max-w-[1440px] mx-auto px-8 relative z-10">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <div className="grid grid-cols-12 gap-6 lg:gap-8 items-stretch mb-16">
           {/* Left: Header Block (No Card Background) */}
           <div className="col-span-12 lg:col-span-8 text-left flex flex-col justify-center py-4 lg:pr-8">

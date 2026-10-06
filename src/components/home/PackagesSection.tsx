@@ -55,7 +55,7 @@ export function PackagesSection() {
        reveal ends at full-bleed, and it cannot get there from inside a padded,
        max-width container. Everything else stays in the 1440px column. */
     <section id="packages" className="py-20 bg-background">
-      <div className="max-w-[1440px] mx-auto px-8">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
         <Reveal className="text-center mb-14">
           <p className="text-xs uppercase tracking-[0.2em] text-accent mb-3 font-bold">Discover</p>
           <div className="w-12 h-[2px] bg-accent mx-auto mb-6"></div>
@@ -69,7 +69,7 @@ export function PackagesSection() {
       </div>
 
       {isLoading ? (
-        <div className="max-w-[1440px] mx-auto px-8">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="mb-16 flex min-h-[400px] flex-col items-center justify-center py-20">
             <Loader2 className="w-10 h-10 text-primary animate-spin mb-4" />
             <p className="text-muted-foreground animate-pulse">Loading amazing tours...</p>
@@ -82,7 +82,7 @@ export function PackagesSection() {
           <FeaturedShowcase packages={packages} />
         </ShowcaseReveal>
       ) : (
-        <div className="max-w-[1440px] mx-auto px-8">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
           <div className="mb-16 rounded-2xl border-2 border-dashed border-primary/10 bg-card py-20 text-center">
             <p className="text-muted-foreground mb-4">No packages found at the moment.</p>
             <button
@@ -95,7 +95,7 @@ export function PackagesSection() {
         </div>
       )}
 
-      <div className="max-w-[1440px] mx-auto px-8">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
         <Reveal className="text-center">
           <Link href="/packages" className="bg-primary text-white px-12 py-4 rounded-full hover:bg-primary/90 transition-[background-color,box-shadow,transform] duration-300 ease-out text-sm uppercase tracking-widest font-bold inline-block shadow-lg hover:shadow-xl hover:-translate-y-0.5 active:translate-y-0 motion-reduce:transform-none">
             Explore More Packages

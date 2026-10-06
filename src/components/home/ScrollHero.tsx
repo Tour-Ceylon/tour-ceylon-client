@@ -59,6 +59,10 @@ function HeroCarousel({ images }: { images: string[] }) {
         />
       </AnimatePresence>
       <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-primary/70 to-transparent pointer-events-none z-10" />
+      {/* Phone-only scrim. Added alongside the one above rather than replacing
+          it so the desktop treatment is byte-identical; below sm the headline
+          sits over far more of the frame and needs darkness behind all of it. */}
+      <div className="sm:hidden absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/10 pointer-events-none z-10" />
     </div>
   );
 }
@@ -100,6 +104,30 @@ function HeroCarousel({ images }: { images: string[] }) {
  * the page scrolls on. Scrolling back up runs the same value in reverse, so the
  * pill rides back down with the image — no docking or undocking logic anywhere.
  */
+/**
+ * Is the scroll choreography on?
+ *
+ * The whole collapse — shrinking image, docking pill, fading headline — is a
+ * desktop composition. Below lg the pill is a stacked column that cannot
+ * usefully contract, and the navbar it docks under does not shrink either
+ * (--navbar-top-collapsed equals --navbar-top-expanded there), so the motion
+ * had nothing to coordinate with and simply made the hero restless on a phone.
+ * Mirrors ui/use-mobile.ts, at the lg breakpoint the hero CSS already uses.
+ */
+function useHeroCollapseEnabled() {
+  const [enabled, setEnabled] = useState(false);
+
+  useEffect(() => {
+    const mql = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setEnabled(mql.matches);
+    sync();
+    mql.addEventListener("change", sync);
+    return () => mql.removeEventListener("change", sync);
+  }, []);
+
+  return enabled;
+}
+
 export function ScrollHero() {
   /* The scroll progress now lives in HeroScrollProvider so the navbar can read
      the identical value. This component supplies the element being measured and
@@ -170,8 +198,13 @@ export function ScrollHero() {
   /* framer-motion writes custom properties from `style` at runtime, but its
      MotionStyle type does not declare `--*` keys, so this narrow cast is needed
      to hand it a live MotionValue for the variable. */
+  const collapseEnabled = useHeroCollapseEnabled();
+  /* Both gates in one flag: not until hydration (see the MOUNTED GATE note),
+     and not below lg at all. */
+  const animated = mounted && collapseEnabled;
+
   const pillExpandVar = {
-    "--pill-expand": mounted ? pillExpand : 1,
+    "--pill-expand": animated ? pillExpand : 1,
   } as unknown as MotionStyle;
 
   /* Same mounted gate as the navbar — see the MOUNTED GATE note in
@@ -180,7 +213,7 @@ export function ScrollHero() {
      at-rest value (progress 0: full-size image, everything opaque) that the
      server emitted, not whatever the browser's restored scroll position says. */
   const atRest = <T,>(live: T, still: number | string) =>
-    mounted ? live : still;
+    animated ? live : still;
 
   return (
     <>
@@ -223,7 +256,12 @@ export function ScrollHero() {
           z-40 keeps it over the hero image but under the z-50 navbar. */}
       <motion.div
         data-hero-pill
-        className="hero-pill-wrapper sticky w-full px-4 sm:px-6 lg:px-8 z-40"
+        /* order-2 puts the pill AFTER the hero track on phones — it is first
+           in the DOM because the desktop dock needs its static position at the
+           top of the container. `relative` instead of `sticky` there too, so
+           it simply flows below the photograph with real spacing instead of
+           riding over its bottom edge. */
+        className="hero-pill-wrapper order-2 lg:order-none static lg:sticky w-full px-4 sm:px-6 lg:px-8 z-40 mt-6 lg:mt-0"
         style={{
           top: atRest(pillStickyTop, HERO_PILL_TOP_AT_REST),
           marginBottom:
@@ -315,14 +353,14 @@ export function ScrollHero() {
       </motion.div>
 
       <div
-        className="relative w-full"
+        className="order-1 lg:order-none relative w-full"
         style={{
-          /* Cancels the compact height the pill now reserves above, so the
-             ruler and the sticky pane land exactly where they always did.
-             See the dock container's flow arithmetic. */
-          marginTop: "calc(-1 * var(--hero-pill-compact-height))",
-          height:
-            "calc(var(--hero-scroll-distance) + var(--hero-pill-compact-height) - var(--navbar-shrink))",
+          /* Cancels the compact height the pill reserves above — but only at
+             lg, where the pill is docked over the hero. On a phone the pill is
+             a section below this one, so both tokens are 0 and the track keeps
+             its own flow. See the dock container's flow arithmetic. */
+          marginTop: "var(--hero-track-pullback)",
+          height: "var(--hero-track-height)",
         }}
       >
       {/* Invisible scroll ruler — defines the exact range over which the
@@ -363,17 +401,21 @@ export function ScrollHero() {
 
           {/* Fading overlay content inside the image */}
           <motion.div
-            className="absolute inset-0 flex flex-col justify-end pb-16 px-6 md:px-12 z-20"
+            className="absolute inset-0 flex flex-col justify-end pb-8 sm:pb-12 md:pb-16 px-5 sm:px-6 md:px-12 z-20 text-center sm:text-left"
             style={{ opacity: atRest(contentOpacity, 1) }}
           >
             <div className="max-w-7xl mx-auto w-full">
-              <p className="text-sm uppercase tracking-[0.25em] text-accent font-bold mb-4 drop-shadow-md">
+              <p className="text-[11px] sm:text-sm uppercase tracking-[0.2em] sm:tracking-[0.25em] text-accent font-bold mb-2 sm:mb-4 drop-shadow-md">
                 Discover Sri Lanka
               </p>
               <h1
-                className="text-primary-foreground mb-4 drop-shadow-lg"
+                className="text-primary-foreground mb-2 sm:mb-4 drop-shadow-lg"
                 style={{
-                  fontSize: "clamp(2.5rem, 5vw, 4.5rem)",
+                  /* The floor was 2.5rem, so at 375px this still rendered at
+                     40px and two lines of it swallowed the photograph. The
+                     ceiling and the 5vw ramp are unchanged, so the desktop
+                     size is exactly what it was. */
+                  fontSize: "clamp(1.625rem, 5vw, 4.5rem)",
                   fontWeight: 900,
                   lineHeight: 1.1,
                 }}
@@ -382,7 +424,7 @@ export function ScrollHero() {
                 <br />
                 <span className="text-accent">Travel Ready Tours.</span>
               </h1>
-              <p className="text-primary-foreground/90 text-lg md:text-xl font-medium max-w-2xl drop-shadow-md">
+              <p className="text-primary-foreground/90 text-sm sm:text-lg md:text-xl font-medium max-w-2xl mx-auto sm:mx-0 drop-shadow-md">
                 Plan unforgettable Sri Lankan journeys with trusted local
                 experts.
               </p>

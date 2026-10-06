@@ -5,12 +5,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useReducer,
   useRef,
   useState,
 } from "react";
+import { usePathname } from "next/navigation";
 import {
   useScroll,
-  useTransform,
   useMotionTemplate,
   useMotionValue,
   type MotionValue,
@@ -18,6 +19,25 @@ import {
 
 /** How much plain page scroll collapses the navbar on pages with no hero. */
 const NAV_FALLBACK_DISTANCE = 90;
+
+/** Quiet time after the last scroll update before the navbar snaps - see
+ *  TWO STATES, NEVER THREE below. Long enough not to fight a slow drag, short
+ *  enough that letting go reads as the navbar settling. */
+const NAV_SNAP_IDLE_MS = 170;
+
+/** The snap itself: a short ease-out, so it looks like settling into place
+ *  rather than a second, separate movement. */
+const NAV_SNAP_DURATION_MS = 220;
+
+/** easeOutQuad. Inlined rather than taken from framer because the snap is
+ *  driven by hand - see runSnap. */
+const easeOut = (t: number) => 1 - (1 - t) * (1 - t);
+
+/** The navbar has exactly two resting states; this picks the nearer one.
+ *  1 = fully expanded, 0 = fully collapsed. */
+function nearestRestState(expand: number): 0 | 1 {
+  return expand < 0.5 ? 0 : 1;
+}
 
 /* The at-rest (fully expanded) navbar metrics, written as plain CSS strings.
    These are what BOTH the server and every consumer's first client render emit
@@ -114,7 +134,9 @@ type HeroScroll = {
   scrollYProgress: MotionValue<number>;
   /** 1 = navbar expanded, 0 = navbar collapsed. Driven by the hero collapse on
    *  the home page and by plain page scroll everywhere else — same motion, same
-   *  endpoints, only the trigger differs. */
+   *  endpoints, only the trigger differs. Snaps to one of those two endpoints
+   *  once scrolling stops, so it never comes to rest in between; see TWO STATES,
+   *  NEVER THREE in the provider. */
   navExpand: MotionValue<number>;
   /** LIVE height of the navbar's top row. Never put this straight into a
    *  `style` — go through useNavbarMetrics(), which applies the mounted gate. */
@@ -136,6 +158,11 @@ export function HeroScrollProvider({
 }) {
   const rulerRef = useRef<HTMLDivElement>(null);
 
+  /* Read only to key the resync effect below. The navbar lives in SiteShell and
+     is NOT remounted by a client-side navigation, so a pathname change is the
+     only signal that the page under it has been swapped. */
+  const pathname = usePathname();
+
   /* `hasHero` is React state, not just a MotionValue, precisely so that the
      target below can switch. Passing a ref whose .current is null makes motion
      throw "Target ref is defined but not hydrated" — which is what every page
@@ -151,15 +178,10 @@ export function HeroScrollProvider({
   );
 
   /* Fallback trigger for pages with no hero: plain window scroll over the first
-     NAV_FALLBACK_DISTANCE px. Clamped, so the navbar stays collapsed for the rest
-     of that page and grows back smoothly on the way up. */
+     NAV_FALLBACK_DISTANCE px, read straight off this value in readCollapse
+     below. Clamped there, so the navbar stays collapsed for the rest of that
+     page and grows back smoothly on the way up. */
   const { scrollY } = useScroll();
-  const fallbackProgress = useTransform(
-    scrollY,
-    [0, NAV_FALLBACK_DISTANCE],
-    [0, 1],
-    { clamp: true }
-  );
 
   /* Which trigger is live, held as a MotionValue rather than React state so
      flipping it costs no re-render and is picked up on the very next frame. */
@@ -176,13 +198,240 @@ export function HeroScrollProvider({
     };
   }, [heroPresent]);
 
-  /* ONE derived value. Both the navbar and the pill's dock offset are built from
-     this, so whichever trigger is active they still read the same number in the
-     same frame — the home-page sync is unaffected by the fallback existing. */
-  const navExpand = useTransform(
-    [scrollYProgress, fallbackProgress, heroPresent],
-    ([hero, fallback, present]: number[]) => 1 - (present ? hero : fallback)
+  /**
+   * THE collapse progress: 0 = expanded, 1 = collapsed, off whichever trigger is
+   * live. Both the navbar and (through navLiveHeight) the pill's dock offset
+   * resolve from this, so they still read the same number in the same frame -
+   * the home-page sync is unaffected by the fallback existing.
+   *
+   * A FUNCTION, NOT A DERIVED MotionValue, and that is the whole point.
+   *
+   * framer recomputes a derived value (useTransform / useMotionTemplate) by
+   * scheduling it on the frame loop, so a value derived from another derived
+   * value settles one notification LATE. Composing this as
+   * useTransform([scrollYProgress, fallbackProgress, heroPresent]) therefore
+   * left the navbar a step behind the scroll, and the LAST update of a gesture
+   * has nothing after it to flush: stop mid-threshold and the navbar kept the
+   * second-to-last value, resting at a height that matched no scroll position at
+   * all. Scrolling further "fixed" it only because the next update flushed the
+   * previous one.
+   *
+   * scrollY, the hero's scrollYProgress and heroPresent are all written
+   * DIRECTLY - by framer's scroll handler and by registerHero - so .get() on
+   * them is always the current frame's truth. Reading them on demand keeps the
+   * navbar exactly one level deep and removes the lag entirely.
+   */
+  const readCollapse = useCallback(() => {
+    const progress = heroPresent.get()
+      ? scrollYProgress.get()
+      : scrollY.get() / NAV_FALLBACK_DISTANCE;
+    return Math.min(1, Math.max(0, progress));
+  }, [heroPresent, scrollYProgress, scrollY]);
+
+  /**
+   * TWO STATES, NEVER THREE.
+   *
+   * navExpand is WRITTEN rather than derived, because two things drive it and
+   * only one of them is the scroll position:
+   *
+   *   while scrolling   it mirrors collapseProgress frame for frame, so the
+   *                     shrink stays continuous and reversible under the finger.
+   *   once scrolling    NAV_SNAP_IDLE_MS after the last update it animates the
+   *   stops             rest of the way to the NEARER endpoint.
+   *
+   * The second rule is the point: the navbar may only ever come to REST fully
+   * expanded (156px) or fully collapsed (116px). Stopping halfway into the
+   * threshold used to leave it parked at whatever height that exact scroll
+   * offset mapped to - a third size that is neither state.
+   *
+   * Snapping cannot feed back into the value that drives it, thanks to the TWO
+   * FLOW INVARIANTS above: the hero's ruler is offset by the STATIC
+   * --navbar-height and the <header> reserves a CONSTANT flow height, so nothing
+   * the painted shell does can move the thing being measured.
+   *
+   * For the same reason the snap is applied HERE and deliberately NOT to
+   * scrollYProgress: the hero image and the search pill keep following the real
+   * scroll, and the pill still sits flush because its dock offset is built from
+   * navLiveHeight - the snapped value - rather than from the raw progress.
+   */
+  const navExpand = useMotionValue(1);
+
+  /**
+   * FLUSHING THE RESTING STATE.
+   *
+   * The three navbar heights below are useMotionTemplate values, and framer
+   * recomputes those on its frame loop rather than inline. During a scroll that
+   * is invisible, because the next update flushes the previous one - but the
+   * value that parks the navbar has nothing after it, and more than once it was
+   * simply never applied: navExpand read 1 while the navbar still painted at its
+   * collapsed 116px.
+   *
+   * useCombineMotionValues (what useMotionTemplate is built on) also recomputes
+   * SYNCHRONOUSLY during render, so forcing one render at the moment the navbar
+   * parks makes the resting height certain without waiting on the frame loop.
+   * It costs one render per settled scroll gesture, and `children` is the same
+   * element across it, so only the context consumers re-render.
+   */
+  const [, markSettled] = useReducer((tick: number) => tick + 1, 0);
+
+  /* A snap is a pending timer OR a running animation, never both, and either is
+     abandoned the instant a real scroll update arrives. */
+  const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const snapFrame = useRef<number | null>(null);
+
+  const cancelSnap = useCallback(() => {
+    if (snapTimer.current !== null) {
+      clearTimeout(snapTimer.current);
+      snapTimer.current = null;
+    }
+    if (snapFrame.current !== null) {
+      cancelAnimationFrame(snapFrame.current);
+      snapFrame.current = null;
+    }
+  }, []);
+
+  /**
+   * Walk navExpand to an endpoint on plain requestAnimationFrame rather than
+   * through framer's animate().
+   *
+   * framer stops a running animation whenever the value it drives is briefly
+   * left without change subscribers (MotionValue.stopIfUnobserved), and the
+   * useMotionTemplate consumers below re-subscribe on EVERY render, so a render
+   * landing mid-snap could kill the animation and strand the navbar at whatever
+   * partial height it had reached - the exact failure this is meant to remove.
+   * A hand-driven loop calling set() is immune: set() is the same path the
+   * scroll itself uses, and nothing in framer cancels it.
+   *
+   * The final frame assigns the target exactly, so the resting value is 0 or 1
+   * and never 0.998.
+   */
+  const runSnap = useCallback(
+    (target: 0 | 1) => {
+      const from = navExpand.get();
+      if (from === target) return;
+
+      const started = performance.now();
+      const step = (now: number) => {
+        const t = Math.min(1, (now - started) / NAV_SNAP_DURATION_MS);
+        if (t < 1) {
+          navExpand.set(from + (target - from) * easeOut(t));
+          snapFrame.current = requestAnimationFrame(step);
+        } else {
+          navExpand.set(target);
+          snapFrame.current = null;
+          markSettled();
+        }
+      };
+      snapFrame.current = requestAnimationFrame(step);
+    },
+    [navExpand, markSettled]
   );
+
+  /* Follow the live trigger, re-arming the snap on every update. The snap can
+     therefore only fire from the LAST update of a scroll, because each new one
+     clears the timer the previous one set.
+
+     Subscribed to the three PRIMITIVES rather than to one value composed from
+     them - see readCollapse. Whichever of them fires, the handler re-reads all
+     of them, so a redundant call is simply idempotent. */
+  useEffect(() => {
+    const follow = () => {
+      /* A scroll always beats a snap that is pending or in flight: stop it
+         first, or the set below is overwritten on the next animation frame. */
+      cancelSnap();
+      navExpand.set(1 - readCollapse());
+
+      snapTimer.current = setTimeout(() => {
+        snapTimer.current = null;
+        runSnap(nearestRestState(navExpand.get()));
+      }, NAV_SNAP_IDLE_MS);
+    };
+
+    const unsubscribe = [scrollY, scrollYProgress, heroPresent].map((value) =>
+      value.on("change", follow)
+    );
+
+    /* Adopt the current scroll position straight away. On mount that is what
+       picks up a page loaded already scrolled; if this effect ever re-runs it
+       also re-arms a snap the cleanup below just cancelled, so an interrupted
+       snap always finishes rather than stranding the navbar. */
+    follow();
+
+    return () => {
+      unsubscribe.forEach((stop) => stop());
+      cancelSnap();
+    };
+  }, [
+    scrollY,
+    scrollYProgress,
+    heroPresent,
+    navExpand,
+    readCollapse,
+    runSnap,
+    cancelSnap,
+  ]);
+
+  /**
+   * STALE PROGRESS ACROSS A CLIENT-SIDE NAVIGATION.
+   *
+   * SiteShell persists across route changes, so nothing above is reinitialised
+   * when the page under the navbar is swapped. Everything feeding it is scroll-
+   * EVENT driven, and a navigation can complete without a usable scroll event
+   * ever landing here:
+   *
+   *   - `useScroll` is re-created whenever `hasHero` flips (leaving or entering
+   *     the home page), which detaches and reattaches its listener. Next.js
+   *     resets the document scroll in that same commit, so the one event that
+   *     would have zeroed `scrollY` can fall into the gap.
+   *   - If the new page loads at scroll 0 and the old one was already at 0, no
+   *     scroll event fires at all.
+   *
+   * Either way `scrollY` goes on describing the PREVIOUS page's scroll and the
+   * navbar sits at the height that implies: collapsed at the top of the new
+   * page, or stuck at a partial size if the old page was parked inside the
+   * threshold.
+   *
+   * So on every pathname change - and on mount - read the real window.scrollY
+   * and resolve from that instead of waiting to be told.
+   */
+  useEffect(() => {
+    const resync = () => {
+      const y = typeof window === "undefined" ? 0 : window.scrollY;
+
+      /* Push the truth back into the scroll observer's cached value so
+         readCollapse, and anything else reading it, agrees with the document
+         rather than with the page we just left. A real scroll event later
+         overwrites this with the same number. */
+      scrollY.set(y);
+
+      /* At the very top of a page there is exactly one correct answer and it
+         holds whichever trigger is live. Asking readCollapse here would mean
+         trusting a hero ruler that may be mounting in this same commit and not
+         yet measured. */
+      const progress = y <= 0 ? 0 : readCollapse();
+
+      /* A freshly navigated page gets its resting state at once: jump, not
+         animate - there is nothing to animate away from. */
+      cancelSnap();
+      navExpand.jump(nearestRestState(1 - progress));
+      markSettled();
+    };
+
+    resync();
+
+    /* Next.js applies the navigation's scroll reset (and the browser its scroll
+       restoration) around this commit, which can land after this effect runs,
+       so re-read on the next frame and let the final position stick. */
+    const frame = requestAnimationFrame(resync);
+
+    /* Back/forward navigations that change only the query string never change
+       `pathname`, so key off history movement as well. */
+    window.addEventListener("popstate", resync);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("popstate", resync);
+    };
+  }, [pathname, scrollY, readCollapse, navExpand, cancelSnap, markSettled]);
 
   /* The endpoints live in CSS variables rather than as numbers here, so the
      breakpoints stay correct: below lg the collapsed values equal the expanded

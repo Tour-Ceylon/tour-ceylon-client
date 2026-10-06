@@ -72,7 +72,7 @@ export function SafariShowcase() {
       ) : safaris.length > 0 ? (
         <SafariSequence safaris={safaris} />
       ) : (
-        <div className="mx-auto max-w-[1440px] px-8 py-24">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8 py-24">
           <SafariHeading className="mb-16" />
           <div className="rounded-3xl border-2 border-dashed border-primary/10 bg-primary/5 py-20 text-center">
             <p className="mb-6 text-lg text-primary/60">

@@ -16,7 +16,6 @@ import {
   Briefcase, 
   Plane, 
   Car, 
-  Sparkles,
   HelpCircle,
   CheckCircle,
   Plus,
@@ -25,6 +24,7 @@ import {
   CalendarCheck
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { PageHero } from "@/components/PageHero";
 import { cn } from "@/components/ui/utils";
 import { createBookingInquiry, getTransportQuote, searchTransportLocations } from "@/lib/api/services";
 import type { TransportLocationSuggestion, TransportVehicleEstimate } from "@/lib/api/types";
@@ -523,44 +523,43 @@ Surcharge Context: ${specialRequests || "None"}
   const totalCalculatedPrice = selectedVehicle ? getDisplayedVehiclePrice(selectedVehicle) : 0;
 
   return (
-    <div className="bg-white text-slate-800 antialiased min-h-screen">
+    <div className="bg-background text-foreground antialiased min-h-screen">
       
-      {/* 1. Hero Section */}
-      <section className="relative bg-white pt-12 pb-16 md:pt-16 md:pb-24 border-b border-slate-100 overflow-hidden">
-        {/* Glow Accents */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-7xl h-full pointer-events-none opacity-40">
-          <div className="absolute top-[-10%] left-[20%] w-[350px] h-[350px] rounded-full bg-[#051f36]/5 blur-[80px]" />
-          <div className="absolute bottom-[-10%] right-[10%] w-[450px] h-[450px] rounded-full bg-[#051f36]/8 blur-[100px]" />
-        </div>
+      {/* 1. Hero - the shared block, so Transport opens the same way every
+          other category does instead of on a plain white panel. */}
+      <PageHero
+        category="Transport"
+        eyebrow="Premium Private Transfers"
+        titleLead="Private transfers"
+        titleEmphasis="across Sri Lanka"
+        subtitle="Trusted local drivers, transparent pricing, nothing to pay today"
+      />
 
-        <div className="relative max-w-7xl mx-auto px-4 sm:px-6 text-center">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#051f36]/5 text-[#051f36] text-[10px] font-black uppercase tracking-[0.25em] rounded-full mb-4">
-            <Sparkles className="w-3.5 h-3.5" /> Premium Private Transfers
-          </span>
-          <h1 className="text-4xl md:text-6xl font-black text-slate-900 tracking-tighter leading-[1.05] max-w-4xl mx-auto mb-6">
-            Private Transfers <br className="hidden md:inline"/> Across Sri Lanka
-          </h1>
-          <p className="text-base md:text-lg text-slate-600 font-medium max-w-2xl mx-auto leading-relaxed">
-            Airport pickups, city transfers, hotel-to-hotel journeys, and custom routes with trusted local drivers. Enjoy a transparent, premium experience with no payment required today.
-          </p>
-        </div>
+      {/* The page's own lead-in. It stays below the hero rather than inside it
+          because the hero's subtitle is a single clamped line, and this
+          paragraph is the full description. Its bottom padding is what the
+          search card's -mt-8 overlaps. */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-10 pb-14 text-center">
+        <p className="text-base md:text-lg text-muted-foreground font-medium max-w-2xl mx-auto leading-relaxed">
+          Airport pickups, city transfers, hotel-to-hotel journeys, and custom routes with trusted local drivers. Enjoy a transparent, premium experience with no payment required today.
+        </p>
       </section>
 
       {/* 2. Search & Form Section */}
       <section className="relative -mt-8 z-10 max-w-7xl mx-auto px-4 sm:px-6 mb-16">
-        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xl shadow-[#051f36]/5 p-6 md:p-8">
+        <div className="bg-card rounded-3xl border border-border/80 shadow-2xl shadow-primary/5 p-6 md:p-8">
           <form onSubmit={handleFindVehicle} className="space-y-6">
             
             {/* One-way vs Return toggle */}
-            <div className="flex items-center bg-slate-100 p-1.5 rounded-2xl w-max">
+            <div className="flex items-center bg-muted p-1.5 rounded-2xl w-max">
               <button
                 type="button"
                 onClick={() => setIsReturn(false)}
                 className={cn(
                   "px-5 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all",
                   !isReturn 
-                    ? "bg-[#051f36] text-white shadow-sm" 
-                    : "text-slate-500 hover:text-slate-800"
+                    ? "bg-primary text-primary-foreground shadow-sm" 
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
                 One Way
@@ -571,11 +570,11 @@ Surcharge Context: ${specialRequests || "None"}
                 className={cn(
                   "px-5 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all flex items-center gap-1.5",
                   isReturn 
-                    ? "bg-[#051f36] text-white shadow-sm" 
-                    : "text-slate-500 hover:text-slate-800"
+                    ? "bg-primary text-primary-foreground shadow-sm" 
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                Return Trip <span className="bg-emerald-500/20 text-emerald-600 px-1.5 py-0.5 rounded text-[8px] font-black uppercase">5% Off</span>
+                Return Trip <span className="bg-[var(--forest-green)]/15 text-[color:var(--forest-green)] px-1.5 py-0.5 rounded text-[8px] font-black uppercase">5% Off</span>
               </button>
             </div>
 
@@ -584,8 +583,8 @@ Surcharge Context: ${specialRequests || "None"}
               
               {/* Pickup Location */}
               <div className="relative space-y-1.5">
-                <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#051f36]" /> Pickup Location
+                <label className="text-[10px] uppercase font-black text-muted-foreground tracking-wider flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-primary" /> Pickup Location
                 </label>
                 <div className="relative">
                   <input
@@ -599,12 +598,12 @@ Surcharge Context: ${specialRequests || "None"}
                       setShowPickupDropdown(true);
                     }}
                     onFocus={() => setShowPickupDropdown(true)}
-                    className="w-full h-14 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-2xl px-5 text-sm font-bold text-slate-900 focus:outline-none transition-all placeholder:text-slate-400"
+                    className="w-full h-14 bg-muted/40 border border-border focus:border-primary/40 focus:bg-card rounded-2xl px-5 text-sm font-bold text-foreground focus:outline-none transition-all placeholder:text-muted-foreground/70"
                   />
                   {showPickupDropdown && (pickupOptions.length > 0 || isPickupSearching) && (
-                    <div className="absolute z-20 top-full left-0 right-0 mt-2 bg-white border border-slate-200 rounded-2xl shadow-xl max-h-60 overflow-y-auto p-1.5 space-y-0.5">
+                    <div className="absolute z-20 top-full left-0 right-0 mt-2 bg-card border border-border rounded-2xl shadow-xl max-h-60 overflow-y-auto p-1.5 space-y-0.5">
                       {isPickupSearching && (
-                        <div className="p-3 text-xs font-bold text-slate-400 flex items-center gap-2">
+                        <div className="p-3 text-xs font-bold text-muted-foreground/70 flex items-center gap-2">
                           <Loader2 className="w-3.5 h-3.5 animate-spin" /> Searching Sri Lanka locations...
                         </div>
                       )}
@@ -617,11 +616,11 @@ Surcharge Context: ${specialRequests || "None"}
                             setPickupSelection(loc.lat !== 0 && loc.lng !== 0 ? loc : null);
                             setShowPickupDropdown(false);
                           }}
-                          className="w-full text-left p-3 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 transition-colors"
+                          className="w-full text-left p-3 hover:bg-muted/40 rounded-xl text-xs font-bold text-foreground/80 transition-colors"
                         >
                           <span className="block leading-snug">{loc.label}</span>
                           {loc.city || loc.district ? (
-                            <span className="block mt-0.5 text-[10px] font-semibold text-slate-400">
+                            <span className="block mt-0.5 text-[10px] font-semibold text-muted-foreground/70">
                               {[loc.city, loc.district].filter(Boolean).join(", ")}
                             </span>
                           ) : null}
@@ -640,8 +639,8 @@ Surcharge Context: ${specialRequests || "None"}
 
               {/* Destination Location */}
               <div className="relative space-y-1.5">
-                <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#051f36]" /> Destination Location
+                <label className="text-[10px] uppercase font-black text-muted-foreground tracking-wider flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-primary" /> Destination Location
                 </label>
                 <div className="relative">
                   <input
@@ -655,12 +654,12 @@ Surcharge Context: ${specialRequests || "None"}
                       setShowDestDropdown(true);
                     }}
                     onFocus={() => setShowDestDropdown(true)}
-                    className="w-full h-14 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-2xl px-5 text-sm font-bold text-slate-900 focus:outline-none transition-all placeholder:text-slate-400"
+                    className="w-full h-14 bg-muted/40 border border-border focus:border-primary/40 focus:bg-card rounded-2xl px-5 text-sm font-bold text-foreground focus:outline-none transition-all placeholder:text-muted-foreground/70"
                   />
                   {showDestDropdown && (destinationOptions.length > 0 || isDestinationSearching) && (
-                    <div className="absolute z-20 top-full left-0 right-0 mt-2 bg-white border border-slate-200 rounded-2xl shadow-xl max-h-60 overflow-y-auto p-1.5 space-y-0.5">
+                    <div className="absolute z-20 top-full left-0 right-0 mt-2 bg-card border border-border rounded-2xl shadow-xl max-h-60 overflow-y-auto p-1.5 space-y-0.5">
                       {isDestinationSearching && (
-                        <div className="p-3 text-xs font-bold text-slate-400 flex items-center gap-2">
+                        <div className="p-3 text-xs font-bold text-muted-foreground/70 flex items-center gap-2">
                           <Loader2 className="w-3.5 h-3.5 animate-spin" /> Searching Sri Lanka locations...
                         </div>
                       )}
@@ -673,11 +672,11 @@ Surcharge Context: ${specialRequests || "None"}
                             setDestinationSelection(loc.lat !== 0 && loc.lng !== 0 ? loc : null);
                             setShowDestDropdown(false);
                           }}
-                          className="w-full text-left p-3 hover:bg-slate-50 rounded-xl text-xs font-bold text-slate-700 transition-colors"
+                          className="w-full text-left p-3 hover:bg-muted/40 rounded-xl text-xs font-bold text-foreground/80 transition-colors"
                         >
                           <span className="block leading-snug">{loc.label}</span>
                           {loc.city || loc.district ? (
-                            <span className="block mt-0.5 text-[10px] font-semibold text-slate-400">
+                            <span className="block mt-0.5 text-[10px] font-semibold text-muted-foreground/70">
                               {[loc.city, loc.district].filter(Boolean).join(", ")}
                             </span>
                           ) : null}
@@ -696,8 +695,8 @@ Surcharge Context: ${specialRequests || "None"}
 
               {/* Travel Date & Time */}
               <div className="space-y-1.5">
-                <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider flex items-center gap-1.5">
-                  <CalendarIcon className="w-3.5 h-3.5 text-[#051f36]" /> Date & Time
+                <label className="text-[10px] uppercase font-black text-muted-foreground tracking-wider flex items-center gap-1.5">
+                  <CalendarIcon className="w-3.5 h-3.5 text-primary" /> Date & Time
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <input
@@ -706,58 +705,58 @@ Surcharge Context: ${specialRequests || "None"}
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
                     min={new Date().toISOString().split("T")[0]}
-                    className="h-14 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-2xl px-3 text-[12px] font-bold text-slate-950 focus:outline-none transition-all"
+                    className="h-14 bg-muted/40 border border-border focus:border-primary/40 focus:bg-card rounded-2xl px-3 text-[12px] font-bold text-foreground focus:outline-none transition-all"
                   />
                   <input
                     type="time"
                     required
                     value={time}
                     onChange={(e) => setTime(e.target.value)}
-                    className="h-14 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-2xl px-3 text-[12px] font-bold text-slate-950 focus:outline-none transition-all"
+                    className="h-14 bg-muted/40 border border-border focus:border-primary/40 focus:bg-card rounded-2xl px-3 text-[12px] font-bold text-foreground focus:outline-none transition-all"
                   />
                 </div>
               </div>
 
               {/* Passenger & Luggage Counter */}
               <div className="space-y-1.5">
-                <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-[#051f36]" /> Passengers & Luggage
+                <label className="text-[10px] uppercase font-black text-muted-foreground tracking-wider flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-primary" /> Passengers & Luggage
                 </label>
-                <div className="grid grid-cols-2 gap-2 h-14 bg-slate-50 border border-slate-200 rounded-2xl p-1.5">
+                <div className="grid grid-cols-2 gap-2 h-14 bg-muted/40 border border-border rounded-2xl p-1.5">
                   
                   {/* Passenger Counter */}
-                  <div className="flex items-center justify-between px-2 bg-white rounded-xl border border-slate-100">
+                  <div className="flex items-center justify-between px-2 bg-card rounded-xl border border-border/60">
                     <button
                       type="button"
                       onClick={() => setPassengers(Math.max(1, passengers - 1))}
-                      className="text-slate-400 hover:text-[#051f36] p-0.5"
+                      className="text-muted-foreground/70 hover:text-primary p-0.5"
                     >
                       <Minus className="w-3 h-3" />
                     </button>
-                    <span className="text-xs font-black text-slate-900">{passengers} pax</span>
+                    <span className="text-xs font-black text-foreground">{passengers} pax</span>
                     <button
                       type="button"
                       onClick={() => setPassengers(Math.min(15, passengers + 1))}
-                      className="text-slate-400 hover:text-[#051f36] p-0.5"
+                      className="text-muted-foreground/70 hover:text-primary p-0.5"
                     >
                       <Plus className="w-3 h-3" />
                     </button>
                   </div>
 
                   {/* Luggage Counter */}
-                  <div className="flex items-center justify-between px-2 bg-white rounded-xl border border-slate-100">
+                  <div className="flex items-center justify-between px-2 bg-card rounded-xl border border-border/60">
                     <button
                       type="button"
                       onClick={() => setLuggage(Math.max(0, luggage - 1))}
-                      className="text-slate-400 hover:text-[#051f36] p-0.5"
+                      className="text-muted-foreground/70 hover:text-primary p-0.5"
                     >
                       <Minus className="w-3 h-3" />
                     </button>
-                    <span className="text-xs font-black text-slate-900">{luggage} bag</span>
+                    <span className="text-xs font-black text-foreground">{luggage} bag</span>
                     <button
                       type="button"
                       onClick={() => setLuggage(Math.min(10, luggage + 1))}
-                      className="text-slate-400 hover:text-[#051f36] p-0.5"
+                      className="text-muted-foreground/70 hover:text-primary p-0.5"
                     >
                       <Plus className="w-3 h-3" />
                     </button>
@@ -770,18 +769,18 @@ Surcharge Context: ${specialRequests || "None"}
 
             {/* Return Date Grid if selected */}
             {isReturn && (
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 bg-[#051f36]/[0.02] border border-[#051f36]/10 rounded-2xl animate-fade-in">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 bg-primary/[0.02] border border-primary/10 rounded-2xl animate-fade-in">
                 <div className="md:col-span-2 flex items-center">
                   <div className="space-y-1">
-                    <h4 className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                      <CalendarCheck className="w-4 h-4 text-emerald-600" /> Return Journey Details
+                    <h4 className="text-xs font-black text-foreground uppercase tracking-wider flex items-center gap-1.5">
+                      <CalendarCheck className="w-4 h-4 text-[color:var(--forest-green)]" /> Return Journey Details
                     </h4>
-                    <p className="text-[10px] text-slate-500 font-medium">Please specify the return pickup date & time. A 5% package discount has been applied.</p>
+                    <p className="text-[10px] text-muted-foreground font-medium">Please specify the return pickup date & time. A 5% package discount has been applied.</p>
                   </div>
                 </div>
                 
                 <div className="space-y-1.5 md:col-span-2">
-                  <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider">Return Date & Time</label>
+                  <label className="text-[10px] uppercase font-black text-muted-foreground tracking-wider">Return Date & Time</label>
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="date"
@@ -789,14 +788,14 @@ Surcharge Context: ${specialRequests || "None"}
                       value={returnDate}
                       onChange={(e) => setReturnDate(e.target.value)}
                       min={date || new Date().toISOString().split("T")[0]}
-                      className="h-12 bg-white border border-slate-200 focus:border-[#051f36]/40 rounded-xl px-3 text-[12px] font-bold text-slate-950 focus:outline-none"
+                      className="h-12 bg-card border border-border focus:border-primary/40 rounded-xl px-3 text-[12px] font-bold text-foreground focus:outline-none"
                     />
                     <input
                       type="time"
                       required={isReturn}
                       value={returnTime}
                       onChange={(e) => setReturnTime(e.target.value)}
-                      className="h-12 bg-white border border-slate-200 focus:border-[#051f36]/40 rounded-xl px-3 text-[12px] font-bold text-slate-950 focus:outline-none"
+                      className="h-12 bg-card border border-border focus:border-primary/40 rounded-xl px-3 text-[12px] font-bold text-foreground focus:outline-none"
                     />
                   </div>
                 </div>
@@ -804,14 +803,14 @@ Surcharge Context: ${specialRequests || "None"}
             )}
 
             {/* Action Buttons */}
-            <div className="flex items-center justify-between border-t border-slate-100 pt-6">
-              <div className="text-xs text-slate-500 font-medium flex items-center gap-1.5">
-                <Info className="w-4 h-4 text-slate-400" /> Need a multi-city custom itinerary? <a href="#booking-form-section" className="text-[#051f36] underline font-bold">Write to us below</a>
+            <div className="flex items-center justify-between border-t border-border/60 pt-6">
+              <div className="text-xs text-muted-foreground font-medium flex items-center gap-1.5">
+                <Info className="w-4 h-4 text-muted-foreground/70" /> Need a multi-city custom itinerary? <a href="#booking-form-section" className="text-primary underline font-bold">Write to us below</a>
               </div>
               <button
                 type="submit"
                 disabled={isQuoteLoading}
-                className="h-14 px-10 bg-[#051f36] hover:bg-[#0a2e4c] text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-[#051f36]/20 transition-all flex items-center gap-2 group active:scale-95"
+                className="h-14 px-10 bg-primary hover:bg-secondary text-primary-foreground rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl shadow-primary/20 transition-all flex items-center gap-2 group active:scale-95"
               >
                 {isQuoteLoading ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -822,7 +821,7 @@ Surcharge Context: ${specialRequests || "None"}
               </button>
             </div>
             {quoteError && (
-              <p className="text-xs font-bold text-red-600 bg-red-50 border border-red-100 rounded-xl px-4 py-3">
+              <p className="text-xs font-bold text-destructive bg-destructive/5 border border-destructive/20 rounded-xl px-4 py-3">
                 {quoteError}
               </p>
             )}
@@ -835,18 +834,18 @@ Surcharge Context: ${specialRequests || "None"}
 
       {/* Main interactive area: Vehicles + Sticky journey card */}
       {(hasSearched || selectedVehicle) && (
-        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-12 border-t border-slate-100" id="vehicles-section">
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-12 border-t border-border/60" id="vehicles-section">
           
           <div className="grid lg:grid-cols-3 gap-8 items-start">
             
             {/* 4. Vehicle Options Section */}
             <div className="lg:col-span-2 space-y-8">
               <div>
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#051f36]/60">Select Transport Option</span>
-                <h2 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight">Available Vehicles</h2>
+                <span className="text-[10px] font-black uppercase tracking-widest text-primary/60">Select Transport Option</span>
+                <h2 className="text-2xl md:text-3xl font-black text-foreground tracking-tight">Available Vehicles</h2>
                 {calculatedDistance && (
-                  <p className="text-sm text-slate-500 font-medium mt-1">
-                    Calculated for <strong className="text-slate-900">{calculatedDistance} km</strong> distance from <strong className="text-slate-900">{pickup}</strong> to <strong className="text-slate-900">{destination}</strong>.
+                  <p className="text-sm text-muted-foreground font-medium mt-1">
+                    Calculated for <strong className="text-foreground">{calculatedDistance} km</strong> distance from <strong className="text-foreground">{pickup}</strong> to <strong className="text-foreground">{destination}</strong>.
                   </p>
                 )}
               </div>
@@ -861,20 +860,20 @@ Surcharge Context: ${specialRequests || "None"}
                     <div
                       key={vehicle.slug}
                       className={cn(
-                        "bg-white rounded-3xl border-2 transition-all p-5 flex flex-col md:flex-row gap-6 relative overflow-hidden group",
+                        "bg-card rounded-3xl border-2 transition-all p-5 flex flex-col md:flex-row gap-6 relative overflow-hidden group",
                         isSelected
-                          ? "border-[#051f36] bg-[#051f36]/[0.01] shadow-xl shadow-[#051f36]/5"
-                          : "border-slate-200/80 hover:border-slate-300"
+                          ? "border-primary bg-primary/[0.01] shadow-xl shadow-primary/5"
+                          : "border-border/80 hover:border-border"
                       )}
                     >
                       {/* Left: Vehicle Image & Basic Info */}
-                      <div className="md:w-1/3 shrink-0 rounded-2xl overflow-hidden relative h-48 md:h-auto bg-slate-100">
+                      <div className="md:w-1/3 shrink-0 rounded-2xl overflow-hidden relative h-48 md:h-auto bg-muted">
                         <img
                           src={vehicle.image_url}
                           alt={vehicle.name}
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                         />
-                        <div className="absolute top-3 left-3 bg-white/90 backdrop-blur-md px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider text-slate-800 shadow-sm">
+                        <div className="absolute top-3 left-3 bg-card/90 backdrop-blur-md px-2.5 py-1 rounded-xl text-[10px] font-black uppercase tracking-wider text-foreground shadow-sm">
                           {vehicle.name}
                         </div>
                       </div>
@@ -883,14 +882,14 @@ Surcharge Context: ${specialRequests || "None"}
                       <div className="flex-1 flex flex-col justify-between space-y-4">
                         <div className="space-y-2">
                           <div className="flex items-center justify-between">
-                            <h3 className="text-lg font-black text-slate-900">{vehicle.name}</h3>
-                            <div className="flex items-center gap-3 text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
-                              <span className="flex items-center gap-1"><Users className="w-3.5 h-3.5 text-[#051f36]" /> {vehicle.passenger_capacity} Seats</span>
-                              <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
-                              <span className="flex items-center gap-1"><Briefcase className="w-3.5 h-3.5 text-[#051f36]" /> {vehicle.luggage_capacity} Bags</span>
+                            <h3 className="text-lg font-black text-foreground">{vehicle.name}</h3>
+                            <div className="flex items-center gap-3 text-xs font-bold text-muted-foreground bg-muted px-2.5 py-1 rounded-lg">
+                              <span className="flex items-center gap-1"><Users className="w-3.5 h-3.5 text-primary" /> {vehicle.passenger_capacity} Seats</span>
+                              <span className="w-1.5 h-1.5 rounded-full bg-border" />
+                              <span className="flex items-center gap-1"><Briefcase className="w-3.5 h-3.5 text-primary" /> {vehicle.luggage_capacity} Bags</span>
                             </div>
                           </div>
-                          <p className="text-xs text-slate-500 leading-relaxed font-medium">
+                          <p className="text-xs text-muted-foreground leading-relaxed font-medium">
                             {vehicle.description}
                           </p>
                         </div>
@@ -900,13 +899,13 @@ Surcharge Context: ${specialRequests || "None"}
                           {vehicle.features.slice(0, 3).map((feat, i) => (
                             <span
                               key={i}
-                              className="px-2.5 py-1 bg-slate-50 border border-slate-100 text-slate-600 rounded-lg text-[9px] font-black uppercase tracking-wider flex items-center gap-1"
+                              className="px-2.5 py-1 bg-muted/40 border border-border/60 text-muted-foreground rounded-lg text-[9px] font-black uppercase tracking-wider flex items-center gap-1"
                             >
-                              <Check className="w-3 h-3 text-[#051f36] stroke-[3px]" /> {feat}
+                              <Check className="w-3 h-3 text-primary stroke-[3px]" /> {feat}
                             </span>
                           ))}
                           {vehicle.features.length > 3 && (
-                            <span className="px-2.5 py-1 bg-slate-50 border border-slate-100 text-slate-500 rounded-lg text-[9px] font-black uppercase tracking-wider">
+                            <span className="px-2.5 py-1 bg-muted/40 border border-border/60 text-muted-foreground rounded-lg text-[9px] font-black uppercase tracking-wider">
                               +{vehicle.features.length - 3} More Benefits
                             </span>
                           )}
@@ -914,43 +913,43 @@ Surcharge Context: ${specialRequests || "None"}
                       </div>
 
                       {/* Right: Fare & Select Action */}
-                      <div className="md:w-1/4 shrink-0 md:border-l border-slate-100 md:pl-6 flex flex-col justify-between pt-4 md:pt-0">
+                      <div className="md:w-1/4 shrink-0 md:border-l border-border/60 md:pl-6 flex flex-col justify-between pt-4 md:pt-0">
                         <div className="space-y-2">
                           <div className="flex items-baseline gap-1">
-                            <span className="text-[10px] text-slate-400 block font-medium">Estimated Fare</span>
+                            <span className="text-[10px] text-muted-foreground/70 block font-medium">Estimated Fare</span>
                           </div>
                           <div>
-                            <span className="text-3xl font-black text-[#051f36]">${estimatedPrice.toFixed(0)}</span>
-                            <span className="text-xs text-slate-500 block font-semibold mt-0.5">USD Total</span>
+                            <span className="text-3xl font-black text-primary">${estimatedPrice.toFixed(0)}</span>
+                            <span className="text-xs text-muted-foreground block font-semibold mt-0.5">USD Total</span>
                           </div>
                           
                           {/* Mini Breakdown popup simulation on hover */}
-                          <div className="relative group/breakdown inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-700 cursor-pointer">
-                            <Info className="w-3.5 h-3.5 text-[#051f36]/70" /> View Breakdown
-                            <div className="absolute right-0 bottom-full mb-2 hidden group-hover/breakdown:block z-30 bg-slate-900 text-white rounded-xl shadow-2xl p-4 w-72 max-w-[calc(100vw-2rem)] text-[10px] font-medium leading-relaxed space-y-2">
-                              <div className="font-bold border-b border-white/10 pb-2 uppercase tracking-wider text-[9px]">Rate breakdown</div>
+                          <div className="relative group/breakdown inline-flex items-center gap-1 text-[9px] font-bold uppercase tracking-wider text-muted-foreground/70 hover:text-foreground/80 cursor-pointer">
+                            <Info className="w-3.5 h-3.5 text-primary/70" /> View Breakdown
+                            <div className="absolute right-0 bottom-full mb-2 hidden group-hover/breakdown:block z-30 bg-primary text-primary-foreground rounded-xl shadow-2xl p-4 w-72 max-w-[calc(100vw-2rem)] text-[10px] font-medium leading-relaxed space-y-2">
+                              <div className="font-bold border-b border-primary-foreground/10 pb-2 uppercase tracking-wider text-[9px]">Rate breakdown</div>
                               <div className="flex items-center justify-between gap-4">
-                                <span className="min-w-0 text-white/80">Base rate</span>
+                                <span className="min-w-0 text-primary-foreground/80">Base rate</span>
                                 <span className="shrink-0 text-right font-bold">${vehicle.base_fare.toFixed(2)}</span>
                               </div>
                               <div className="flex items-center justify-between gap-4">
-                                <span className="min-w-0 text-white/80">Distance ({calculatedDistance} km)</span>
+                                <span className="min-w-0 text-primary-foreground/80">Distance ({calculatedDistance} km)</span>
                                 <span className="shrink-0 text-right font-bold">${breakdown.distanceCost}</span>
                               </div>
                               {parseFloat(breakdown.airportCharge.toString()) > 0 && (
-                                <div className="flex items-center justify-between gap-4 text-yellow-400">
+                                <div className="flex items-center justify-between gap-4 text-accent">
                                   <span className="min-w-0">Airport surcharge</span>
                                   <span className="shrink-0 text-right font-bold">+${breakdown.airportCharge.toFixed(2)}</span>
                                 </div>
                               )}
                               {parseFloat(breakdown.nightCharge.toString()) > 0 && (
-                                <div className="flex items-center justify-between gap-4 text-yellow-400">
+                                <div className="flex items-center justify-between gap-4 text-accent">
                                   <span className="min-w-0">Night surcharge</span>
                                   <span className="shrink-0 text-right font-bold">+${breakdown.nightCharge.toFixed(2)}</span>
                                 </div>
                               )}
                               {isReturn && (
-                                <div className="flex items-center justify-between gap-4 text-emerald-400 border-t border-white/10 pt-2">
+                                <div className="flex items-center justify-between gap-4 text-[color:var(--cream)] border-t border-primary-foreground/10 pt-2">
                                   <span className="min-w-0">Round-trip (x2)</span>
                                   <span className="shrink-0 text-right font-bold">-5% disc</span>
                                 </div>
@@ -965,8 +964,8 @@ Surcharge Context: ${specialRequests || "None"}
                           className={cn(
                             "w-full h-11 rounded-xl font-black text-xs uppercase tracking-widest transition-all mt-4 shadow-sm",
                             isSelected
-                              ? "bg-[#051f36] text-white border border-[#051f36]"
-                              : "bg-transparent border border-[#051f36] text-[#051f36] hover:bg-[#051f36] hover:text-white"
+                              ? "bg-primary text-primary-foreground border border-primary"
+                              : "bg-transparent border border-primary text-primary hover:bg-primary hover:text-primary-foreground"
                           )}
                         >
                           {isSelected ? "Vehicle Selected" : "Select Option"}
@@ -980,10 +979,10 @@ Surcharge Context: ${specialRequests || "None"}
 
               {/* 6. Continue to Booking */}
               {selectedVehicle && (
-                <div className="bg-white rounded-3xl border border-slate-200/80 shadow-2xl shadow-[#051f36]/5 p-6 md:p-8 space-y-6 scroll-mt-24 flex flex-col sm:flex-row items-center justify-between" id="booking-form-section">
+                <div className="bg-card rounded-3xl border border-border/80 shadow-2xl shadow-primary/5 p-6 md:p-8 space-y-6 scroll-mt-24 flex flex-col sm:flex-row items-center justify-between" id="booking-form-section">
                   <div>
-                    <h2 className="text-xl font-black text-slate-900 tracking-tight">Ready to book your transfer?</h2>
-                    <p className="text-xs text-slate-500 font-medium mt-1">Continue to enter your contact details. No payment is required today.</p>
+                    <h2 className="text-xl font-black text-foreground tracking-tight">Ready to book your transfer?</h2>
+                    <p className="text-xs text-muted-foreground font-medium mt-1">Continue to enter your contact details. No payment is required today.</p>
                   </div>
                   <Button
                     onClick={() => {
@@ -1008,7 +1007,7 @@ Surcharge Context: ${specialRequests || "None"}
                       sessionStorage.setItem("transportBookingDraft", JSON.stringify(draft));
                       window.location.href = "/booking/contact?type=transport";
                     }}
-                    className="w-full sm:w-auto h-14 px-8 bg-[#051f36] hover:bg-[#0a2e4c] rounded-xl font-black text-xs uppercase tracking-widest shadow-md text-white border-none flex items-center gap-2 group transition-all"
+                    className="w-full sm:w-auto h-14 px-8 bg-primary hover:bg-secondary rounded-xl font-black text-xs uppercase tracking-widest shadow-md text-primary-foreground border-none flex items-center gap-2 group transition-all"
                   >
                     Continue <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                   </Button>
@@ -1019,85 +1018,85 @@ Surcharge Context: ${specialRequests || "None"}
 
             {/* 5. Sticky Journey Summary Sidebar */}
             <div className="relative lg:block">
-              <div className="lg:sticky lg:top-32 bg-white rounded-3xl border border-slate-200/80 shadow-2xl shadow-[#051f36]/5 p-6 overflow-hidden space-y-6">
-                <div className="absolute top-0 left-0 right-0 h-1.5 bg-[#051f36]" />
+              <div className="lg:sticky lg:top-32 bg-card rounded-3xl border border-border/80 shadow-2xl shadow-primary/5 p-6 overflow-hidden space-y-6">
+                <div className="absolute top-0 left-0 right-0 h-1.5 bg-primary" />
                 
                 <div>
-                  <h3 className="text-base font-black text-slate-900 uppercase tracking-tight">Journey Summary</h3>
-                  <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider mt-0.5">Private Transfer Details</p>
+                  <h3 className="text-base font-black text-foreground uppercase tracking-tight">Journey Summary</h3>
+                  <p className="text-[10px] text-muted-foreground/70 font-semibold uppercase tracking-wider mt-0.5">Private Transfer Details</p>
                 </div>
 
-                <div className="space-y-4 text-xs font-medium text-slate-600">
+                <div className="space-y-4 text-xs font-medium text-muted-foreground">
                   
                   {/* Route indicators */}
-                  <div className="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-[1.5px] before:bg-slate-200">
+                  <div className="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-[1.5px] before:bg-border">
                     
                     <div className="relative">
-                      <span className="absolute left-[-22px] top-0.5 w-3 h-3 rounded-full bg-slate-350 border-2 border-white ring-2 ring-slate-100" />
-                      <span className="text-[9px] uppercase font-black text-slate-400 tracking-wider block leading-none mb-1">Pickup</span>
-                      <strong className="text-slate-900 block leading-tight">{pickup || "Not selected yet"}</strong>
+                      <span className="absolute left-[-22px] top-0.5 w-3 h-3 rounded-full bg-border border-2 border-card ring-2 ring-border/60" />
+                      <span className="text-[9px] uppercase font-black text-muted-foreground/70 tracking-wider block leading-none mb-1">Pickup</span>
+                      <strong className="text-foreground block leading-tight">{pickup || "Not selected yet"}</strong>
                     </div>
 
                     <div className="relative">
-                      <span className="absolute left-[-22px] top-0.5 w-3 h-3 rounded-full bg-[#051f36] border-2 border-white" />
-                      <span className="text-[9px] uppercase font-black text-slate-400 tracking-wider block leading-none mb-1">Destination</span>
-                      <strong className="text-slate-900 block leading-tight">{destination || "Not selected yet"}</strong>
+                      <span className="absolute left-[-22px] top-0.5 w-3 h-3 rounded-full bg-primary border-2 border-card" />
+                      <span className="text-[9px] uppercase font-black text-muted-foreground/70 tracking-wider block leading-none mb-1">Destination</span>
+                      <strong className="text-foreground block leading-tight">{destination || "Not selected yet"}</strong>
                     </div>
 
                   </div>
 
-                  <div className="border-t border-slate-100 pt-4 grid grid-cols-2 gap-4">
+                  <div className="border-t border-border/60 pt-4 grid grid-cols-2 gap-4">
                     <div>
-                      <span className="text-[9px] uppercase font-black text-slate-400 tracking-wider block mb-0.5">Departure</span>
-                      <span className="text-slate-900 font-bold block">{date ? format(new Date(date), "MMM d, yyyy") : "Tomorrow"}</span>
-                      <span className="text-slate-500 block text-[10px] mt-0.5">{time} hrs</span>
+                      <span className="text-[9px] uppercase font-black text-muted-foreground/70 tracking-wider block mb-0.5">Departure</span>
+                      <span className="text-foreground font-bold block">{date ? format(new Date(date), "MMM d, yyyy") : "Tomorrow"}</span>
+                      <span className="text-muted-foreground block text-[10px] mt-0.5">{time} hrs</span>
                     </div>
                     {isReturn && returnDate && (
                       <div>
-                        <span className="text-[9px] uppercase font-black text-emerald-600 tracking-wider block mb-0.5">Return Leg</span>
-                        <span className="text-slate-900 font-bold block">{format(new Date(returnDate), "MMM d, yyyy")}</span>
-                        <span className="text-slate-500 block text-[10px] mt-0.5">{returnTime} hrs</span>
+                        <span className="text-[9px] uppercase font-black text-[color:var(--forest-green)] tracking-wider block mb-0.5">Return Leg</span>
+                        <span className="text-foreground font-bold block">{format(new Date(returnDate), "MMM d, yyyy")}</span>
+                        <span className="text-muted-foreground block text-[10px] mt-0.5">{returnTime} hrs</span>
                       </div>
                     )}
                   </div>
 
-                  <div className="border-t border-slate-100 pt-4 grid grid-cols-2 gap-4">
+                  <div className="border-t border-border/60 pt-4 grid grid-cols-2 gap-4">
                     <div>
-                      <span className="text-[9px] uppercase font-black text-slate-400 tracking-wider block mb-0.5">Distance</span>
-                      <span className="text-slate-900 font-bold block">{calculatedDistance ? `${calculatedDistance} km` : "N/A"}</span>
+                      <span className="text-[9px] uppercase font-black text-muted-foreground/70 tracking-wider block mb-0.5">Distance</span>
+                      <span className="text-foreground font-bold block">{calculatedDistance ? `${calculatedDistance} km` : "N/A"}</span>
                     </div>
                     <div>
-                      <span className="text-[9px] uppercase font-black text-slate-400 tracking-wider block mb-0.5">Duration</span>
-                      <span className="text-slate-900 font-bold block">{calculatedDuration ? `~${Math.round(calculatedDuration / 60)} hrs` : "N/A"}</span>
+                      <span className="text-[9px] uppercase font-black text-muted-foreground/70 tracking-wider block mb-0.5">Duration</span>
+                      <span className="text-foreground font-bold block">{calculatedDuration ? `~${Math.round(calculatedDuration / 60)} hrs` : "N/A"}</span>
                     </div>
                   </div>
 
-                  <div className="border-t border-slate-100 pt-4">
-                    <span className="text-[9px] uppercase font-black text-slate-400 tracking-wider block mb-1">Selected Vehicle</span>
+                  <div className="border-t border-border/60 pt-4">
+                    <span className="text-[9px] uppercase font-black text-muted-foreground/70 tracking-wider block mb-1">Selected Vehicle</span>
                     {selectedVehicle ? (
-                      <div className="flex items-center gap-3 bg-slate-50 border border-slate-100 rounded-xl p-2.5">
+                      <div className="flex items-center gap-3 bg-muted/40 border border-border/60 rounded-xl p-2.5">
                         <img 
                           src={selectedVehicle.image_url} 
                           alt={selectedVehicle.name} 
                           className="w-12 h-10 object-cover rounded-lg shrink-0"
                         />
                         <div>
-                          <strong className="text-slate-900 block leading-tight text-xs">{selectedVehicle.name}</strong>
-                          <span className="text-[9.5px] text-slate-400 block font-semibold mt-0.5">{passengers} Pax / {luggage} Bags</span>
+                          <strong className="text-foreground block leading-tight text-xs">{selectedVehicle.name}</strong>
+                          <span className="text-[9.5px] text-muted-foreground/70 block font-semibold mt-0.5">{passengers} Pax / {luggage} Bags</span>
                         </div>
                       </div>
                     ) : (
-                      <span className="text-slate-400 italic font-semibold block">None selected</span>
+                      <span className="text-muted-foreground/70 italic font-semibold block">None selected</span>
                     )}
                   </div>
 
                   {selectedVehicle && (
-                    <div className="border-t border-slate-100 pt-4 space-y-2">
+                    <div className="border-t border-border/60 pt-4 space-y-2">
                       <div className="flex justify-between items-baseline">
-                        <span className="text-[10px] uppercase font-black text-slate-500 tracking-wider">Estimated Total</span>
+                        <span className="text-[10px] uppercase font-black text-muted-foreground tracking-wider">Estimated Total</span>
                         <div className="text-right">
-                          <span className="text-2xl font-black text-[#051f36]">${totalCalculatedPrice.toFixed(0)}</span>
-                          <span className="text-[10px] text-slate-400 block font-semibold leading-none mt-0.5">All Inclusive USD</span>
+                          <span className="text-2xl font-black text-primary">${totalCalculatedPrice.toFixed(0)}</span>
+                          <span className="text-[10px] text-muted-foreground/70 block font-semibold leading-none mt-0.5">All Inclusive USD</span>
                         </div>
                       </div>
                     </div>
@@ -1113,42 +1112,42 @@ Surcharge Context: ${specialRequests || "None"}
       )}
 
       {/* 7. Trust / Policy Section */}
-      <section className="bg-slate-50 border-t border-b border-slate-100 py-16">
+      <section className="bg-muted/40 border-t border-b border-border/60 py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-xl mx-auto mb-12">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#051f36]/60">Travel Ready Tours Standards</span>
-            <h2 className="text-2xl md:text-3xl font-black text-slate-900 tracking-tight mt-1">Why Travel With Us?</h2>
+            <span className="text-[10px] font-black uppercase tracking-widest text-primary/60">Travel Ready Tours Standards</span>
+            <h2 className="text-2xl md:text-3xl font-black text-foreground tracking-tight mt-1">Why Travel With Us?</h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             
-            <div className="bg-white rounded-3xl p-6 border border-slate-200/60 shadow-sm flex items-start gap-4">
-              <div className="p-3 bg-[#051f36]/5 rounded-2xl text-[#051f36] shrink-0">
+            <div className="bg-card rounded-3xl p-6 border border-border/60 shadow-sm flex items-start gap-4">
+              <div className="p-3 bg-primary/5 rounded-2xl text-primary shrink-0">
                 <ShieldCheck className="w-5 h-5" />
               </div>
               <div className="space-y-1">
-                <h4 className="text-sm font-black text-slate-900 uppercase tracking-wide">Free Cancellation</h4>
-                <p className="text-xs text-slate-500 leading-relaxed font-medium">Cancel for free at any point prior to vehicle arrival. We believe in flexible travel experiences.</p>
+                <h4 className="text-sm font-black text-foreground uppercase tracking-wide">Free Cancellation</h4>
+                <p className="text-xs text-muted-foreground leading-relaxed font-medium">Cancel for free at any point prior to vehicle arrival. We believe in flexible travel experiences.</p>
               </div>
             </div>
 
-            <div className="bg-white rounded-3xl p-6 border border-slate-200/60 shadow-sm flex items-start gap-4">
-              <div className="p-3 bg-[#051f36]/5 rounded-2xl text-[#051f36] shrink-0">
+            <div className="bg-card rounded-3xl p-6 border border-border/60 shadow-sm flex items-start gap-4">
+              <div className="p-3 bg-primary/5 rounded-2xl text-primary shrink-0">
                 <Clock className="w-5 h-5" />
               </div>
               <div className="space-y-1">
-                <h4 className="text-sm font-black text-slate-900 uppercase tracking-wide">Flight Delayed? Free Tracking</h4>
-                <p className="text-xs text-slate-500 leading-relaxed font-medium">Provide your flight number, and our drivers will track your touchdown real-time. No waiting charges.</p>
+                <h4 className="text-sm font-black text-foreground uppercase tracking-wide">Flight Delayed? Free Tracking</h4>
+                <p className="text-xs text-muted-foreground leading-relaxed font-medium">Provide your flight number, and our drivers will track your touchdown real-time. No waiting charges.</p>
               </div>
             </div>
 
-            <div className="bg-white rounded-3xl p-6 border border-slate-200/60 shadow-sm flex items-start gap-4">
-              <div className="p-3 bg-[#051f36]/5 rounded-2xl text-[#051f36] shrink-0">
+            <div className="bg-card rounded-3xl p-6 border border-border/60 shadow-sm flex items-start gap-4">
+              <div className="p-3 bg-primary/5 rounded-2xl text-primary shrink-0">
                 <Car className="w-5 h-5" />
               </div>
               <div className="space-y-1">
-                <h4 className="text-sm font-black text-slate-900 uppercase tracking-wide">Verified Local Drivers</h4>
-                <p className="text-xs text-slate-500 leading-relaxed font-medium">Travel with vetted, licensed professionals holding safe driver certificates. All cars are commercially insured.</p>
+                <h4 className="text-sm font-black text-foreground uppercase tracking-wide">Verified Local Drivers</h4>
+                <p className="text-xs text-muted-foreground leading-relaxed font-medium">Travel with vetted, licensed professionals holding safe driver certificates. All cars are commercially insured.</p>
               </div>
             </div>
 
@@ -1158,37 +1157,37 @@ Surcharge Context: ${specialRequests || "None"}
 
       {/* Success Modal */}
       {showSuccessModal && (
-        <div className="fixed inset-0 bg-[#051f36]/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-[2rem] border border-slate-200 shadow-2xl p-6 md:p-8 max-w-lg w-full text-center relative overflow-hidden animate-scale-up">
-            <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-emerald-500 to-teal-600" />
+        <div className="fixed inset-0 bg-primary/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+          <div className="bg-card rounded-[2rem] border border-border shadow-2xl p-6 md:p-8 max-w-lg w-full text-center relative overflow-hidden animate-scale-up">
+            <div className="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-[var(--forest-green)] to-[var(--gold)]" />
             
-            <div className="bg-emerald-50 text-emerald-600 p-4 rounded-full w-max mx-auto mb-6">
+            <div className="bg-[var(--forest-green)]/10 text-[color:var(--forest-green)] p-4 rounded-full w-max mx-auto mb-6">
               <CheckCircle className="w-12 h-12 stroke-[2px]" />
             </div>
 
-            <h3 className="text-2xl font-black text-slate-900 tracking-tight mb-2">Transfer Inquiry Received!</h3>
-            <p className="text-xs text-slate-500 font-medium leading-relaxed max-w-sm mx-auto mb-6">
-              Thank you, <strong className="text-slate-900">{fullName}</strong>. Your transfer inquiry has been logged in our system. No payment is required today.
+            <h3 className="text-2xl font-black text-foreground tracking-tight mb-2">Transfer Inquiry Received!</h3>
+            <p className="text-xs text-muted-foreground font-medium leading-relaxed max-w-sm mx-auto mb-6">
+              Thank you, <strong className="text-foreground">{fullName}</strong>. Your transfer inquiry has been logged in our system. No payment is required today.
             </p>
 
-            <div className="bg-slate-50 border border-slate-100 rounded-2xl p-4 space-y-2 text-left mb-6">
-              <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider text-slate-500">
+            <div className="bg-muted/40 border border-border/60 rounded-2xl p-4 space-y-2 text-left mb-6">
+              <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                 <span>Booking Reference</span>
-                <span className="text-slate-900 font-black">{bookingReference}</span>
+                <span className="text-foreground font-black">{bookingReference}</span>
               </div>
-              <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider text-slate-500 border-t border-slate-100 pt-2">
+              <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider text-muted-foreground border-t border-border/60 pt-2">
                 <span>Inquiry Status</span>
-                <span className="px-2 py-0.5 bg-yellow-500/10 text-yellow-600 rounded font-black">PENDING CONFIRMATION</span>
+                <span className="px-2 py-0.5 bg-accent/15 text-accent-foreground rounded font-black">PENDING CONFIRMATION</span>
               </div>
-              <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider text-slate-500 border-t border-slate-100 pt-2">
+              <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-wider text-muted-foreground border-t border-border/60 pt-2">
                 <span>Payment Status</span>
-                <span className="px-2 py-0.5 bg-rose-500/10 text-rose-600 rounded font-black">UNPAID</span>
+                <span className="px-2 py-0.5 bg-destructive/10 text-destructive rounded font-black">UNPAID</span>
               </div>
             </div>
 
-            <div className="text-[11px] text-slate-600 leading-normal bg-blue-50 border border-blue-150 rounded-2xl p-4 text-left mb-8 flex items-start gap-2.5">
-              <Info className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-              <span>Our transport team will review the distance (<strong className="text-slate-900">{calculatedDistance} km</strong>) and assign a trusted local driver. We will send the driver contact card to <strong className="text-slate-900">{email}</strong> within 15 minutes!</span>
+            <div className="text-[11px] text-muted-foreground leading-normal bg-primary/5 border border-primary/15 rounded-2xl p-4 text-left mb-8 flex items-start gap-2.5">
+              <Info className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+              <span>Our transport team will review the distance (<strong className="text-foreground">{calculatedDistance} km</strong>) and assign a trusted local driver. We will send the driver contact card to <strong className="text-foreground">{email}</strong> within 15 minutes!</span>
             </div>
 
             <Button
@@ -1203,7 +1202,7 @@ Surcharge Context: ${specialRequests || "None"}
                 setPhone("");
                 setSpecialRequests("");
               }}
-              className="w-full h-12 bg-[#051f36] hover:bg-[#0a2e4c] rounded-xl font-black text-xs uppercase tracking-widest shadow-md text-white border-none"
+              className="w-full h-12 bg-primary hover:bg-secondary rounded-xl font-black text-xs uppercase tracking-widest shadow-md text-primary-foreground border-none"
             >
               Done / Return to Transfers
             </Button>
