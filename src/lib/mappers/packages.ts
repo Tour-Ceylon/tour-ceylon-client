@@ -37,27 +37,30 @@ function hasValue(value: string | null | undefined): value is string {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-function normalizePackageGallery(pkg: PackageResponse) {
+function normalizePackageGallery(pkg: any) {
   return [...(pkg.gallery ?? [])]
-    .filter((item) => hasValue(item.url))
+    .filter((item) => hasValue(item.url || item.secure_url))
     .sort((left, right) => (left.sort_order ?? Number.MAX_SAFE_INTEGER) - (right.sort_order ?? Number.MAX_SAFE_INTEGER))
     .map((item) => ({
       id: item.id,
-      url: item.url,
-      alt: hasValue(item.alt_text) ? item.alt_text.trim() : pkg.name,
+      url: item.url || item.secure_url,
+      alt: hasValue(item.alt_text) ? item.alt_text.trim() : (pkg.name || pkg.title),
       sortOrder: item.sort_order ?? Number.MAX_SAFE_INTEGER,
-      isPrimary: item.is_primary,
+      isPrimary: item.is_primary ?? false,
     }));
 }
 
-function resolvePackageMedia(pkg: PackageResponse) {
+function resolvePackageMedia(pkg: any) {
   const gallery = normalizePackageGallery(pkg);
+  const coverObj = pkg.cover_image || pkg.coverMedia;
+  const coverUrl = coverObj?.url || coverObj?.secure_url;
+  
   const coverFromSummary =
-    pkg.cover_image && hasValue(pkg.cover_image.url)
+    coverObj && hasValue(coverUrl)
       ? {
-          id: pkg.cover_image.id,
-          url: pkg.cover_image.url,
-          alt: hasValue(pkg.cover_image.alt_text) ? pkg.cover_image.alt_text.trim() : pkg.name,
+          id: coverObj.id || "cover",
+          url: coverUrl,
+          alt: hasValue(coverObj.alt_text) ? coverObj.alt_text.trim() : (pkg.name || pkg.title),
           sortOrder: -1,
           isPrimary: true,
         }
@@ -67,31 +70,34 @@ function resolvePackageMedia(pkg: PackageResponse) {
 
   return {
     image: hero?.url ?? DEFAULT_PACKAGE_IMAGE,
-    imageAlt: hero?.alt ?? pkg.name,
+    imageAlt: hero?.alt ?? (pkg.name || pkg.title),
     gallery: gallery.length > 0 ? gallery : coverFromSummary ? [coverFromSummary] : [],
   };
 }
 
 export function packageToCardView(pkg: any): PackageCardView {
   const media = resolvePackageMedia(pkg);
+  const tourDetail = pkg.tour_detail || pkg.tourDetail || {};
 
   return {
     id: pkg.id,
-    name: pkg.name,
+    name: pkg.name || pkg.title || "",
     summary: pkg.summary || pkg.description?.slice(0, 120) || "",
     description: pkg.description || "",
     image: media.image,
     imageAlt: media.imageAlt,
-    route: pkg.route || pkg.route_label || "",
-    durationLabel: formatDurationDays(pkg.duration || 0),
-    nightsLabel: formatNights(pkg.nights),
-    includes: pkg.includes || pkg.included_items || [],
-    highlights: pkg.highlights || pkg.itinerary_highlights || [],
-    destinationNames: (pkg.destinations || []).map((d: any) => d.name || d.destination_name || ""),
-    basePrice: pkg.basePrice || pkg.base_price || 0,
-    category: pkg.category || "",
-    categoryLabel: formatCategoryLabel(pkg.category || ""),
-    tripStyle: pkg.tripStyle || pkg.trip_style || "",
+    route: pkg.route || pkg.route_label || tourDetail.route_summary || "",
+    durationLabel: formatDurationDays(pkg.duration || tourDetail.duration_days || 0),
+    nightsLabel: formatNights(pkg.nights || Math.max(0, (tourDetail.duration_days || 1) - 1)),
+    includes: pkg.includes || pkg.included_items || tourDetail.included_items || [],
+    highlights: pkg.highlights || pkg.itinerary_highlights || tourDetail.itinerary_highlights || [],
+    destinationNames: pkg.destinations 
+      ? pkg.destinations.map((d: any) => d.name || d.destination_name || "") 
+      : pkg.destination ? [pkg.destination.name] : [],
+    basePrice: pkg.basePrice || pkg.base_price || pkg.from_price?.amount || 0,
+    category: pkg.category || pkg.listing_type || "",
+    categoryLabel: formatCategoryLabel(pkg.category || pkg.listing_type || ""),
+    tripStyle: pkg.tripStyle || pkg.trip_style || tourDetail.difficulty_level || "",
     tripType: "tour",
   };
 }

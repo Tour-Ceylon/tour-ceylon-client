@@ -1,159 +1,77 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { PackageResultCard } from "@/components/PackageResultCard";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { PageHero } from "@/components/PageHero";
-import {
-  NoResultsState,
-  ErrorState,
-  SkeletonCardGrid,
-  SlowNetworkBanner,
-  useSlowRequest,
-} from "@/components/states";
-import { useTrip } from "@/context/TripContext";
-import { X, ChevronDown, ArrowUpDown, SlidersHorizontal, Globe, LayoutGrid, List } from "lucide-react";
-import { SearchHeader } from "@/components/SearchHeader";
-import { DynamicFiltersPanel, type FiltersState } from "@/components/DynamicFiltersPanel";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Globe, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { 
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
-import { cn } from "@/components/ui/utils";
-import { getClientPackages } from "@/lib/api/services";
-import type { PackageResponse } from "@/lib/api/types";
-import { formatCategoryLabel } from "@/lib/mappers/packages";
-
-const DEFAULT_FILTERS: FiltersState = {
-  priceRange: [0, 100000],
-  rating: null,
-  propertyTypes: [],
-  nationalParks: [],
-  wildlife: [],
-  vehicleTypes: [],
-  amenities: [],
-  difficulty: [],
-};
+import { getClientTourCategories } from "@/lib/api/services";
+import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
+import { CardDescription } from "@/components/listing/CardMeta";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export function PackagesPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const [isMounted, setIsMounted] = useState(false);
-  const [filters, setFilters] = useState<FiltersState>(DEFAULT_FILTERS);
-  const [sortBy, setSortBy] = useState<string>("recommended");
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
-  const [packages, setPackages] = useState<PackageResponse[]>([]);
+  const [categories, setCategories] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  /* True once the fetch has been running unusually long. */
-  const isSlowRequest = useSlowRequest(isLoading);
-
-  // Search Header State
-  const [searchLocation, setSearchLocation] = useState("");
-  const [searchDateRange, setSearchDateRange] = useState<{ from?: Date; to?: Date } | undefined>();
-  const [searchAdults, setSearchAdults] = useState(2);
-  const [searchChildren, setSearchChildren] = useState(0);
-  const [searchRooms, setSearchRooms] = useState(1);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
   useEffect(() => {
-    setIsMounted(true);
-  }, []);
-
-  useEffect(() => {
-    if (!isMounted) return;
-    const fetchPackages = async () => {
-      setIsLoading(true);
-      setError(null);
+    const fetchCategories = async () => {
       try {
-        const response = await getClientPackages();
-        setPackages(response);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load packages");
-        setPackages([]);
+        const data = await getClientTourCategories();
+        setCategories(data);
+      } catch (err: any) {
+        console.error("Packages Fetch Error:", err);
+        setError(err?.message || "Failed to load tour packages.");
       } finally {
         setIsLoading(false);
       }
     };
+    fetchCategories();
+  }, []);
 
-    void fetchPackages();
-  }, [isMounted]);
-
-  const filteredResults = useMemo(() => {
-    return packages.filter((pkg) => {
-      // Price Filter
-      const price = pkg.basePrice || 0;
-      if (price < filters.priceRange[0] || price > filters.priceRange[1]) return false;
-
-      // Category Filter (reusing propertyTypes for packages)
-      if (filters.propertyTypes.length > 0) {
-        if (!filters.propertyTypes.some(cat => pkg.category?.toLowerCase() === cat.toLowerCase())) {
-            return false;
-        }
-      }
-
-      // Location Filter (Search Header)
-      if (searchLocation) {
-        const loc = searchLocation.toLowerCase();
-        const matchesLocation = 
-            pkg.name?.toLowerCase().includes(loc) || 
-            pkg.route?.toLowerCase().includes(loc) ||
-            pkg.destinations?.some(d => d.name?.toLowerCase().includes(loc));
-        if (!matchesLocation) return false;
-      }
-
-      return true;
-    }).sort((a, b) => {
-      if (sortBy === "price-low") {
-        return (a.basePrice || 0) - (b.basePrice || 0);
-      }
-      if (sortBy === "price-high") {
-        return (b.basePrice || 0) - (a.basePrice || 0);
-      }
-      return 0;
-    });
-  }, [filters, packages, sortBy, searchLocation, searchDateRange, searchAdults, searchChildren, searchRooms]);
-
-  const handleFilterChange = (newFilters: FiltersState) => setFilters(newFilters);
-  const handleClearAll = () => setFilters(DEFAULT_FILTERS);
-
-  const handleHeaderSearch = (params: { location: string; date?: { from?: Date; to?: Date }; adults: number; children: number; rooms: number }) => {
-    setSearchLocation(params.location);
-    setSearchDateRange(params.date);
-    setSearchAdults(params.adults);
-    setSearchChildren(params.children);
-    setSearchRooms(params.rooms);
-  };
-
-  if (!isMounted) {
+  if (isLoading) {
     return (
-        <div className="min-h-screen bg-background">
-            <div className="bg-card border-b border-border/40 pb-16">
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
-                    <div className="h-6 w-32 bg-muted animate-pulse rounded mb-4" />
-                    <div className="h-20 w-full max-w-lg bg-muted animate-pulse rounded mb-4" />
-                    <div className="h-4 w-64 bg-muted animate-pulse rounded" />
-                </div>
-            </div>
+      <div className="min-h-screen bg-background">
+        <PageHero
+          category="Packages"
+          eyebrow="Curated Itineraries"
+          titleLead="Complete holiday"
+          titleEmphasis="packages"
+          subtitle="All-inclusive journeys designed for every traveler"
+        />
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-16">
+          <Skeleton className="h-8 w-64 mb-6 rounded-lg" />
+          <div className="flex gap-6 overflow-hidden">
+            {[1, 2, 3].map((j) => (
+              <Skeleton key={j} className="h-48 w-64 shrink-0 rounded-3xl" />
+            ))}
+          </div>
         </div>
+      </div>
     );
   }
 
+  if (error) {
+    return (
+      <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center">
+        <Globe className="w-12 h-12 text-muted-foreground mb-4" />
+        <h2 className="text-2xl font-black text-foreground mb-2">Something went wrong</h2>
+        <p className="text-muted-foreground mb-6">{error}</p>
+        <Button onClick={() => window.location.reload()} variant="outline">Try Again</Button>
+      </div>
+    );
+  }
+
+  const activePackages = selectedCategory 
+    ? categories.find(c => c.id === selectedCategory)?.packages || [] 
+    : categories.flatMap(c => c.packages || []);
+
   return (
-    <div className="min-h-screen bg-background">
-      {/* Hero - the same block every browse category uses, so this page no
-          longer opens on a bare panel. Its own wording is kept; only the
-          structure is shared. */}
+    <div className="min-h-screen bg-background pb-20">
       <PageHero
         category="Packages"
         eyebrow="Curated Itineraries"
@@ -162,183 +80,172 @@ export function PackagesPage() {
         subtitle="All-inclusive journeys designed for every traveler"
       />
 
-      <SearchHeader 
-        activeTab="Packages" 
-        onSearch={handleHeaderSearch}
-        className="py-2" 
-      />
-      
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 md:py-8">
-        <section className="mb-4">
-            <div className="flex items-center justify-between border-b border-border/50 pb-4">
-                <div className="flex items-center gap-4">
-                    <span className="text-[11px] font-black uppercase tracking-widest text-muted-foreground/70">
-                        {filteredResults.length} {filteredResults.length === 1 ? "Package" : "Packages"} Found
-                    </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                    {/* Grid / List toggle */}
-                    <div className="hidden sm:flex items-center bg-muted/60 rounded-xl p-1 gap-0.5">
-                        <button
-                            id="view-grid-btn"
-                            onClick={() => setViewMode("grid")}
-                            className={cn(
-                                "p-2 rounded-lg transition-all duration-200",
-                                viewMode === "grid"
-                                    ? "bg-card shadow-sm text-primary"
-                                    : "text-muted-foreground hover:text-foreground"
-                            )}
-                            aria-label="Grid view"
-                        >
-                            <LayoutGrid className="w-4 h-4" />
-                        </button>
-                        <button
-                            id="view-list-btn"
-                            onClick={() => setViewMode("list")}
-                            className={cn(
-                                "p-2 rounded-lg transition-all duration-200",
-                                viewMode === "list"
-                                    ? "bg-card shadow-sm text-primary"
-                                    : "text-muted-foreground hover:text-foreground"
-                            )}
-                            aria-label="List view"
-                        >
-                            <List className="w-4 h-4" />
-                        </button>
-                    </div>
-
-                    <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                            <Button variant="outline" size="sm" className="rounded-xl border-2 font-black text-[10px] uppercase tracking-widest px-4 h-9 gap-2">
-                                <ArrowUpDown className="w-3.5 h-3.5" />
-                                Sort By: {sortBy.replace("-", " ")}
-                                <ChevronDown className="w-3.5 h-3.5 opacity-50" />
-                            </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" className="rounded-2xl p-2 shadow-2xl border-none min-w-[200px]">
-                            <DropdownMenuItem onClick={() => setSortBy("recommended")} className="rounded-xl font-bold text-xs p-3">Recommended</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setSortBy("price-low")} className="rounded-xl font-bold text-xs p-3">Price: Low to High</DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => setSortBy("price-high")} className="rounded-xl font-bold text-xs p-3">Price: High to Low</DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
-                </div>
-            </div>
-        </section>
-
-        <div className="grid lg:grid-cols-5 gap-8 items-start">
-          <aside className="hidden lg:block lg:col-span-1 sticky top-32">
-            <DynamicFiltersPanel 
-              activeTab="Packages"
-              filters={filters}
-              onChange={handleFilterChange}
-              onClearAll={handleClearAll}
-              resultsCount={filteredResults.length}
-            />
-          </aside>
-
-          {/* Mobile Filter & Sort Bar */}
-          <div className="lg:hidden flex items-center gap-3 mb-8">
-            <Sheet>
-                <SheetTrigger asChild>
-                    <Button variant="outline" className="flex-1 h-12 rounded-2xl font-black text-xs uppercase tracking-widest gap-2 bg-card border-2">
-                        <SlidersHorizontal className="w-4 h-4" />
-                        Filters
-                    </Button>
-                </SheetTrigger>
-                <SheetContent side="bottom" className="h-[90vh] rounded-t-[3rem] p-6 pt-10 border-none px-4">
-                    <SheetHeader className="hidden">
-                        <SheetTitle>Filters</SheetTitle>
-                    </SheetHeader>
-                    <div className="overflow-y-auto h-full pb-10">
-                        <DynamicFiltersPanel 
-                            activeTab="Packages"
-                            filters={filters}
-                            onChange={handleFilterChange}
-                            onClearAll={handleClearAll}
-                            resultsCount={filteredResults.length}
-                        />
-                    </div>
-                </SheetContent>
-            </Sheet>
-            
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="outline" className="flex-1 h-12 rounded-2xl border-2 font-black text-xs uppercase tracking-widest gap-2 bg-card">
-                        <ArrowUpDown className="w-4 h-4" />
-                        Sort
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="rounded-[2rem] p-3 shadow-2xl border-none min-w-[240px] mt-2">
-                    <DropdownMenuItem onClick={() => setSortBy("recommended")} className="rounded-xl font-bold text-sm p-4">Recommended</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setSortBy("price-low")} className="rounded-xl font-bold text-sm p-4">Price: Low to High</DropdownMenuItem>
-                    <DropdownMenuItem onClick={() => setSortBy("price-high")} className="rounded-xl font-bold text-sm p-4">Price: High to Low</DropdownMenuItem>
-                </DropdownMenuContent>
-            </DropdownMenu>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
+        {categories.length === 0 ? (
+          <div className="text-center py-20">
+            <Globe className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
+            <h2 className="text-2xl font-black text-foreground mb-2">No Packages Available</h2>
+            <p className="text-muted-foreground">Check back later for new curated itineraries.</p>
           </div>
+        ) : (
+          <div className="space-y-16">
+            
+            {/* 1. TOUR TYPES (CATEGORIES) */}
+            <section>
+              <h2 className="text-2xl md:text-3xl font-black text-foreground tracking-tight mb-2">
+                Looking for a specific trip?
+              </h2>
+              <p className="text-muted-foreground mb-8">Explore tour types, destinations, and more to start planning</p>
+              
+              <ScrollArea className="w-full whitespace-nowrap pb-6">
+                <div className="flex w-max space-x-6 px-1">
+                  {/* All Tours card */}
+                  <div 
+                    className={`group cursor-pointer shrink-0 w-[240px] md:w-[280px] rounded-3xl overflow-hidden relative transition-all ${!selectedCategory ? 'ring-4 ring-primary shadow-lg' : 'hover:scale-105 shadow-sm'}`}
+                    onClick={() => setSelectedCategory(null)}
+                  >
+                    <div className="aspect-[4/3] bg-muted relative">
+                      <ImageWithFallback
+                        src={
+                          categories.flatMap(c => c.packages || []).find(p => p.card_image || p.hero_image)?.card_image ||
+                          "https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=1600&h=900&fit=crop&auto=format"
+                        }
+                        alt="All Tours"
+                        className="w-full h-full object-cover brightness-[0.85] transition-transform duration-700 group-hover:scale-110"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+                      <div className="absolute bottom-4 left-4 right-4">
+                        <h3 className="text-white font-black text-lg md:text-xl truncate shadow-sm mb-1">All Tours</h3>
+                        <p className="text-white/80 text-xs font-bold uppercase tracking-widest">
+                          {categories.reduce((acc, c) => acc + (c.packages?.length || 0), 0)} Total Packages
+                        </p>
+                      </div>
+                    </div>
+                  </div>
 
-          <div className="lg:col-span-4">
-            {isLoading && (
-              <>
-                {isSlowRequest && (
-                  <div className="mb-6">
-                    <SlowNetworkBanner />
+                  {/* 8 Tour Category Cards */}
+                  {categories.map((category) => {
+                    const coverImage =
+                      category.heroImage ||
+                      category.packages?.[0]?.card_image ||
+                      category.packages?.[0]?.hero_image ||
+                      "";
+                    const isSelected = selectedCategory === category.id;
+                    return (
+                      <div
+                        key={category.id}
+                        className={`group cursor-pointer shrink-0 w-[240px] md:w-[280px] rounded-3xl overflow-hidden relative transition-all ${isSelected ? 'ring-4 ring-primary shadow-lg' : 'hover:scale-105 shadow-sm hover:shadow-md'}`}
+                        onClick={() => setSelectedCategory(category.id)}
+                      >
+                        <div className="aspect-[4/3] bg-muted relative">
+                          <ImageWithFallback
+                            src={coverImage}
+                            alt={category.name}
+                            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 brightness-[0.85]"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
+                          <div className="absolute bottom-4 left-4 right-4">
+                            <h3 className="text-white font-black text-lg md:text-xl truncate shadow-sm mb-1">{category.name}</h3>
+                            <p className="text-white/80 text-xs font-bold uppercase tracking-widest">{category.packages?.length || 0} Packages</p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <ScrollBar orientation="horizontal" className="hidden md:flex" />
+              </ScrollArea>
+            </section>
+
+            {/* 2. PACKAGES LISTING */}
+            <section className="relative pt-8 border-t border-border/50">
+              <div className="flex items-end justify-between mb-8">
+                <div>
+                  <h2 className="text-2xl md:text-3xl font-black text-foreground tracking-tight mb-2">
+                    {selectedCategory ? categories.find(c => c.id === selectedCategory)?.name : "All Packages"}
+                  </h2>
+                  <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">
+                    {activePackages.length} Packages Available
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {activePackages.map((pkg: any) => (
+                  <div
+                    key={pkg.id}
+                    className="card-interactive group cursor-pointer flex flex-col h-full overflow-hidden border border-border shadow-sm hover:shadow-xl transition-all rounded-3xl bg-card hover:border-primary/40"
+                    onClick={() => router.push(`/packages/${pkg.slug}`)}
+                  >
+                    {/* Top Image */}
+                    <div className="relative aspect-[4/3] bg-muted overflow-hidden">
+                      <ImageWithFallback
+                        src={pkg.card_image || pkg.hero_image || ""}
+                        alt={pkg.title}
+                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                      />
+                      <div className="absolute top-4 left-4 flex gap-2">
+                        <div className="bg-card/95 backdrop-blur-md shadow-xl border border-border/40 px-3 py-1.5 text-[10px] uppercase tracking-widest rounded-xl font-black text-foreground">
+                          {pkg.durationLabel || `${pkg.days} Days / ${pkg.nights} Nights`}
+                        </div>
+                      </div>
+                      {pkg.audienceTag && (
+                        <div className="absolute top-4 right-4">
+                          <div className="bg-primary/90 text-primary-foreground backdrop-blur-md px-3 py-1.5 text-[10px] uppercase tracking-widest rounded-xl font-black shadow-md">
+                            {pkg.audienceTag}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Content */}
+                    <div className="p-6 flex flex-col flex-1">
+                      <div className="mb-4 space-y-2">
+                        <h3 className="font-black text-foreground whitespace-normal line-clamp-2 leading-tight group-hover:text-primary transition-colors text-lg md:text-xl tracking-tight">
+                          {pkg.title}
+                        </h3>
+                        {pkg.subtitle && (
+                          <p className="text-sm text-muted-foreground whitespace-normal line-clamp-2 leading-relaxed">
+                            {pkg.subtitle}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Signature destinations */}
+                      {pkg.signatureDestinations && pkg.signatureDestinations.length > 0 && (
+                        <div className="mb-4 text-xs font-semibold text-muted-foreground/90 flex items-start gap-1.5">
+                          <span className="text-primary font-bold">Route:</span>
+                          <span className="line-clamp-1">{pkg.signatureDestinations.slice(0, 4).join(" • ")}</span>
+                        </div>
+                      )}
+                      
+                      <div className="mt-auto pt-4 flex items-center justify-between border-t border-border/50">
+                        <div className="text-[11px] font-black text-primary uppercase tracking-widest">
+                          {pkg.tourType || "Private Tour"}
+                        </div>
+                        <Button 
+                          variant="ghost" 
+                          className="group-hover:bg-primary group-hover:text-primary-foreground rounded-xl h-8 px-3 transition-colors"
+                        >
+                          <span className="text-[10px] font-black uppercase tracking-widest">View Details</span>
+                          <ArrowRight className="w-3.5 h-3.5 ml-2" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+                
+                {activePackages.length === 0 && (
+                  <div className="col-span-full h-[300px] rounded-[2rem] border-2 border-dashed border-border/50 flex flex-col items-center justify-center text-center p-6 text-muted-foreground">
+                    <Globe className="w-8 h-8 mb-3 opacity-20" />
+                    <p className="font-bold text-sm">No packages currently available.</p>
                   </div>
                 )}
-                <SkeletonCardGrid count={4} viewMode={viewMode} />
-              </>
-            )}
-
-            {!isLoading && error && (
-              <ErrorState
-                title="We couldn't load packages"
-                description={error}
-                actions={
-                  <Button
-                    onClick={() => window.location.reload()}
-                    className="rounded-2xl h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
-                  >
-                    Try again
-                  </Button>
-                }
-              />
-            )}
-
-            {!isLoading && !error && (
-              <div className={cn(
-                "gap-6",
-                viewMode === "grid"
-                  ? "grid sm:grid-cols-2 xl:grid-cols-3"
-                  : "flex flex-col"
-              )}>
-                {filteredResults.map((pkg) => (
-                  <PackageResultCard
-                    key={pkg.id}
-                    packageData={pkg}
-                    viewMode={viewMode}
-                    onClick={() => router.push(`/packages/${pkg.id}`)}
-                  />
-                ))}
               </div>
-            )}
+            </section>
 
-            {!isLoading && !error && filteredResults.length === 0 && (
-              <NoResultsState
-                icon={Globe}
-                title="No packages found"
-                description="Try adjusting your filters or searching for specific destination names."
-                actions={
-                  <Button
-                    onClick={handleClearAll}
-                    className="rounded-2xl h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
-                  >
-                    Clear all filters
-                  </Button>
-                }
-              />
-            )}
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

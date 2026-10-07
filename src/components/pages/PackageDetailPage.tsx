@@ -49,7 +49,10 @@ import type { PackageResponse, PackageDayBlock } from "@/lib/api/types";
 import { formatCategoryLabel, normalizePackage } from "@/lib/mappers/packages";
 
 // Helper Functions
-function formatPrice(value: number): string {
+function formatPrice(value?: number | null): string {
+  if (value === undefined || value === null || isNaN(value) || value <= 0) {
+    return "Custom Quote";
+  }
   return new Intl.NumberFormat("en-US", {
     style: "currency",
     currency: "USD",
@@ -92,6 +95,9 @@ function formatDayTitle(dayNumber: number, title: string): string {
 }
 
 function getAccommodationLabel(day: any): string {
+  if (day.overnight && typeof day.overnight === "string" && day.overnight.trim()) {
+    return day.overnight.trim();
+  }
   if (!day.accommodation) return "";
   return day.accommodation.hotelName || day.accommodation.note || "Accommodation TBC";
 }
@@ -215,6 +221,11 @@ export function PackageDetailPage() {
          if (!hotelsMap.has(key)) {
            hotelsMap.set(key, { ...day.accommodation, day: day.day });
          }
+      } else if (day.overnight && typeof day.overnight === "string" && day.overnight.trim()) {
+         const key = day.overnight.trim();
+         if (!hotelsMap.has(key)) {
+           hotelsMap.set(key, { hotelName: `Overnight in ${key}`, day: day.day });
+         }
       }
     });
     return Array.from(hotelsMap.values());
@@ -246,6 +257,9 @@ export function PackageDetailPage() {
   }
 
   const normalizedPackage = normalizePackage(pkg);
+  const durationDays = typeof (pkg.duration as any) === "object" && (pkg.duration as any) !== null
+    ? ((pkg.duration as any).days || 1)
+    : pkg.duration;
 
   const galleryImages =
     normalizedPackage.gallery.length > 0
@@ -299,7 +313,7 @@ export function PackageDetailPage() {
           <span className="flex items-center gap-2">
             <Calendar className={HERO_META_ICON} />
             <span className="font-bold min-w-0 break-words">
-              {pkg.nights ? `${pkg.nights} Nights / ` : ""}{pkg.duration} Days
+              {pkg.nights ? `${pkg.nights} Nights / ` : ""}{durationDays} Days
             </span>
           </span>
           <span className="flex items-start sm:items-center gap-2">
@@ -343,7 +357,9 @@ export function PackageDetailPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
               <div className="bg-muted/40 p-4 rounded-xl border border-border/60 flex flex-col justify-center">
                 <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-1">Duration</div>
-                <div className="text-sm font-semibold text-primary break-words">{pkg.nights ? `${pkg.nights} Nights / ` : ""}{pkg.duration} Days</div>
+                <div className="text-sm font-semibold text-primary break-words">
+                  {pkg.nights ? `${pkg.nights} Nights / ` : ""}{durationDays} Days
+                </div>
               </div>
               <div className="bg-muted/40 p-4 rounded-xl border border-border/60 flex flex-col justify-center">
                 <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-1">Tour Type</div>
@@ -402,12 +418,20 @@ export function PackageDetailPage() {
             <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
               <h2 className="text-2xl font-bold text-foreground mb-6">Package Highlights</h2>
               <ul className="grid sm:grid-cols-2 gap-y-4 gap-x-6">
-                {pkg.highlights.map((h, i) => (
-                  <li key={i} className="flex items-start gap-3 text-sm font-medium text-foreground/80 min-w-0 break-words">
-                    <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" />
-                    {h}
-                  </li>
-                ))}
+                {pkg.highlights.map((h, i) => {
+                  const hObj = h as any;
+                  const title = typeof hObj === "object" && hObj !== null ? hObj.title || hObj.name || "" : String(h);
+                  const desc = typeof hObj === "object" && hObj !== null ? hObj.description : null;
+                  return (
+                    <li key={i} className="flex items-start gap-3 text-sm font-medium text-foreground/80 min-w-0 break-words">
+                      <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                      <div>
+                        <span className="font-bold text-foreground">{title}</span>
+                        {desc && <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed">{desc}</p>}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           )}
@@ -488,13 +512,26 @@ export function PackageDetailPage() {
                             {day.dateLabel && (
                               <p className="text-sm font-bold text-muted-foreground mb-2">{day.dateLabel}</p>
                             )}
-                            {day.overview ? (
-                              <p className="text-foreground/80 leading-relaxed mb-8">{day.overview}</p>
-                            ) : day.blocks && day.blocks.length > 0 ? (
-                              <p className="text-foreground/80 leading-relaxed mb-8">
-                                {day.blocks.map(b => cleanBlockTitle(b.title)).filter(Boolean).join(". ")}.
-                              </p>
-                            ) : null}
+                            {(() => {
+                              const dayText = day.description || day.overview;
+                              if (dayText) {
+                                return (
+                                  <div className="text-foreground/85 leading-relaxed text-[15px] mb-6 space-y-3 font-normal">
+                                    {dayText.split(/\n+/).map((para: string, pi: number) => (
+                                      <p key={pi}>{para.trim()}</p>
+                                    ))}
+                                  </div>
+                                );
+                              }
+                              if (day.blocks && day.blocks.length > 0) {
+                                return (
+                                  <p className="text-foreground/80 leading-relaxed mb-6">
+                                    {day.blocks.map(b => cleanBlockTitle(b.title)).filter(Boolean).join(". ")}
+                                  </p>
+                                );
+                              }
+                              return null;
+                            })()}
 
                             {/* Blocks */}
                             {day.blocks && day.blocks.length > 0 && (
@@ -528,7 +565,7 @@ export function PackageDetailPage() {
                             )}
 
                             {/* Overnight Stay */}
-                            {day.accommodation && (day.accommodation.hotelName || day.accommodation.note) && (
+                            {(day.overnight || (day.accommodation && (day.accommodation.hotelName || day.accommodation.note))) && (
                               <div className="mt-8">
                                 <div className="flex items-start sm:items-center gap-4 bg-muted/20 border border-border/50 rounded-2xl p-5">
                                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-1 sm:mt-0">
@@ -537,17 +574,17 @@ export function PackageDetailPage() {
                                   <div className="flex-1 min-w-0">
                                     <p className="text-[10px] font-black text-primary uppercase tracking-widest mb-1">Overnight Stay</p>
                                     <p className="font-bold text-foreground text-lg mb-1.5 break-words">
-                                      {day.accommodation.hotelName || "Accommodation TBC"}
+                                      {day.overnight || day.accommodation?.hotelName || "Accommodation TBC"}
                                     </p>
                                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground min-w-0 [&>*]:min-w-0 [&>*]:max-w-full [&>*]:break-words">
-                                      {day.accommodation.roomType && (
+                                      {day.accommodation?.roomType && (
                                         <span className="flex items-center gap-1.5"><Tag className="w-3.5 h-3.5 shrink-0"/> Room: <span className="font-medium text-foreground">{day.accommodation.roomType}</span></span>
                                       )}
-                                      {day.accommodation.mealBasis && (
+                                      {day.accommodation?.mealBasis && (
                                         <span className="flex items-center gap-1.5"><Utensils className="w-3.5 h-3.5 shrink-0"/> Meals: <span className="font-medium text-foreground">{day.accommodation.mealBasis}</span></span>
                                       )}
                                     </div>
-                                    {day.accommodation.note && (
+                                    {day.accommodation?.note && (
                                       <p className="text-sm text-muted-foreground mt-3 italic bg-card p-3 rounded-xl border border-border/50 break-words">{day.accommodation.note}</p>
                                     )}
                                   </div>
@@ -594,7 +631,13 @@ export function PackageDetailPage() {
                       </Accordion.Trigger>
                       <Accordion.Content className="overflow-hidden data-[state=open]:animate-[accordion-down_200ms_ease-out] data-[state=closed]:animate-[accordion-up_200ms_ease-out]">
                         <div className="px-6 pb-6 pt-2 text-foreground/80 leading-relaxed">
-                          {day.description}
+                          <p>{day.description}</p>
+                          {day.overnight && (
+                            <div className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-primary bg-primary/10 border border-primary/20 px-3.5 py-1.5 rounded-full">
+                              <BedDouble className="w-3.5 h-3.5" />
+                              <span>Overnight Stay: {day.overnight}</span>
+                            </div>
+                          )}
                         </div>
                       </Accordion.Content>
                     </Accordion.Item>
@@ -680,11 +723,15 @@ export function PackageDetailPage() {
                 <Check className="w-5 h-5 text-[color:var(--forest-green)]" /> What's Included
               </h3>
               <ul className="space-y-3">
-                {pkg.includes.map((item, i) => (
-                  <li key={i} className="flex items-start gap-3 text-foreground/80 text-sm font-medium min-w-0 break-words">
-                    <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[var(--forest-green)] shrink-0" /> {item}
-                  </li>
-                ))}
+                {pkg.includes.map((item, i) => {
+                  const itm = item as any;
+                  const text = typeof itm === "object" && itm !== null ? itm.title || itm.name || itm.text || JSON.stringify(itm) : String(item);
+                  return (
+                    <li key={i} className="flex items-start gap-3 text-foreground/80 text-sm font-medium min-w-0 break-words">
+                      <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-[var(--forest-green)] shrink-0" /> {text}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
             <div>
@@ -692,15 +739,22 @@ export function PackageDetailPage() {
                 <X className="w-5 h-5 text-destructive" /> What's Excluded
               </h3>
               <ul className="space-y-3">
-                {pkg.exclusions?.length > 0 ? (
-                  pkg.exclusions.map((item, i) => (
-                    <li key={i} className="flex items-start gap-3 text-foreground/80 text-sm font-medium min-w-0 break-words">
-                      <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-destructive shrink-0" /> {item}
-                    </li>
-                  ))
-                ) : (
-                  <li className="text-muted-foreground text-sm font-medium italic">No exclusions specified</li>
-                )}
+                {(() => {
+                  const pkgAny = pkg as any;
+                  const exclusionsList: any[] = pkgAny.exclusions?.length > 0 ? pkgAny.exclusions : (pkgAny.excluded?.length > 0 ? pkgAny.excluded : pkgAny.excludes || []);
+                  if (exclusionsList.length === 0) {
+                    return <li className="text-muted-foreground text-sm font-medium italic">No exclusions specified</li>;
+                  }
+                  return exclusionsList.map((item: any, i: number) => {
+                    const itm = item as any;
+                    const text = typeof itm === "object" && itm !== null ? itm.title || itm.name || itm.text || JSON.stringify(itm) : String(item);
+                    return (
+                      <li key={i} className="flex items-start gap-3 text-foreground/80 text-sm font-medium min-w-0 break-words">
+                        <div className="mt-1.5 w-1.5 h-1.5 rounded-full bg-destructive shrink-0" /> {text}
+                      </li>
+                    );
+                  });
+                })()}
               </ul>
             </div>
           </div>
@@ -808,7 +862,7 @@ export function PackageDetailPage() {
               <div className="space-y-4 mb-8 pt-6 border-t border-border">
                 <div className="flex justify-between items-center gap-3 text-sm">
                   <span className="text-muted-foreground font-bold uppercase tracking-tighter text-[10px] shrink-0">Duration</span>
-                  <span className="font-bold min-w-0 text-right break-words">{pkg.duration} Days {pkg.nights ? `/ ${pkg.nights} Nights` : ""}</span>
+                  <span className="font-bold min-w-0 text-right break-words">{durationDays} Days {pkg.nights ? `/ ${pkg.nights} Nights` : ""}</span>
                 </div>
                 <div className="flex justify-between items-center gap-3 text-sm">
                   <span className="text-muted-foreground font-bold uppercase tracking-tighter text-[10px] shrink-0">Trip Style</span>
