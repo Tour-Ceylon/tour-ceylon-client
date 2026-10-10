@@ -1,22 +1,100 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
+import { DateRange } from "react-day-picker";
 import { PageHero } from "@/components/PageHero";
-import { Globe, ArrowRight } from "lucide-react";
+import { SearchHeader } from "@/components/SearchHeader";
+import { 
+  Globe, 
+  ArrowRight, 
+  LayoutGrid, 
+  List, 
+  ArrowUpDown, 
+  ChevronDown, 
+  SlidersHorizontal, 
+  FilterX, 
+  Clock, 
+  MapPin, 
+  Check, 
+  Compass,
+  Sparkles
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Slider } from "@/components/ui/slider";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
+import { 
+  Accordion, 
+  AccordionContent, 
+  AccordionItem, 
+  AccordionTrigger 
+} from "@/components/ui/accordion";
+import { 
+  DropdownMenu, 
+  DropdownMenuContent, 
+  DropdownMenuItem, 
+  DropdownMenuTrigger 
+} from "@/components/ui/dropdown-menu";
+import { 
+  Sheet, 
+  SheetContent, 
+  SheetHeader, 
+  SheetTitle, 
+  SheetTrigger 
+} from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/components/ui/utils";
 import { getClientTourCategories } from "@/lib/api/services";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
-import { CardDescription } from "@/components/listing/CardMeta";
-import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
-import { Skeleton } from "@/components/ui/skeleton";
+
+// Filter configuration constants
+const DURATION_BRACKETS = [
+  { id: "1-4", label: "1 – 4 Days", sub: "Short Breaks" },
+  { id: "5-8", label: "5 – 8 Days", sub: "Classic Itineraries" },
+  { id: "9-14", label: "9 – 14 Days", sub: "Grand Tours" },
+  { id: "15+", label: "15+ Days", sub: "Epic Journeys" },
+];
+
+const TOUR_PACES = [
+  { id: "leisurely", label: "Relaxed & Leisurely" },
+  { id: "moderate", label: "Moderate Adventure" },
+  { id: "active", label: "Active & Challenging" },
+];
+
+const KEY_INCLUSIONS = [
+  { id: "guide", label: "Private Chauffeur & Guide" },
+  { id: "safari", label: "Safari Included" },
+  { id: "train", label: "Scenic Train Ride" },
+  { id: "hotel", label: "Luxury Stays" },
+  { id: "meals", label: "All Meals" },
+];
 
 export function PackagesPage() {
   const router = useRouter();
   const [categories, setCategories] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
+
+  // Search Header State
+  const [searchLocation, setSearchLocation] = useState("");
+  const [searchDateRange, setSearchDateRange] = useState<DateRange | undefined>();
+  const [searchAdults, setSearchAdults] = useState(2);
+  const [searchChildren, setSearchChildren] = useState(0);
+  const [searchRooms, setSearchRooms] = useState(1);
+
+  // View Mode & Sorting State
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [sortBy, setSortBy] = useState<string>("recommended");
+
+  // Filters State
+  const [priceRange, setPriceRange] = useState<[number, number]>([0, 10000]);
+  const [selectedDurations, setSelectedDurations] = useState<string[]>([]);
+  const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+  const [selectedPaces, setSelectedPaces] = useState<string[]>([]);
+  const [selectedInclusions, setSelectedInclusions] = useState<string[]>([]);
+  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
 
   useEffect(() => {
     const fetchCategories = async () => {
@@ -33,45 +111,381 @@ export function PackagesPage() {
     fetchCategories();
   }, []);
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background">
-        <PageHero
-          category="Packages"
-          eyebrow="Curated Itineraries"
-          titleLead="Complete holiday"
-          titleEmphasis="packages"
-          subtitle="All-inclusive journeys designed for every traveler"
-        />
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 space-y-16">
-          <Skeleton className="h-8 w-64 mb-6 rounded-lg" />
-          <div className="flex gap-6 overflow-hidden">
-            {[1, 2, 3].map((j) => (
-              <Skeleton key={j} className="h-48 w-64 shrink-0 rounded-3xl" />
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // Filter Reset Handler
+  const handleClearAll = () => {
+    setSearchLocation("");
+    setSearchDateRange(undefined);
+    setPriceRange([0, 10000]);
+    setSelectedDurations([]);
+    setSelectedCategories([]);
+    setSelectedPaces([]);
+    setSelectedInclusions([]);
+  };
 
+  const hasActiveFilters = useMemo(() => {
+    return (
+      searchLocation.trim() !== "" ||
+      priceRange[0] > 0 ||
+      priceRange[1] < 10000 ||
+      selectedDurations.length > 0 ||
+      selectedCategories.length > 0 ||
+      selectedPaces.length > 0 ||
+      selectedInclusions.length > 0
+    );
+  }, [
+    searchLocation,
+    priceRange,
+    selectedDurations,
+    selectedCategories,
+    selectedPaces,
+    selectedInclusions,
+  ]);
+
+  // Toggle filter helper
+  const toggleArrayItem = (list: string[], item: string, setter: (val: string[]) => void) => {
+    if (list.includes(item)) {
+      setter(list.filter((x) => x !== item));
+    } else {
+      setter([...list, item]);
+    }
+  };
+
+  // Evaluation for individual package
+  const matchesPackage = (pkg: any) => {
+    // 1. Text search
+    if (searchLocation.trim()) {
+      const q = searchLocation.toLowerCase().trim();
+      const titleMatch = (pkg.title || "").toLowerCase().includes(q);
+      const subtitleMatch = (pkg.subtitle || "").toLowerCase().includes(q);
+      const routeMatch = (pkg.route || "").toLowerCase().includes(q);
+      const destMatch = (pkg.signatureDestinations || []).some((d: string) =>
+        d.toLowerCase().includes(q)
+      );
+      const catMatch = (pkg.categoryName || "").toLowerCase().includes(q);
+      if (!titleMatch && !subtitleMatch && !routeMatch && !destMatch && !catMatch) {
+        return false;
+      }
+    }
+
+    // 2. Price filter
+    const price = pkg.basePrice || pkg.base_price || pkg.from_price?.amount || 0;
+    if (price > 0) {
+      if (price < priceRange[0] || price > priceRange[1]) return false;
+    }
+
+    // 3. Duration filter
+    if (selectedDurations.length > 0) {
+      const days = pkg.days || 1;
+      const matchesDuration = selectedDurations.some((bracket) => {
+        if (bracket === "1-4") return days >= 1 && days <= 4;
+        if (bracket === "5-8") return days >= 5 && days <= 8;
+        if (bracket === "9-14") return days >= 9 && days <= 14;
+        if (bracket === "15+") return days >= 15;
+        return false;
+      });
+      if (!matchesDuration) return false;
+    }
+
+    // 4. Pace filter
+    if (selectedPaces.length > 0) {
+      const paceString = `${pkg.tripStyle || ""} ${pkg.audienceTag || ""}`.toLowerCase();
+      const matchesPace = selectedPaces.some((p) => paceString.includes(p));
+      if (!matchesPace) return false;
+    }
+
+    // 5. Inclusions filter
+    if (selectedInclusions.length > 0) {
+      const incl = (pkg.includes || []).map((i: string) => i.toLowerCase());
+      const high = (pkg.highlights || []).map((h: string) => h.toLowerCase());
+      const allText = [...incl, ...high].join(" ");
+      const matchesInc = selectedInclusions.some((inc) => allText.includes(inc));
+      if (!matchesInc) return false;
+    }
+
+    return true;
+  };
+
+  // Sorting function
+  const sortPackages = (pkgs: any[]) => {
+    return [...pkgs].sort((a, b) => {
+      const priceA = a.basePrice || a.base_price || a.from_price?.amount || 0;
+      const priceB = b.basePrice || b.base_price || b.from_price?.amount || 0;
+      const daysA = a.days || 1;
+      const daysB = b.days || 1;
+
+      if (sortBy === "price-low") return priceA - priceB;
+      if (sortBy === "price-high") return priceB - priceA;
+      if (sortBy === "duration-short") return daysA - daysB;
+      if (sortBy === "duration-long") return daysB - daysA;
+      return 0; // recommended preserves original order
+    });
+  };
+
+  // Process categories and their packages
+  const processedCategories = useMemo(() => {
+    return categories
+      .filter((category) => {
+        if (selectedCategories.length > 0) {
+          return selectedCategories.includes(category.id);
+        }
+        return true;
+      })
+      .map((category) => {
+        const matchingPkgs = (category.packages || []).filter(matchesPackage);
+        return {
+          ...category,
+          packages: sortPackages(matchingPkgs),
+        };
+      })
+      .filter((category) => category.packages.length > 0);
+  }, [
+    categories,
+    selectedCategories,
+    searchLocation,
+    priceRange,
+    selectedDurations,
+    selectedPaces,
+    selectedInclusions,
+    sortBy,
+  ]);
+
+  const totalMatchingPackages = useMemo(() => {
+    return processedCategories.reduce((acc, cat) => acc + cat.packages.length, 0);
+  }, [processedCategories]);
+
+  // Error state
   if (error) {
     return (
       <div className="min-h-screen bg-background flex flex-col items-center justify-center p-6 text-center">
         <Globe className="w-12 h-12 text-muted-foreground mb-4" />
         <h2 className="text-2xl font-black text-foreground mb-2">Something went wrong</h2>
         <p className="text-muted-foreground mb-6">{error}</p>
-        <Button onClick={() => window.location.reload()} variant="outline">Try Again</Button>
+        <Button onClick={() => window.location.reload()} variant="outline">
+          Try Again
+        </Button>
       </div>
     );
   }
 
-  const activePackages = selectedCategory 
-    ? categories.find(c => c.id === selectedCategory)?.packages || [] 
-    : categories.flatMap(c => c.packages || []);
+  // Filter Sidebar Content Component
+  const renderFilterControls = () => (
+    <div className="flex flex-col gap-4 pb-8">
+      {/* Header */}
+      <div className="flex items-center justify-between px-1">
+        <div>
+          <h2 className="text-lg font-black text-foreground tracking-tight">Filters</h2>
+          <p className="text-[9px] text-muted-foreground font-black uppercase tracking-widest mt-0.5">
+            {totalMatchingPackages} {totalMatchingPackages === 1 ? "Result" : "Results"}
+          </p>
+        </div>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={handleClearAll}
+          className="text-primary hover:text-primary hover:bg-primary/5 font-black text-[9px] uppercase tracking-widest h-7 px-2"
+        >
+          <FilterX className="w-3 h-3 mr-1.5" />
+          Clear All
+        </Button>
+      </div>
+
+      <Accordion type="multiple" defaultValue={["price", "categories", "duration"]} className="w-full">
+        {/* Price Range */}
+        <AccordionItem value="price" className="border-b border-border/50">
+          <AccordionTrigger className="hover:no-underline py-3">
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-foreground/80">
+              Price Range
+            </span>
+          </AccordionTrigger>
+          <AccordionContent className="pt-1 pb-4 px-1">
+            <div className="space-y-6">
+              <div className="flex items-center justify-between mb-3">
+                <div className="p-2.5 bg-muted/30 rounded-xl border border-transparent flex-1">
+                  <span className="text-[9px] font-black uppercase text-muted-foreground/60 block mb-0.5">
+                    Min
+                  </span>
+                  <span className="font-black text-xs text-foreground">
+                    ${priceRange[0].toLocaleString()}
+                  </span>
+                </div>
+                <div className="w-2 h-[1px] bg-border mx-2" />
+                <div className="p-2.5 bg-muted/30 rounded-xl border border-transparent flex-1">
+                  <span className="text-[9px] font-black uppercase text-muted-foreground/60 block mb-0.5">
+                    Max
+                  </span>
+                  <span className="font-black text-xs text-foreground">
+                    ${priceRange[1].toLocaleString()}
+                  </span>
+                </div>
+              </div>
+              <Slider
+                min={0}
+                max={10000}
+                step={100}
+                value={priceRange}
+                onValueChange={(val) => setPriceRange(val as [number, number])}
+                className="mt-6"
+              />
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+
+        {/* Tour Categories */}
+        <AccordionItem value="categories" className="border-b border-border/50">
+          <AccordionTrigger className="hover:no-underline py-3">
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-foreground/80">
+              Tour Category
+            </span>
+          </AccordionTrigger>
+          <AccordionContent className="pb-4">
+            <div className="grid grid-cols-1 gap-1">
+              {categories.map((cat) => {
+                const isChecked = selectedCategories.includes(cat.id);
+                return (
+                  <div
+                    key={cat.id}
+                    className="flex items-center justify-between p-2 rounded-xl hover:bg-muted/30 transition-all cursor-pointer group"
+                    onClick={() => toggleArrayItem(selectedCategories, cat.id, setSelectedCategories)}
+                  >
+                    <div className="flex items-center space-x-2.5 min-w-0 pr-2">
+                      <Checkbox
+                        id={`cat-${cat.id}`}
+                        checked={isChecked}
+                        className="rounded-md h-4 w-4 border-2 border-border data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+                      />
+                      <Label
+                        htmlFor={`cat-${cat.id}`}
+                        className="text-xs font-bold text-foreground/90 cursor-pointer group-hover:text-primary transition-colors tracking-tight truncate"
+                      >
+                        {cat.name}
+                      </Label>
+                    </div>
+                    <span className="text-[10px] font-bold text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-lg shrink-0">
+                      {cat.packages?.length || 0}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+
+        {/* Trip Duration */}
+        <AccordionItem value="duration" className="border-b border-border/50">
+          <AccordionTrigger className="hover:no-underline py-3">
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-foreground/80">
+              Duration
+            </span>
+          </AccordionTrigger>
+          <AccordionContent className="pb-4">
+            <div className="grid grid-cols-1 gap-1">
+              {DURATION_BRACKETS.map((d) => {
+                const isChecked = selectedDurations.includes(d.id);
+                return (
+                  <div
+                    key={d.id}
+                    className="flex items-center space-x-2.5 p-2 rounded-xl hover:bg-muted/30 transition-all cursor-pointer group"
+                    onClick={() => toggleArrayItem(selectedDurations, d.id, setSelectedDurations)}
+                  >
+                    <Checkbox
+                      id={`dur-${d.id}`}
+                      checked={isChecked}
+                      className="rounded-md h-4 w-4 border-2 border-border data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+                    />
+                    <div className="flex flex-col">
+                      <Label
+                        htmlFor={`dur-${d.id}`}
+                        className="text-xs font-bold text-foreground/90 cursor-pointer group-hover:text-primary transition-colors"
+                      >
+                        {d.label}
+                      </Label>
+                      <span className="text-[9px] text-muted-foreground font-semibold">
+                        {d.sub}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+
+        {/* Tour Pace / Style */}
+        <AccordionItem value="pace" className="border-b border-border/50">
+          <AccordionTrigger className="hover:no-underline py-3">
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-foreground/80">
+              Tour Pace
+            </span>
+          </AccordionTrigger>
+          <AccordionContent className="pb-4">
+            <div className="grid grid-cols-1 gap-1">
+              {TOUR_PACES.map((p) => {
+                const isChecked = selectedPaces.includes(p.id);
+                return (
+                  <div
+                    key={p.id}
+                    className="flex items-center space-x-2.5 p-2 rounded-xl hover:bg-muted/30 transition-all cursor-pointer group"
+                    onClick={() => toggleArrayItem(selectedPaces, p.id, setSelectedPaces)}
+                  >
+                    <Checkbox
+                      id={`pace-${p.id}`}
+                      checked={isChecked}
+                      className="rounded-md h-4 w-4 border-2 border-border data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+                    />
+                    <Label
+                      htmlFor={`pace-${p.id}`}
+                      className="text-xs font-bold text-foreground/90 cursor-pointer group-hover:text-primary transition-colors"
+                    >
+                      {p.label}
+                    </Label>
+                  </div>
+                );
+              })}
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+
+        {/* Key Inclusions */}
+        <AccordionItem value="inclusions" className="border-b border-border/50">
+          <AccordionTrigger className="hover:no-underline py-3">
+            <span className="text-[10px] font-black uppercase tracking-[0.2em] text-foreground/80">
+              Inclusions & Highlights
+            </span>
+          </AccordionTrigger>
+          <AccordionContent className="pb-4">
+            <div className="grid grid-cols-1 gap-1">
+              {KEY_INCLUSIONS.map((inc) => {
+                const isChecked = selectedInclusions.includes(inc.id);
+                return (
+                  <div
+                    key={inc.id}
+                    className="flex items-center space-x-2.5 p-2 rounded-xl hover:bg-muted/30 transition-all cursor-pointer group"
+                    onClick={() => toggleArrayItem(selectedInclusions, inc.id, setSelectedInclusions)}
+                  >
+                    <Checkbox
+                      id={`inc-${inc.id}`}
+                      checked={isChecked}
+                      className="rounded-md h-4 w-4 border-2 border-border data-[state=checked]:bg-primary data-[state=checked]:border-primary"
+                    />
+                    <Label
+                      htmlFor={`inc-${inc.id}`}
+                      className="text-xs font-bold text-foreground/90 cursor-pointer group-hover:text-primary transition-colors"
+                    >
+                      {inc.label}
+                    </Label>
+                  </div>
+                );
+              })}
+            </div>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    </div>
+  );
 
   return (
     <div className="min-h-screen bg-background pb-20">
+      {/* 1. HERO SECTION */}
       <PageHero
         category="Packages"
         eyebrow="Curated Itineraries"
@@ -80,172 +494,391 @@ export function PackagesPage() {
         subtitle="All-inclusive journeys designed for every traveler"
       />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12">
-        {categories.length === 0 ? (
-          <div className="text-center py-20">
-            <Globe className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-            <h2 className="text-2xl font-black text-foreground mb-2">No Packages Available</h2>
-            <p className="text-muted-foreground">Check back later for new curated itineraries.</p>
-          </div>
-        ) : (
-          <div className="space-y-16">
-            
-            {/* 1. TOUR TYPES (CATEGORIES) */}
-            <section>
-              <h2 className="text-2xl md:text-3xl font-black text-foreground tracking-tight mb-2">
-                Looking for a specific trip?
-              </h2>
-              <p className="text-muted-foreground mb-8">Explore tour types, destinations, and more to start planning</p>
-              
-              <ScrollArea className="w-full whitespace-nowrap pb-6">
-                <div className="flex w-max space-x-6 px-1">
-                  {/* All Tours card */}
-                  <div 
-                    className={`group cursor-pointer shrink-0 w-[240px] md:w-[280px] rounded-3xl overflow-hidden relative transition-all ${!selectedCategory ? 'ring-4 ring-primary shadow-lg' : 'hover:scale-105 shadow-sm'}`}
-                    onClick={() => setSelectedCategory(null)}
+      {/* 2. FLOATING SEARCH HEADER (UNDER HERO) */}
+      <SearchHeader
+        activeTab="Packages"
+        location={searchLocation}
+        date={searchDateRange}
+        adults={searchAdults}
+        children={searchChildren}
+        rooms={searchRooms}
+        onSearch={(params) => {
+          setSearchLocation(params.location);
+          setSearchDateRange(params.date);
+          setSearchAdults(params.adults);
+          setSearchChildren(params.children);
+          setSearchRooms(params.rooms);
+        }}
+        className="py-2"
+      />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
+        {/* 3. TOOLBAR (RESULTS COUNT + VIEW MODE TOGGLE + SORT DROPDOWN) */}
+        <section className="mb-6">
+          <div className="flex items-center justify-between border-b border-border/50 pb-4">
+            {/* Left: Result Count & Active Filters Indicator */}
+            <div className="flex items-center gap-3">
+              <p className="text-[11px] font-black uppercase tracking-widest text-muted-foreground/70">
+                {totalMatchingPackages} {totalMatchingPackages === 1 ? "Package" : "Packages"} Available
+              </p>
+              {hasActiveFilters && (
+                <div className="flex items-center gap-2">
+                  <Badge variant="secondary" className="bg-primary/10 text-primary font-bold text-[10px] px-2 py-0.5 rounded-lg border-none">
+                    Filtered
+                  </Badge>
+                  <button
+                    onClick={handleClearAll}
+                    className="text-[10px] font-bold text-muted-foreground hover:text-primary transition-colors underline"
                   >
-                    <div className="aspect-[4/3] bg-muted relative">
-                      <ImageWithFallback
-                        src={
-                          categories.flatMap(c => c.packages || []).find(p => p.card_image || p.hero_image)?.card_image ||
-                          "https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=1600&h=900&fit=crop&auto=format"
-                        }
-                        alt="All Tours"
-                        className="w-full h-full object-cover brightness-[0.85] transition-transform duration-700 group-hover:scale-110"
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-                      <div className="absolute bottom-4 left-4 right-4">
-                        <h3 className="text-white font-black text-lg md:text-xl truncate shadow-sm mb-1">All Tours</h3>
-                        <p className="text-white/80 text-xs font-bold uppercase tracking-widest">
-                          {categories.reduce((acc, c) => acc + (c.packages?.length || 0), 0)} Total Packages
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 8 Tour Category Cards */}
-                  {categories.map((category) => {
-                    const coverImage =
-                      category.heroImage ||
-                      category.packages?.[0]?.card_image ||
-                      category.packages?.[0]?.hero_image ||
-                      "";
-                    const isSelected = selectedCategory === category.id;
-                    return (
-                      <div
-                        key={category.id}
-                        className={`group cursor-pointer shrink-0 w-[240px] md:w-[280px] rounded-3xl overflow-hidden relative transition-all ${isSelected ? 'ring-4 ring-primary shadow-lg' : 'hover:scale-105 shadow-sm hover:shadow-md'}`}
-                        onClick={() => setSelectedCategory(category.id)}
-                      >
-                        <div className="aspect-[4/3] bg-muted relative">
-                          <ImageWithFallback
-                            src={coverImage}
-                            alt={category.name}
-                            className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110 brightness-[0.85]"
-                          />
-                          <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
-                          <div className="absolute bottom-4 left-4 right-4">
-                            <h3 className="text-white font-black text-lg md:text-xl truncate shadow-sm mb-1">{category.name}</h3>
-                            <p className="text-white/80 text-xs font-bold uppercase tracking-widest">{category.packages?.length || 0} Packages</p>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                    Clear All
+                  </button>
                 </div>
-                <ScrollBar orientation="horizontal" className="hidden md:flex" />
-              </ScrollArea>
-            </section>
+              )}
+            </div>
 
-            {/* 2. PACKAGES LISTING */}
-            <section className="relative pt-8 border-t border-border/50">
-              <div className="flex items-end justify-between mb-8">
-                <div>
-                  <h2 className="text-2xl md:text-3xl font-black text-foreground tracking-tight mb-2">
-                    {selectedCategory ? categories.find(c => c.id === selectedCategory)?.name : "All Packages"}
-                  </h2>
-                  <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">
-                    {activePackages.length} Packages Available
-                  </p>
-                </div>
+            {/* Right: Mobile Filter Button + Grid/List Toggle + Sort Dropdown */}
+            <div className="flex items-center gap-2">
+              {/* Mobile Filter Drawer */}
+              <div className="lg:hidden">
+                <Sheet open={isMobileFilterOpen} onOpenChange={setIsMobileFilterOpen}>
+                  <SheetTrigger asChild>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="rounded-xl border-2 font-black text-[10px] uppercase tracking-widest px-3 h-9 gap-1.5"
+                    >
+                      <SlidersHorizontal className="w-3.5 h-3.5" />
+                      Filters
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent side="left" className="w-[310px] sm:w-[380px] p-6 overflow-y-auto">
+                    <SheetHeader className="mb-4">
+                      <SheetTitle className="text-left font-black text-xl">Package Filters</SheetTitle>
+                    </SheetHeader>
+                    {renderFilterControls()}
+                  </SheetContent>
+                </Sheet>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {activePackages.map((pkg: any) => (
-                  <div
-                    key={pkg.id}
-                    className="card-interactive group cursor-pointer flex flex-col h-full overflow-hidden border border-border shadow-sm hover:shadow-xl transition-all rounded-3xl bg-card hover:border-primary/40"
-                    onClick={() => router.push(`/packages/${pkg.slug}`)}
+              {/* Grid / List View Toggle */}
+              <div className="hidden sm:flex items-center bg-muted/60 rounded-xl p-1 gap-0.5">
+                <button
+                  id="package-view-grid-btn"
+                  onClick={() => setViewMode("grid")}
+                  className={cn(
+                    "p-2 rounded-lg transition-all duration-200",
+                    viewMode === "grid"
+                      ? "bg-card shadow-sm text-primary"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  aria-label="Grid view"
+                >
+                  <LayoutGrid className="w-4 h-4" />
+                </button>
+                <button
+                  id="package-view-list-btn"
+                  onClick={() => setViewMode("list")}
+                  className={cn(
+                    "p-2 rounded-lg transition-all duration-200",
+                    viewMode === "list"
+                      ? "bg-card shadow-sm text-primary"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  aria-label="List view"
+                >
+                  <List className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Sort Dropdown */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="rounded-xl border-2 font-black text-[10px] uppercase tracking-widest px-3.5 h-9 gap-2"
                   >
-                    {/* Top Image */}
-                    <div className="relative aspect-[4/3] bg-muted overflow-hidden">
-                      <ImageWithFallback
-                        src={pkg.card_image || pkg.hero_image || ""}
-                        alt={pkg.title}
-                        className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                      />
-                      <div className="absolute top-4 left-4 flex gap-2">
-                        <div className="bg-card/95 backdrop-blur-md shadow-xl border border-border/40 px-3 py-1.5 text-[10px] uppercase tracking-widest rounded-xl font-black text-foreground">
-                          {pkg.durationLabel || `${pkg.days} Days / ${pkg.nights} Nights`}
-                        </div>
-                      </div>
-                      {pkg.audienceTag && (
-                        <div className="absolute top-4 right-4">
-                          <div className="bg-primary/90 text-primary-foreground backdrop-blur-md px-3 py-1.5 text-[10px] uppercase tracking-widest rounded-xl font-black shadow-md">
-                            {pkg.audienceTag}
-                          </div>
-                        </div>
-                      )}
+                    <ArrowUpDown className="w-3.5 h-3.5" />
+                    Sort: {sortBy.replace("-", " ")}
+                    <ChevronDown className="w-3.5 h-3.5 opacity-50" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="rounded-2xl p-2 shadow-2xl border-none min-w-[200px]">
+                  <DropdownMenuItem
+                    onClick={() => setSortBy("recommended")}
+                    className="rounded-xl font-bold text-xs p-3 cursor-pointer"
+                  >
+                    Recommended
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setSortBy("price-low")}
+                    className="rounded-xl font-bold text-xs p-3 cursor-pointer"
+                  >
+                    Price: Low to High
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setSortBy("price-high")}
+                    className="rounded-xl font-bold text-xs p-3 cursor-pointer"
+                  >
+                    Price: High to Low
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setSortBy("duration-short")}
+                    className="rounded-xl font-bold text-xs p-3 cursor-pointer"
+                  >
+                    Duration: Short to Long
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => setSortBy("duration-long")}
+                    className="rounded-xl font-bold text-xs p-3 cursor-pointer"
+                  >
+                    Duration: Long to Short
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+        </section>
+
+        {/* 4. MAIN LAYOUT: SIDEBAR + PACKAGES SEPARATED BY CATEGORY */}
+        <div className="grid lg:grid-cols-5 gap-8 items-start">
+          {/* Desktop Left Filter Sidebar */}
+          <aside className="hidden lg:block lg:col-span-1 sticky top-28">
+            {renderFilterControls()}
+          </aside>
+
+          <main className="lg:col-span-4">
+            {isLoading ? (
+              <div className="space-y-12">
+                {[1, 2].map((i) => (
+                  <div key={i} className="space-y-6">
+                    <div className="flex items-center gap-3 border-b border-border/40 pb-4">
+                      <Skeleton className="h-8 w-60 rounded-xl" />
+                      <Skeleton className="h-6 w-20 rounded-lg" />
                     </div>
-
-                    {/* Content */}
-                    <div className="p-6 flex flex-col flex-1">
-                      <div className="mb-4 space-y-2">
-                        <h3 className="font-black text-foreground whitespace-normal line-clamp-2 leading-tight group-hover:text-primary transition-colors text-lg md:text-xl tracking-tight">
-                          {pkg.title}
-                        </h3>
-                        {pkg.subtitle && (
-                          <p className="text-sm text-muted-foreground whitespace-normal line-clamp-2 leading-relaxed">
-                            {pkg.subtitle}
-                          </p>
-                        )}
-                      </div>
-
-                      {/* Signature destinations */}
-                      {pkg.signatureDestinations && pkg.signatureDestinations.length > 0 && (
-                        <div className="mb-4 text-xs font-semibold text-muted-foreground/90 flex items-start gap-1.5">
-                          <span className="text-primary font-bold">Route:</span>
-                          <span className="line-clamp-1">{pkg.signatureDestinations.slice(0, 4).join(" • ")}</span>
-                        </div>
-                      )}
-                      
-                      <div className="mt-auto pt-4 flex items-center justify-between border-t border-border/50">
-                        <div className="text-[11px] font-black text-primary uppercase tracking-widest">
-                          {pkg.tourType || "Private Tour"}
-                        </div>
-                        <Button 
-                          variant="ghost" 
-                          className="group-hover:bg-primary group-hover:text-primary-foreground rounded-xl h-8 px-3 transition-colors"
-                        >
-                          <span className="text-[10px] font-black uppercase tracking-widest">View Details</span>
-                          <ArrowRight className="w-3.5 h-3.5 ml-2" />
-                        </Button>
-                      </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                      {[1, 2, 3].map((j) => (
+                        <Skeleton key={j} className="h-80 w-full rounded-3xl" />
+                      ))}
                     </div>
                   </div>
                 ))}
-                
-                {activePackages.length === 0 && (
-                  <div className="col-span-full h-[300px] rounded-[2rem] border-2 border-dashed border-border/50 flex flex-col items-center justify-center text-center p-6 text-muted-foreground">
-                    <Globe className="w-8 h-8 mb-3 opacity-20" />
-                    <p className="font-bold text-sm">No packages currently available.</p>
-                  </div>
-                )}
               </div>
-            </section>
+            ) : processedCategories.length === 0 ? (
+              <div className="rounded-[2.5rem] border-2 border-dashed border-border/60 py-20 px-6 flex flex-col items-center justify-center text-center">
+                <Globe className="w-12 h-12 text-muted-foreground/30 mb-4" />
+                <h3 className="text-xl font-black text-foreground mb-2">No matching packages found</h3>
+                <p className="text-sm text-muted-foreground max-w-md mb-6">
+                  We couldn't find any tour packages matching your search filters. Try widening your price range or clearing filters.
+                </p>
+                <Button onClick={handleClearAll} variant="outline" className="rounded-xl font-bold text-xs uppercase tracking-widest">
+                  Reset All Filters
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-16">
+                {processedCategories.map((category) => (
+                  <section key={category.id} className="space-y-6">
+                    {/* Category Title Header */}
+                    <div className="flex items-center gap-3 border-b border-border/40 pb-3">
+                      <h2 className="text-2xl md:text-3xl font-black text-foreground tracking-tight">
+                        {category.name}
+                      </h2>
+                      <Badge className="bg-primary/10 text-primary border-none font-black text-[10px] uppercase tracking-widest px-2.5 py-1 rounded-lg">
+                        {category.packages.length} {category.packages.length === 1 ? "Package" : "Packages"}
+                      </Badge>
+                    </div>
 
-          </div>
-        )}
+                    {/* Category Packages: Grid or List */}
+                    {viewMode === "grid" ? (
+                      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                        {category.packages.map((pkg: any) => (
+                          <div
+                            key={pkg.id}
+                            className="card-interactive group cursor-pointer flex flex-col h-full overflow-hidden border border-border shadow-sm hover:shadow-xl transition-all rounded-3xl bg-card hover:border-primary/40"
+                            onClick={() => router.push(`/packages/${pkg.slug || pkg.id}`)}
+                          >
+                            {/* Card Image */}
+                            <div className="relative aspect-[4/3] bg-muted overflow-hidden">
+                              <ImageWithFallback
+                                src={pkg.card_image || pkg.hero_image || ""}
+                                alt={pkg.title}
+                                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                              />
+                              <div className="absolute top-3 left-3 md:top-4 md:left-4 flex gap-2">
+                                <div className="bg-card/95 backdrop-blur-md shadow-xl border border-border/40 px-3 py-1.5 text-[9px] md:text-[10px] uppercase tracking-widest rounded-xl font-black text-foreground">
+                                  {pkg.durationLabel || `${pkg.days} Days / ${pkg.nights} Nights`}
+                                </div>
+                              </div>
+                              {pkg.audienceTag && (
+                                <div className="absolute top-3 right-3 md:top-4 md:right-4">
+                                  <div className="bg-primary/90 text-primary-foreground backdrop-blur-md px-3 py-1.5 text-[9px] md:text-[10px] uppercase tracking-widest rounded-xl font-black shadow-md">
+                                    {pkg.audienceTag}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Card Content */}
+                            <div className="p-5 md:p-6 flex flex-col flex-1">
+                              <div className="mb-3 space-y-1.5">
+                                <h3 className="font-black text-foreground whitespace-normal line-clamp-2 leading-tight group-hover:text-primary transition-colors text-base md:text-lg tracking-tight">
+                                  {pkg.title}
+                                </h3>
+                                {pkg.subtitle && (
+                                  <p className="text-xs md:text-sm text-muted-foreground whitespace-normal line-clamp-2 leading-relaxed">
+                                    {pkg.subtitle}
+                                  </p>
+                                )}
+                              </div>
+
+                              {/* Route Summary */}
+                              {pkg.signatureDestinations && pkg.signatureDestinations.length > 0 && (
+                                <div className="mb-4 text-xs font-semibold text-muted-foreground/90 flex items-start gap-1.5">
+                                  <span className="text-primary font-bold shrink-0">Route:</span>
+                                  <span className="line-clamp-1">{pkg.signatureDestinations.slice(0, 4).join(" • ")}</span>
+                                </div>
+                              )}
+
+                              {/* Card Bottom: Price + CTA */}
+                              <div className="mt-auto pt-4 flex items-center justify-between border-t border-border/50">
+                                <div className="flex flex-col">
+                                  {pkg.basePrice ? (
+                                    <>
+                                      <span className="text-lg md:text-xl font-black text-primary leading-none tracking-tight">
+                                        ${Number(pkg.basePrice).toLocaleString()}
+                                      </span>
+                                      <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest mt-1">
+                                        / person
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <span className="text-xs font-black text-primary uppercase tracking-widest">
+                                      {pkg.tourType || "Private Tour"}
+                                    </span>
+                                  )}
+                                </div>
+
+                                <Button
+                                  variant="ghost"
+                                  className="group-hover:bg-primary group-hover:text-primary-foreground rounded-xl h-9 px-3 transition-colors"
+                                >
+                                  <span className="text-[10px] font-black uppercase tracking-widest">View Details</span>
+                                  <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      /* List View Mode */
+                      <div className="space-y-4">
+                        {category.packages.map((pkg: any) => (
+                          <div
+                            key={pkg.id}
+                            className="card-interactive group cursor-pointer flex flex-col sm:flex-row overflow-hidden border border-border shadow-sm hover:shadow-xl transition-all rounded-3xl bg-card hover:border-primary/40"
+                            onClick={() => router.push(`/packages/${pkg.slug || pkg.id}`)}
+                          >
+                            {/* Left Image */}
+                            <div className="relative w-full sm:w-72 md:w-80 shrink-0 aspect-[4/3] sm:aspect-auto min-h-[200px] bg-muted overflow-hidden">
+                              <ImageWithFallback
+                                src={pkg.card_image || pkg.hero_image || ""}
+                                alt={pkg.title}
+                                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                              />
+                              <div className="absolute top-3 left-3 flex gap-2">
+                                <div className="bg-card/95 backdrop-blur-md shadow-xl border border-border/40 px-3 py-1.5 text-[10px] uppercase tracking-widest rounded-xl font-black text-foreground">
+                                  {pkg.durationLabel || `${pkg.days} Days / ${pkg.nights} Nights`}
+                                </div>
+                              </div>
+                              {pkg.audienceTag && (
+                                <div className="absolute top-3 right-3 sm:right-auto sm:left-3 sm:top-12">
+                                  <div className="bg-primary/90 text-primary-foreground backdrop-blur-md px-3 py-1.5 text-[10px] uppercase tracking-widest rounded-xl font-black shadow-md">
+                                    {pkg.audienceTag}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Right Content */}
+                            <div className="p-5 md:p-6 flex flex-col justify-between flex-1">
+                              <div>
+                                <div className="flex items-center justify-between gap-4 mb-2">
+                                  <h3 className="font-black text-foreground whitespace-normal line-clamp-1 leading-tight group-hover:text-primary transition-colors text-lg md:text-xl tracking-tight">
+                                    {pkg.title}
+                                  </h3>
+                                  <span className="hidden sm:inline-block text-[10px] font-black uppercase tracking-widest text-primary/80 bg-primary/10 px-2.5 py-1 rounded-lg shrink-0">
+                                    {pkg.tourType || "Private Tour"}
+                                  </span>
+                                </div>
+
+                                {pkg.subtitle && (
+                                  <p className="text-xs md:text-sm text-muted-foreground whitespace-normal line-clamp-2 leading-relaxed mb-3">
+                                    {pkg.subtitle}
+                                  </p>
+                                )}
+
+                                {/* Route */}
+                                {pkg.signatureDestinations && pkg.signatureDestinations.length > 0 && (
+                                  <div className="mb-3 text-xs font-semibold text-muted-foreground flex items-center gap-2">
+                                    <span className="text-primary font-bold shrink-0">Route:</span>
+                                    <span className="line-clamp-1">{pkg.signatureDestinations.join(" → ")}</span>
+                                  </div>
+                                )}
+
+                                {/* Highlights */}
+                                {pkg.highlights && pkg.highlights.length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5 mb-4">
+                                    {pkg.highlights.slice(0, 3).map((h: string, idx: number) => (
+                                      <span
+                                        key={idx}
+                                        className="text-[10px] font-bold bg-muted/60 text-muted-foreground px-2.5 py-1 rounded-lg"
+                                      >
+                                        ✓ {h}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+
+                              {/* Bottom Price & Action */}
+                              <div className="pt-4 flex items-center justify-between border-t border-border/50">
+                                <div className="flex items-baseline gap-2">
+                                  {pkg.basePrice ? (
+                                    <>
+                                      <span className="text-xl md:text-2xl font-black text-primary leading-none tracking-tight">
+                                        ${Number(pkg.basePrice).toLocaleString()}
+                                      </span>
+                                      <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">
+                                        / person
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <span className="text-xs font-black text-muted-foreground uppercase tracking-widest">
+                                      Custom Quote
+                                    </span>
+                                  )}
+                                </div>
+
+                                <Button
+                                  className="rounded-xl h-10 px-5 font-bold text-xs shadow-md transition-all border-none bg-primary text-primary-foreground hover:bg-primary/90"
+                                >
+                                  <span className="uppercase tracking-widest font-black text-[10px]">View Details</span>
+                                  <ArrowRight className="w-3.5 h-3.5 ml-2" />
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                ))}
+              </div>
+            )}
+          </main>
+        </div>
       </div>
     </div>
   );
