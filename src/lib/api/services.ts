@@ -51,16 +51,46 @@ export async function searchListings(
   });
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function getListingById(listingId: string): Promise<ListingResponse> {
+  const decoded = decodeURIComponent(listingId).trim();
+  const normalizedSlug = decoded.toLowerCase().replace(/\s+/g, "-");
+
+  // If it's a slug, use the /listings/slug/ endpoint directly
+  if (!UUID_REGEX.test(decoded)) {
+    try {
+      return await apiRequest<ListingResponse>(`/listings/slug/${encodeURIComponent(normalizedSlug)}`, {
+        requiresAuth: false,
+      });
+    } catch {
+      if (normalizedSlug !== decoded) {
+        try {
+          return await apiRequest<ListingResponse>(`/listings/slug/${encodeURIComponent(decoded)}`, {
+            requiresAuth: false,
+          });
+        } catch {
+          // Fallback to general id endpoint
+        }
+      }
+    }
+  }
+
   try {
-    return await apiRequest<ListingResponse>(`/listings/${listingId}/`, {
+    return await apiRequest<ListingResponse>(`/listings/${encodeURIComponent(decoded)}/`, {
       requiresAuth: false, // Public browsing - no auth required
     });
   } catch (error) {
-    if (error instanceof ApiError && error.status === 404) {
-      return apiRequest<ListingResponse>(`/listings/id/${listingId}/`, {
-        requiresAuth: false, // Public browsing - no auth required
-      });
+    if (error instanceof ApiError && (error.status === 404 || error.status === 422)) {
+      try {
+        return await apiRequest<ListingResponse>(`/listings/slug/${encodeURIComponent(normalizedSlug)}`, {
+          requiresAuth: false,
+        });
+      } catch {
+        return apiRequest<ListingResponse>(`/listings/id/${encodeURIComponent(decoded)}/`, {
+          requiresAuth: false,
+        });
+      }
     }
     throw error;
   }
@@ -198,18 +228,202 @@ export async function searchTransportLocations(
   );
 }
 
-export async function getClientPackages(): Promise<PackageResponse[]> {
-  return apiRequest<PackageResponse[]>("/packages/", {
-    requiresAuth: false, // Public browsing - no auth required
-  });
+export const TOUR_CATEGORIES_METADATA: Record<string, { name: string; slug: string; description: string; heroImage: string }> = {
+  honeymoon: {
+    name: "Honeymoon Tours",
+    slug: "honeymoon-tours",
+    description: "Romantic escapes designed for couples seeking paradise. Discover pristine beaches, luxury resorts, misty tea hills, scenic train rides, and unforgettable sunsets across Sri Lanka.",
+    heroImage: "https://res.cloudinary.com/dzpcned7u/image/upload/v1784142042/couple_f8oorx.jpg",
+  },
+  wildlife: {
+    name: "Wildlife & Fauna Tours",
+    slug: "wildlife-fauna-tours",
+    description: "Expert-guided encounters with Sri Lanka's extraordinary wildlife. Track leopards, witness the elephant gathering, observe blue whales, and explore the island's finest national parks.",
+    heroImage: "https://images.unsplash.com/photo-1564760055775-d63b17a55c44?w=1600&h=900&fit=crop&auto=format",
+  },
+  family: {
+    name: "Family Tours",
+    slug: "family-tours",
+    description: "Fun-filled adventures crafted for families of all ages. Wildlife safaris, cultural wonders, beach days, and experiences that create lasting memories for every member of the family.",
+    heroImage: "https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1600&h=900&fit=crop&auto=format",
+  },
+  cultural: {
+    name: "Cultural & Heritage Tours",
+    slug: "cultural-tours",
+    description: "Journey through ancient kingdoms and UNESCO heritage sites. Sacred temples, rock fortresses, colonial architecture, and living traditions across 2,500 years of civilisation.",
+    heroImage: "https://images.unsplash.com/photo-1608485168791-b88943c5c1c9?w=1600&h=900&fit=crop&auto=format",
+  },
+  wellness: {
+    name: "Wellness & Ayurvedic Tours",
+    slug: "wellness-tours",
+    description: "Rejuvenate mind, body, and soul with authentic Ayurvedic treatments, yoga retreats, and serene natural settings. Sri Lanka's ancient healing traditions in their most beautiful context.",
+    heroImage: "https://images.unsplash.com/photo-1544161515-4ab6ce6db874?w=1600&h=900&fit=crop&auto=format",
+  },
+  adventure: {
+    name: "Adventure Tours",
+    slug: "adventure-tours",
+    description: "Thrill-seeking experiences across Sri Lanka's dramatic landscapes. White water rafting, rock climbing, surfing, mountain trekking, and diving across a tropical island built for adventure.",
+    heroImage: "https://images.unsplash.com/photo-1551632811-561732d1e306?w=1600&h=900&fit=crop&auto=format",
+  },
+  beach: {
+    name: "Beach Tours",
+    slug: "beach-tours",
+    description: "Sun, sand, and sea along Sri Lanka's finest coastlines. Golden beaches, coral reefs, surf breaks, colonial ports, and coastal sunsets that define the tropical escape.",
+    heroImage: "https://images.unsplash.com/photo-1559827260-dc66d52bef19?w=1600&h=900&fit=crop&auto=format",
+  },
+  "hill-country": {
+    name: "Hill Country Tours",
+    slug: "hill-country-tours",
+    description: "Discover Sri Lanka's misty mountains, emerald tea gardens, scenic train journeys, waterfalls, and charming highland towns.",
+    heroImage: "https://images.unsplash.com/photo-1585171328560-947fbd92d6f0?w=1600&h=900&fit=crop&auto=format",
+  },
+};
+
+function shimListingToPackage(listing: any) {
+  const tourDetail = listing.tour_detail || listing.tourDetail || {};
+  const coverUrl =
+    listing.cover_image?.url ||
+    listing.cover_image?.secure_url ||
+    listing.gallery?.[0]?.url ||
+    listing.gallery?.[0]?.secure_url ||
+    "";
+
+  const galleryUrls = (listing.gallery || [])
+    .map((m: any) => m.url || m.secure_url)
+    .filter(Boolean);
+
+  const days = tourDetail.duration_days || 1;
+  const nights = Math.max(0, days - 1);
+  const durationLabel = `${days} Days / ${nights} Nights`;
+
+  const destinations = tourDetail.route_summary
+    ? tourDetail.route_summary.split(" • ")
+    : [];
+
+  const cid = tourDetail.category_id || "adventure";
+  const catMeta = TOUR_CATEGORIES_METADATA[cid];
+
+  return {
+    ...listing,
+    id: listing.id,
+    slug: listing.slug || listing.id,
+    title: listing.title || "",
+    name: listing.title || "",
+    subtitle: listing.description || "",
+    overview: listing.description || "",
+    card_image: coverUrl,
+    hero_image: coverUrl,
+    cardImage: coverUrl,
+    heroImage: coverUrl,
+    gallery: galleryUrls.length > 0 ? galleryUrls : coverUrl ? [coverUrl] : [],
+    structuredItinerary: tourDetail.itinerary || [],
+    nights,
+    days,
+    duration: days,
+    durationObject: {
+      days,
+      nights,
+      label: durationLabel,
+    },
+    durationLabel,
+    route: tourDetail.route_summary || listing.destination?.name || "",
+    signatureDestinations: destinations,
+    tripStyle: tourDetail.difficulty_level || "Private Tour",
+    audienceTag: tourDetail.difficulty_level || catMeta?.name || "Private Tour",
+    tourType: "Private Tour",
+    guideType: "English-speaking chauffeur guide",
+    category: listing.listing_type || "tour",
+    categoryId: cid,
+    categoryName: catMeta?.name || cid,
+    basePrice: listing.from_price?.amount || listing.variants?.[0]?.pricing?.amount || (days * 120),
+    base_price: listing.from_price?.amount || listing.variants?.[0]?.pricing?.amount || (days * 120),
+    includes: tourDetail.included_items || [],
+    included: tourDetail.included_items || [],
+    excludes: tourDetail.excluded_items || [],
+    excluded: tourDetail.excluded_items || [],
+    highlights: tourDetail.itinerary_highlights || [],
+    itinerary: tourDetail.itinerary || [],
+  };
+}
+
+export async function getClientPackages(): Promise<any[]> {
+  const res = await searchListings({ listing_type: "tour", per_page: 100 } as any);
+  return (res.listings || []).map(shimListingToPackage);
 }
 
 export async function getClientPackageById(
   packageId: string
-): Promise<PackageResponse> {
-  return apiRequest<PackageResponse>(`/packages/${packageId}/`, {
-    requiresAuth: false, // Public browsing - no auth required
-  });
+): Promise<any> {
+  const listing = await getListingById(packageId);
+  return shimListingToPackage(listing);
+}
+
+export async function getClientTourCategories(): Promise<any[]> {
+  const packages = await getClientPackages();
+  
+  const grouped: Record<string, any[]> = {};
+  for (const pkg of packages) {
+    const cid = pkg.categoryId || "adventure";
+    if (!grouped[cid]) grouped[cid] = [];
+    grouped[cid].push(pkg);
+  }
+  
+  // Prioritize canonical order of the 8 categories
+  const canonicalOrder = [
+    "honeymoon",
+    "wildlife",
+    "family",
+    "cultural",
+    "wellness",
+    "adventure",
+    "beach",
+    "hill-country",
+  ];
+
+  const result: any[] = [];
+  const processedCids = new Set<string>();
+
+  for (const cid of canonicalOrder) {
+    const meta = TOUR_CATEGORIES_METADATA[cid];
+    const pkgs = grouped[cid] || [];
+    processedCids.add(cid);
+
+    result.push({
+      id: cid,
+      name: meta?.name || cid,
+      slug: meta?.slug || `${cid}-tours`,
+      description: meta?.description || "",
+      heroImage: meta?.heroImage || pkgs[0]?.card_image || "",
+      packages: pkgs,
+    });
+  }
+
+  // Include any custom categories created via Admin Portal
+  for (const [cid, pkgs] of Object.entries(grouped)) {
+    if (!processedCids.has(cid)) {
+      const formattedName = cid
+        .split(/[-_ ]+/)
+        .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+        .join(" ");
+
+      result.push({
+        id: cid,
+        name: formattedName,
+        slug: `${cid}-tours`,
+        description: `Curated ${formattedName} in Sri Lanka.`,
+        heroImage: pkgs[0]?.card_image || "",
+        packages: pkgs,
+      });
+    }
+  }
+
+  return result;
+}
+
+export async function getClientTourPackageBySlug(
+  slug: string
+): Promise<any> {
+  return await getClientPackageById(slug);
 }
 
 // Manual Auth Services

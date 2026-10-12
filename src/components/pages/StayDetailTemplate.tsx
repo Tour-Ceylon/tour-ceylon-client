@@ -234,7 +234,7 @@ export function StayDetailTemplate({
   const calculatedMaxGuests = useMemo(() => {
     if (selectedRoomsSummary.length === 0) return 2;
     return selectedRoomsSummary.reduce(
-      (sum, item) => sum + (item.option.maxGuests || 2) * item.qty,
+      (sum, item) => sum + (Number(item.option.maxGuests) || 2) * item.qty,
       0
     );
   }, [selectedRoomsSummary]);
@@ -752,11 +752,17 @@ export function StayDetailTemplate({
             <div id="location" className="scroll-mt-[var(--navbar-pinned-anchor)] space-y-6">
               <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
                 <h2 className="text-2xl font-bold text-foreground mb-6">Location</h2>
-                {typeof listing.latitude === "number" && typeof listing.longitude === "number" && (
-                  <div className="h-[350px] rounded-xl overflow-hidden border border-border mb-6">
-                    <MiniMap latitude={listing.latitude} longitude={listing.longitude} />
-                  </div>
-                )}
+                {(() => {
+                  const lat = typeof listing.latitude === "number" ? listing.latitude : Number(listing.latitude);
+                  const lng = typeof listing.longitude === "number" ? listing.longitude : Number(listing.longitude);
+                  const finalLat = Number.isFinite(lat) ? lat : 6.9697;
+                  const finalLng = Number.isFinite(lng) ? lng : 80.7675;
+                  return (
+                    <div className="rounded-xl overflow-hidden border border-border mb-6">
+                      <MiniMap latitude={finalLat} longitude={finalLng} />
+                    </div>
+                  );
+                })()}
                 {locationFacts.length > 0 && (
                   <div className="grid sm:grid-cols-2 gap-4 mt-6">
                     {locationFacts.map((fact) => (
@@ -974,6 +980,7 @@ export function StayDetailTemplate({
                     if (inCart) {
                       removeFromCart(tripItem.id);
                     } else {
+                      setTravelers(guestCount);
                       addToCart(itemWithMultiRooms);
                       router.push("/cart");
                     }

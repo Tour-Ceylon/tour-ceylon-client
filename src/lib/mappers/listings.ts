@@ -1278,7 +1278,7 @@ export function getHotelRoomOptions(
         bathroom: roomType?.bathroom,
         size: roomType?.size,
         sizeUnit: roomType?.sizeUnit,
-        maxGuests: roomType?.maxGuests,
+        maxGuests: String(roomType?.maxGuests ?? variant.capacity_max ?? 2),
         count: unitCount,
         memberIds: [variant.id],
       });
