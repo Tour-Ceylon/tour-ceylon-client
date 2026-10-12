@@ -63,6 +63,7 @@ async function handleRequest(req: NextRequest, props: { params: Promise<{ path: 
 
     const responseHeaders = new Headers(response.headers);
     responseHeaders.delete("content-encoding");
+    responseHeaders.delete("content-length");
     responseHeaders.delete("transfer-encoding");
 
     // Stream the response directly to avoid buffering large payloads
