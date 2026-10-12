@@ -89,8 +89,11 @@ function cleanBlockTitle(title: string): string {
 
 function formatDayTitle(dayNumber: number, title: string): string {
   if (!title) return `Day ${formatDayNumber(dayNumber)}`;
-  const prefixRegex = new RegExp(`^Day\\s*0?${dayNumber}[\\s\\-:]*`, 'i');
-  const cleaned = title.replace(prefixRegex, '').trim();
+  const prefixRegex = new RegExp(`^Day\\s*0?${dayNumber}[\\s\\-—:]*`, 'i');
+  let cleaned = title.replace(prefixRegex, '').trim();
+  // Normalize legacy separators into clean standard pipe format
+  cleaned = cleaned.replace(/\s*(?:->|–|—)\s*/g, ' | ');
+  cleaned = cleaned.replace(/\s*\|\s*/g, ' | ');
   return cleaned ? `Day ${formatDayNumber(dayNumber)} — ${cleaned}` : `Day ${formatDayNumber(dayNumber)}`;
 }
 

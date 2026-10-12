@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { FormAlert } from "@/components/states";
@@ -31,16 +31,40 @@ export function CheckoutPage() {
   const taxes = Math.round(subtotal * 0.12);
   const total = subtotal + taxes;
 
-  const [form, setForm] = useState({
+  const initialTravelers = useMemo(() => {
+    const cartPassengers = cart.reduce((max, item) => Math.max(max, (item as any).passengers || 0), 0);
+    if (cartPassengers > 0) return cartPassengers;
+    let roomCapacity = 0;
+    cart.forEach((item: any) => {
+      if (Array.isArray(item.selectedRooms)) {
+        item.selectedRooms.forEach((r: any) => {
+          roomCapacity += (r.qty || 1) * 2;
+        });
+      }
+    });
+    if (roomCapacity > 0) return roomCapacity;
+    return travelers || 1;
+  }, [cart, travelers]);
+
+  const [form, setForm] = useState(() => ({
     firstName: "",
     lastName: "",
     email: "",
     phone: "",
     nationality: "",
     emergencyContact: "",
-    numberOfTravelers: travelers || 1,
+    numberOfTravelers: initialTravelers,
     specialRequests: "",
-  });
+  }));
+
+  useEffect(() => {
+    if (initialTravelers > 1) {
+      setForm((prev) => ({
+        ...prev,
+        numberOfTravelers: prev.numberOfTravelers === 1 || prev.numberOfTravelers === 2 ? initialTravelers : prev.numberOfTravelers
+      }));
+    }
+  }, [initialTravelers]);
 
   const handleChange = (field: string, value: string | number) => {
     setForm((prev) => ({ ...prev, [field]: value }));

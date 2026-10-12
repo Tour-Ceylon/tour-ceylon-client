@@ -28,6 +28,7 @@ import {
   formatCurrency,
   listingToTripItem,
 } from "@/lib/mappers/listings";
+import { getListingAvailability } from "@/lib/api/services";
 import { cn } from "@/components/ui/utils";
 import {
   DetailInPageNav,
@@ -105,6 +106,37 @@ export function SafariDetailTemplate({
 
   const [selectedTimeSlot, setSelectedTimeSlot] = useState<"Morning" | "Afternoon" | "Full Day">("Morning");
   const [passengerCount, setPassengerCount] = useState<number>(2);
+
+  const [checkingAvailability, setCheckingAvailability] = useState(false);
+  const [isDateAvailable, setIsDateAvailable] = useState<boolean>(true);
+  const [availableUnits, setAvailableUnits] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!listing.id || !safariDate) return;
+    const curDate = new Date(safariDate);
+    const nextDate = new Date(curDate);
+    nextDate.setDate(nextDate.getDate() + 1);
+    const nextDateStr = nextDate.toISOString().slice(0, 10);
+
+    setCheckingAvailability(true);
+    getListingAvailability(listing.id, safariDate, nextDateStr)
+      .then((res) => {
+        const night = res?.nights?.[0];
+        if (night) {
+          const avail = night.available_units > 0 && night.status !== "SOLD_OUT";
+          setIsDateAvailable(avail);
+          setAvailableUnits(night.available_units);
+        } else {
+          setIsDateAvailable(true);
+          setAvailableUnits(null);
+        }
+      })
+      .catch(() => {
+        setIsDateAvailable(true);
+        setAvailableUnits(null);
+      })
+      .finally(() => setCheckingAvailability(false));
+  }, [listing.id, safariDate]);
 
   // Derive Safari Options strictly from live listing.variants
   const safariOptions = useMemo<SafariOption[]>(() => {
@@ -518,6 +550,20 @@ export function SafariDetailTemplate({
                     onChange={(e) => setSafariDate(e.target.value)}
                     className="w-full min-w-0 max-w-full h-11 lg:h-10 px-3 rounded-lg border border-border font-semibold text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                   />
+                  {checkingAvailability ? (
+                    <p className="text-[11px] text-muted-foreground mt-1.5 flex items-center gap-1">
+                      <Clock className="w-3 h-3 animate-spin" /> Checking date availability...
+                    </p>
+                  ) : !isDateAvailable ? (
+                    <p className="text-[11px] text-destructive font-bold mt-1.5 flex items-center gap-1">
+                      ✕ Fully booked / blocked on selected date
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-[color:var(--forest-green)] font-semibold mt-1.5 flex items-center gap-1">
+                      <Check className="w-3 h-3" /> Available
+                      {typeof availableUnits === "number" && availableUnits > 0 ? ` (${availableUnits} slots left)` : ""}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -560,8 +606,9 @@ export function SafariDetailTemplate({
               {/* Action Buttons */}
               <div className="space-y-3">
                 <button
+                  disabled={!isDateAvailable || checkingAvailability}
                   onClick={() => {
-                    if (!tripItem) return;
+                    if (!tripItem || !isDateAvailable) return;
                     const itemWithSafariDetails = {
                       ...tripItem,
                       variantId: selectedOption.id,
@@ -582,12 +629,14 @@ export function SafariDetailTemplate({
                   }}
                   className={cn(
                     "w-full min-h-14 h-auto py-3 rounded-2xl flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all active:scale-[0.98] shadow-xl shadow-primary/20",
-                    inCart
+                    !isDateAvailable
+                      ? "bg-muted text-muted-foreground cursor-not-allowed border border-border"
+                      : inCart
                       ? "bg-[var(--forest-green)]/10 text-[color:var(--forest-green)] border border-[var(--forest-green)]/30 hover:bg-[var(--forest-green)]/15"
                       : "bg-primary text-primary-foreground hover:bg-secondary"
                   )}
                 >
-                  {inCart ? "✓ Added to Trip Cart" : "Book Safari Jeep"}
+                  {inCart ? "✓ Added to Trip Cart" : !isDateAvailable ? "Sold Out On This Date" : "Book Safari Jeep"}
                 </button>
 
                 <button
