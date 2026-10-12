@@ -351,6 +351,7 @@ export interface PackageItineraryDay {
   day: number;
   title: string;
   description: string;
+  overnight?: string;
 }
 
 export interface PackageAddOnDetail {
@@ -411,9 +412,11 @@ export interface StructuredPackageDay {
   destination?: string | null;
   transferLabel?: string | null;
   overview?: string | null;
-  accommodation: PackageDayAccommodation | null;
-  blocks: PackageDayBlock[];
-  media: PackageDayMedia[];
+  description?: string | null;
+  overnight?: string | null;
+  accommodation?: PackageDayAccommodation | null;
+  blocks?: PackageDayBlock[];
+  media?: PackageDayMedia[];
 }
 
 export interface PackageListingRef {

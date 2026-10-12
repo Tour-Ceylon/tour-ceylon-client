@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { FieldError, FormAlert, INVALID_FIELD } from "@/components/states";
@@ -32,16 +32,40 @@ export function ContactDetailsPage() {
     setIsLoaded(true);
   }, [typeParam, router]);
 
-  const [form, setForm] = useState({
+  const initialTravelers = useMemo(() => {
+    const cartPassengers = cart.reduce((max, item) => Math.max(max, (item as any).passengers || 0), 0);
+    if (cartPassengers > 0) return cartPassengers;
+    let roomCapacity = 0;
+    cart.forEach((item: any) => {
+      if (Array.isArray(item.selectedRooms)) {
+        item.selectedRooms.forEach((r: any) => {
+          roomCapacity += (r.qty || 1) * 2;
+        });
+      }
+    });
+    if (roomCapacity > 0) return roomCapacity;
+    return travelers || 1;
+  }, [cart, travelers]);
+
+  const [form, setForm] = useState(() => ({
     firstName: "",
     lastName: "",
     email: "",
     phone: "",
     nationality: "",
     emergencyContact: "",
-    numberOfTravelers: travelers || 1,
+    numberOfTravelers: initialTravelers,
     specialRequests: "",
-  });
+  }));
+
+  useEffect(() => {
+    if (initialTravelers > 1) {
+      setForm((prev) => ({
+        ...prev,
+        numberOfTravelers: prev.numberOfTravelers === 1 || prev.numberOfTravelers === 2 ? initialTravelers : prev.numberOfTravelers
+      }));
+    }
+  }, [initialTravelers]);
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   /* Per-field messages, alongside the form-level banner this page already had.
