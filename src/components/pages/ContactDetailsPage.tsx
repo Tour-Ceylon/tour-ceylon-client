@@ -16,19 +16,9 @@ export function ContactDetailsPage() {
 
   const { cart, dates, travelers } = useTrip();
 
-  const [transportDraft, setTransportDraft] = useState<any>(null);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    if (typeParam === "transport") {
-      const draft = sessionStorage.getItem("transportBookingDraft");
-      if (draft) {
-        setTransportDraft(JSON.parse(draft));
-      } else {
-        // No draft found, return to transport page
-        router.push("/browse?tab=transport");
-      }
-    }
     setIsLoaded(true);
   }, [typeParam, router]);
 
@@ -118,9 +108,7 @@ export function ContactDetailsPage() {
     // Save contact details to session storage so Payment page can use them
     sessionStorage.setItem("bookingContactDetails", JSON.stringify(form));
 
-    if (typeParam === "transport") {
-      router.push("/booking/payment?type=transport");
-    } else if (typeParam) {
+    if (typeParam) {
       router.push(`/booking/payment?type=${typeParam}`);
     } else {
       router.push("/booking/payment");
@@ -129,7 +117,7 @@ export function ContactDetailsPage() {
 
   if (!isLoaded) return null;
 
-  // Render variables for non-transport cart
+  // Render variables for the cart summary
   const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
   const hasMixedCurrencies = cartCurrencies.length > 1;
   const summaryCurrency = cartCurrencies[0];
@@ -138,42 +126,6 @@ export function ContactDetailsPage() {
   const total = subtotal + taxes;
 
   const renderBookingSummary = () => {
-    if (typeParam === "transport" && transportDraft) {
-      return (
-        <div className="bg-muted/50 rounded-2xl p-6 border border-border">
-          <h3 className="font-black text-lg text-slate-900 mb-4 tracking-tight">Transfer Summary</h3>
-          <div className="space-y-4 text-sm font-medium text-slate-600">
-            <div className="flex justify-between">
-              <span>Route</span>
-              <span className="text-slate-900 font-bold text-right max-w-[200px] truncate">{transportDraft.pickup} to {transportDraft.destination}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Vehicle</span>
-              <span className="text-slate-900 font-bold">{transportDraft.vehicle.name}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Date & Time</span>
-              <span className="text-slate-900 font-bold">{format(new Date(transportDraft.date), "MMM d, yyyy")} at {transportDraft.time}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Passengers</span>
-              <span className="text-slate-900 font-bold">{transportDraft.passengers} Pax, {transportDraft.luggage} Bags</span>
-            </div>
-            {transportDraft.isReturn && transportDraft.returnDate && (
-              <div className="flex justify-between text-emerald-600">
-                <span>Return Date</span>
-                <span className="font-bold">{format(new Date(transportDraft.returnDate), "MMM d, yyyy")}</span>
-              </div>
-            )}
-            <div className="border-t border-border pt-4 flex justify-between items-center">
-              <span className="font-black text-base text-slate-900">Total Price</span>
-              <span className="font-black text-xl text-[#051f36]">${transportDraft.totalPrice.toFixed(0)}</span>
-            </div>
-          </div>
-        </div>
-      );
-    }
-
     // Base Cart Summary Logic (for generic or mixed cart)
     const renderCartItemDetails = (item: any, type: string) => {
       switch (type) {
@@ -357,7 +309,7 @@ export function ContactDetailsPage() {
               <textarea
                 value={form.specialRequests}
                 onChange={(e) => handleChange("specialRequests", e.target.value)}
-                placeholder={typeParam === "transport" ? "Provide your arrival flight number for free flight tracking, or request a child seat." : "Dietary requirements, accessibility needs, etc."}
+                placeholder="Dietary requirements, accessibility needs, etc."
                 rows={4}
                 className="w-full bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl p-4 text-xs font-medium text-slate-900 focus:outline-none transition-all resize-none"
               />

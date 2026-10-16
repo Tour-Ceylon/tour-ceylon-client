@@ -534,6 +534,7 @@ export interface TransportLocationSuggestion {
 export interface TransportVehicleEstimate {
   category_id: string;
   category_name: string;
+  category_slug?: string | null;
   image_url: string | null;
   passenger_capacity: number;
   luggage_capacity: number;
@@ -544,6 +545,40 @@ export interface TransportVehicleEstimate {
   surcharges: number;
   total_price: number;
   currency: string;
+}
+
+export interface TransportBookingRequest {
+  vehicle_category_id: string;
+  customer_name: string;
+  customer_email: string;
+  customer_phone: string;
+  customer_country?: string;
+  pickup_location: string;
+  pickup_lat?: number;
+  pickup_lng?: number;
+  destination_location: string;
+  destination_lat?: number;
+  destination_lng?: number;
+  distance_km: number;
+  estimated_duration_minutes: number;
+  travel_date: string;
+  pickup_time: string;
+  passengers_count: number;
+  luggage_count: number;
+  special_requests?: string;
+  base_fare: number;
+  price_per_km: number;
+  route_price: number;
+  extra_charges: number;
+  total_price: number;
+  currency: string;
+}
+
+export interface TransportBookingResponse {
+  id: string;
+  booking_reference: string;
+  booking_status: string;
+  payment_status: string;
 }
 
 export interface TransportQuoteResponse {
