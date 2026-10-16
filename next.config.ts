@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
 import path from "path";
 
+// Addresses other devices on your network use to reach `npm run dev:lan` (this PC's LAN IP).
+// Add more with NEXT_DEV_ORIGINS=192.168.1.20,192.168.1.21 in .env.local.
+const lanDevOrigins = ["192.168.1.13", ...(process.env.NEXT_DEV_ORIGINS?.split(",").map((o) => o.trim()).filter(Boolean) ?? [])];
+
 const nextConfig: NextConfig = {
+  allowedDevOrigins: lanDevOrigins,
   outputFileTracingRoot: path.join(process.cwd()),
   images: {
     remotePatterns: [
