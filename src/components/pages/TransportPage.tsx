@@ -152,7 +152,7 @@ function vehicleFromEstimate(estimate: TransportVehicleEstimate, index: number):
     // The booking id is `transfer-<slug>` and the server resolves the vehicle by the
     // category's real slug, so a name-derived slug would silently drop the booking.
     slug: estimate.category_slug || slugifyVehicleName(estimate.category_name || estimate.category_id),
-    description: "Backend-priced private transfer option based on the calculated route distance.",
+    description: "A private vehicle and driver for your whole party, priced for your exact route.",
     passenger_capacity: estimate.passenger_capacity,
     luggage_capacity: estimate.luggage_capacity,
     base_fare: Number(estimate.base_fare),

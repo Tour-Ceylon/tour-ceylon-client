@@ -78,7 +78,7 @@ export function TransportSummaryCard({
       className="scroll-mt-32 overflow-hidden rounded-3xl border border-border border-t-4 border-t-accent bg-card shadow-sm"
     >
       <div className="bg-primary p-6 text-primary-foreground">
-        <h3 className="text-lg font-black tracking-tight text-balance">Your Transfer</h3>
+        <h3 className="text-lg font-black tracking-tight text-balance text-primary-foreground">Your Transfer</h3>
 
         <ol className="relative mt-5 space-y-5 pl-7 before:absolute before:left-[7px] before:top-2 before:bottom-2 before:w-px before:bg-primary-foreground/25">
           <li className="relative">
