@@ -5,9 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { FormAlert } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
-import { TransportSummaryCard } from "@/components/transport/TransportSummaryCard";
-
-const TRANSPORT_STEPS = ["Choose vehicle", "Your details", "Review & request", "Confirmation"];
 import { ArrowLeft, ShieldCheck, Loader2, CheckCircle, CreditCard, Clock } from "lucide-react";
 import { createBookingInquiry } from "@/lib/api/services";
 import { formatCurrency } from "@/lib/mappers/listings";
@@ -20,7 +17,6 @@ export function PaymentDetailsPage() {
 
   const { cart, dates, travelers, clearCart, setBookingConfirmation } = useTrip();
 
-  const [transportDraft, setTransportDraft] = useState<any>(null);
   const [contactDetails, setContactDetails] = useState<any>(null);
   const [paymentMethod, setPaymentMethod] = useState<"pay_at_property" | "bank_transfer">("pay_at_property");
   const [isLoaded, setIsLoaded] = useState(false);
@@ -32,19 +28,10 @@ export function PaymentDetailsPage() {
     if (contactStr) {
       setContactDetails(JSON.parse(contactStr));
     } else {
-      router.push(typeParam === "transport" ? "/booking/contact?type=transport" : "/booking/contact");
+      router.push("/booking/contact");
       return;
     }
 
-    if (typeParam === "transport") {
-      const draft = sessionStorage.getItem("transportBookingDraft");
-      if (draft) {
-        setTransportDraft(JSON.parse(draft));
-      } else {
-        router.push("/browse?tab=transport");
-        return;
-      }
-    }
     setIsLoaded(true);
   }, [typeParam, router]);
 
@@ -62,116 +49,60 @@ export function PaymentDetailsPage() {
     setSubmitError(null);
 
     try {
-      if (typeParam === "transport" && transportDraft) {
-        const payload = {
-          firstName: contactDetails.firstName,
-          lastName: contactDetails.lastName,
-          email: contactDetails.email,
-          phone: contactDetails.phone,
-          nationality: contactDetails.nationality || "",
-          emergencyContact: contactDetails.emergencyContact || undefined,
-          numberOfTravelers: transportDraft.passengers,
-          specialRequests: `
-Vehicle Category: ${transportDraft.vehicle.name} (${transportDraft.vehicle.slug})
-Pickup Location: ${transportDraft.pickup}
-Destination Location: ${transportDraft.destination}
-Travel Date: ${transportDraft.date}T${transportDraft.time}
-Luggage Count: ${transportDraft.luggage}
-Trip Type: ${transportDraft.isReturn ? "Round-Trip (Return on " + transportDraft.returnDate + " " + transportDraft.returnTime + ")" : "One-Way"}
-Distance: ${transportDraft.distance} km
-Duration: ${transportDraft.duration} minutes
-Additional Context: ${String(contactDetails.specialRequests || "None").slice(0, 300)}
-          `.trim().slice(0, 1000),
-          cartItems: [
-            {
-              listingId: `transfer-${transportDraft.vehicle.slug}`,
-              title: `Private Transfer: ${transportDraft.pickup} to ${transportDraft.destination} (${transportDraft.vehicle.name})`,
-              travelDate: `${transportDraft.date}T${transportDraft.time}:00`,
-              travelCount: transportDraft.passengers,
-              price: transportDraft.totalPrice,
-              baseCurrency: "USD"
-            }
-          ],
-          subtotal: transportDraft.totalPrice,
-          total: transportDraft.totalPrice,
-          currency: "USD"
-        };
-
-        const response = await createBookingInquiry(payload);
-        
-        setBookingConfirmation({
-          reference: response.reference || `TRT-${Math.floor(100000 + Math.random() * 900000)}`,
-          createdAt: response.createdAt || new Date().toISOString(),
-          items: [{
-            bookingId: response.id || `bkg_${Date.now()}`,
-            listingId: `transfer-${transportDraft.vehicle.slug}`,
-            title: `Private Transfer: ${transportDraft.pickup} to ${transportDraft.destination}`,
-            status: "pending_payment" as any,
-            totalPriceMinor: Math.round(transportDraft.totalPrice * 100),
-            travelDate: `${transportDraft.date}T${transportDraft.time}:00`,
-          }]
-        });
-
-        sessionStorage.removeItem("transportBookingDraft");
-        sessionStorage.removeItem("bookingContactDetails");
-        router.push("/confirmation");
-
-      } else {
-        // Standard Cart Booking (Packages, Safari, Experiences)
-        if (cart.length === 0) {
-          setSubmitError("Your cart is empty.");
-          setIsSubmitting(false);
-          return;
-        }
-
-        const cartItems = cart.map((item) => {
-          const rawDate = item.travelDate || `${dates.start}T09:00:00`;
-          const endDate = (item as any).checkOutDate || (item as any).travelDateEnd || (rawDate.includes(" to ") ? rawDate.split(" to ")[1].trim() : undefined);
-          return {
-            listingId: item.listingId || item.id,
-            title: item.title,
-            travelDate: rawDate,
-            travelDateEnd: endDate,
-            travelDateRaw: rawDate,
-            travelCount: item.travelCount || travelers || 1,
-            price: item.price,
-            baseCurrency: item.baseCurrency,
-            selectedRooms: (item as any).selectedRooms,
-          };
-        });
-
-        const inquiryResponse = await createBookingInquiry({
-          firstName: contactDetails.firstName,
-          lastName: contactDetails.lastName,
-          email: contactDetails.email,
-          phone: contactDetails.phone,
-          nationality: contactDetails.nationality || "",
-          emergencyContact: contactDetails.emergencyContact || undefined,
-          numberOfTravelers: contactDetails.numberOfTravelers,
-          specialRequests: contactDetails.specialRequests || undefined,
-          cartItems,
-          subtotal,
-          total,
-          currency: summaryCurrency || "USD",
-        });
-
-        setBookingConfirmation({
-          reference: inquiryResponse.reference || `TRT-${Math.floor(100000 + Math.random() * 900000)}`,
-          createdAt: inquiryResponse.createdAt || new Date().toISOString(),
-          items: cartItems.map((item) => ({
-            bookingId: inquiryResponse.id || `bkg_${Date.now()}`,
-            listingId: item.listingId,
-            title: item.title,
-            status: "pending_payment" as any,
-            totalPriceMinor: Math.round(item.price * item.travelCount * 100),
-            travelDate: item.travelDate,
-          })),
-        });
-
-        clearCart();
-        sessionStorage.removeItem("bookingContactDetails");
-        router.push("/confirmation");
+      // Standard Cart Booking (Packages, Safari, Experiences)
+      if (cart.length === 0) {
+        setSubmitError("Your cart is empty.");
+        setIsSubmitting(false);
+        return;
       }
+
+      const cartItems = cart.map((item) => {
+        const rawDate = item.travelDate || `${dates.start}T09:00:00`;
+        const endDate = (item as any).checkOutDate || (item as any).travelDateEnd || (rawDate.includes(" to ") ? rawDate.split(" to ")[1].trim() : undefined);
+        return {
+          listingId: item.listingId || item.id,
+          title: item.title,
+          travelDate: rawDate,
+          travelDateEnd: endDate,
+          travelDateRaw: rawDate,
+          travelCount: item.travelCount || travelers || 1,
+          price: item.price,
+          baseCurrency: item.baseCurrency,
+          selectedRooms: (item as any).selectedRooms,
+        };
+      });
+
+      const inquiryResponse = await createBookingInquiry({
+        firstName: contactDetails.firstName,
+        lastName: contactDetails.lastName,
+        email: contactDetails.email,
+        phone: contactDetails.phone,
+        nationality: contactDetails.nationality || "",
+        emergencyContact: contactDetails.emergencyContact || undefined,
+        numberOfTravelers: contactDetails.numberOfTravelers,
+        specialRequests: contactDetails.specialRequests || undefined,
+        cartItems,
+        subtotal,
+        total,
+        currency: summaryCurrency || "USD",
+      });
+
+      setBookingConfirmation({
+        reference: inquiryResponse.reference || `TRT-${Math.floor(100000 + Math.random() * 900000)}`,
+        createdAt: inquiryResponse.createdAt || new Date().toISOString(),
+        items: cartItems.map((item) => ({
+          bookingId: inquiryResponse.id || `bkg_${Date.now()}`,
+          listingId: item.listingId,
+          title: item.title,
+          status: "pending_payment" as any,
+          totalPriceMinor: Math.round(item.price * item.travelCount * 100),
+          travelDate: item.travelDate,
+        })),
+      });
+
+      clearCart();
+      sessionStorage.removeItem("bookingContactDetails");
+      router.push("/confirmation");
     } catch (err) {
       // Never show a confirmation for a booking the server did not accept.
       console.error(err);
@@ -188,29 +119,6 @@ Additional Context: ${String(contactDetails.specialRequests || "None").slice(0, 
   if (!isLoaded || !contactDetails) return null;
 
   const renderBookingSummary = () => {
-    if (typeParam === "transport" && transportDraft) {
-      return (
-        <TransportSummaryCard
-          data={{
-            pickup: transportDraft.pickup,
-            destination: transportDraft.destination,
-            date: transportDraft.date,
-            time: transportDraft.time,
-            isReturn: transportDraft.isReturn,
-            returnDate: transportDraft.returnDate,
-            returnTime: transportDraft.returnTime,
-            vehicleName: transportDraft.vehicle?.name,
-            vehicleImage: transportDraft.vehicle?.image_url,
-            passengers: transportDraft.passengers,
-            luggage: transportDraft.luggage,
-            distanceKm: transportDraft.distance,
-            durationMinutes: transportDraft.duration,
-            total: transportDraft.totalPrice,
-          }}
-        />
-      );
-    }
-
     // Base Cart Summary Logic (for generic or mixed cart)
     const renderCartItemDetails = (item: any, type: string) => {
       switch (type) {
@@ -276,7 +184,7 @@ Additional Context: ${String(contactDetails.specialRequests || "None").slice(0, 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 md:py-12 min-h-screen">
       <div className="mb-10">
-        <Stepper current={2} steps={typeParam === "transport" ? TRANSPORT_STEPS : undefined} />
+        <Stepper current={2} />
       </div>
 
       <div className="grid lg:grid-cols-3 gap-10 items-start">

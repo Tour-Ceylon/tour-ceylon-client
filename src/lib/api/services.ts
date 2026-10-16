@@ -20,6 +20,8 @@ import type {
   SendVerificationRequest,
   StayPropertyResponse,
   TransportLocationSuggestion,
+  TransportBookingRequest,
+  TransportBookingResponse,
   TransportQuoteRequest,
   TransportQuoteResponse,
   VerifyCodeRequest,
@@ -208,6 +210,16 @@ export async function getTransportQuote(
   payload: TransportQuoteRequest
 ): Promise<TransportQuoteResponse> {
   return apiRequest<TransportQuoteResponse>("/transport/quote", {
+    method: "POST",
+    requiresAuth: false,
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function createTransportBooking(
+  payload: TransportBookingRequest
+): Promise<TransportBookingResponse> {
+  return apiRequest<TransportBookingResponse>("/transport/bookings", {
     method: "POST",
     requiresAuth: false,
     body: JSON.stringify(payload),

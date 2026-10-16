@@ -5,9 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { FieldError, FormAlert, INVALID_FIELD } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
-import { TransportSummaryCard } from "@/components/transport/TransportSummaryCard";
-
-const TRANSPORT_STEPS = ["Choose vehicle", "Your details", "Review & request", "Confirmation"];
 import { ArrowRight, ArrowLeft, Info } from "lucide-react";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { format } from "date-fns";
@@ -19,23 +16,9 @@ export function ContactDetailsPage() {
 
   const { cart, dates, travelers } = useTrip();
 
-  const [transportDraft, setTransportDraft] = useState<any>(null);
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    if (typeParam === "transport") {
-      const draft = sessionStorage.getItem("transportBookingDraft");
-      if (draft) {
-        const parsed = JSON.parse(draft);
-        setTransportDraft(parsed);
-        if (parsed.passengers) {
-          setForm((prev) => ({ ...prev, numberOfTravelers: parsed.passengers }));
-        }
-      } else {
-        // No draft found, return to transport page
-        router.push("/browse?tab=transport");
-      }
-    }
     setIsLoaded(true);
   }, [typeParam, router]);
 
@@ -125,9 +108,7 @@ export function ContactDetailsPage() {
     // Save contact details to session storage so Payment page can use them
     sessionStorage.setItem("bookingContactDetails", JSON.stringify(form));
 
-    if (typeParam === "transport") {
-      router.push("/booking/payment?type=transport");
-    } else if (typeParam) {
+    if (typeParam) {
       router.push(`/booking/payment?type=${typeParam}`);
     } else {
       router.push("/booking/payment");
@@ -136,7 +117,7 @@ export function ContactDetailsPage() {
 
   if (!isLoaded) return null;
 
-  // Render variables for non-transport cart
+  // Render variables for the cart summary
   const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
   const hasMixedCurrencies = cartCurrencies.length > 1;
   const summaryCurrency = cartCurrencies[0];
@@ -145,29 +126,6 @@ export function ContactDetailsPage() {
   const total = subtotal + taxes;
 
   const renderBookingSummary = () => {
-    if (typeParam === "transport" && transportDraft) {
-      return (
-        <TransportSummaryCard
-          data={{
-            pickup: transportDraft.pickup,
-            destination: transportDraft.destination,
-            date: transportDraft.date,
-            time: transportDraft.time,
-            isReturn: transportDraft.isReturn,
-            returnDate: transportDraft.returnDate,
-            returnTime: transportDraft.returnTime,
-            vehicleName: transportDraft.vehicle?.name,
-            vehicleImage: transportDraft.vehicle?.image_url,
-            passengers: transportDraft.passengers,
-            luggage: transportDraft.luggage,
-            distanceKm: transportDraft.distance,
-            durationMinutes: transportDraft.duration,
-            total: transportDraft.totalPrice,
-          }}
-        />
-      );
-    }
-
     // Base Cart Summary Logic (for generic or mixed cart)
     const renderCartItemDetails = (item: any, type: string) => {
       switch (type) {
@@ -233,14 +191,14 @@ export function ContactDetailsPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 md:py-12 min-h-screen">
       <div className="mb-10">
-        <Stepper current={1} steps={typeParam === "transport" ? TRANSPORT_STEPS : undefined} />
+        <Stepper current={1} />
       </div>
 
       <div className="grid lg:grid-cols-3 gap-6 lg:gap-10 items-start">
         <div className="lg:col-span-2 space-y-6 lg:space-y-8">
           <div>
-            <h1 className="text-3xl font-black text-slate-900 tracking-tight">{typeParam === "transport" ? "Passenger Details" : "Contact Details"}</h1>
-            <p className="text-slate-500 font-medium mt-2">{typeParam === "transport" ? "Tell us who your driver should contact. For airport pickups, add your flight number in the notes." : "Please provide your details for the booking request."}</p>
+            <h1 className="text-3xl font-black text-slate-900 tracking-tight">Contact Details</h1>
+            <p className="text-slate-500 font-medium mt-2">Please provide your details for the booking request.</p>
           </div>
 
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 md:p-8 space-y-6">
@@ -351,7 +309,7 @@ export function ContactDetailsPage() {
               <textarea
                 value={form.specialRequests}
                 onChange={(e) => handleChange("specialRequests", e.target.value)}
-                placeholder={typeParam === "transport" ? "Provide your arrival flight number for free flight tracking, or request a child seat." : "Dietary requirements, accessibility needs, etc."}
+                placeholder="Dietary requirements, accessibility needs, etc."
                 rows={4}
                 className="w-full bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl p-4 text-xs font-medium text-slate-900 focus:outline-none transition-all resize-none"
               />

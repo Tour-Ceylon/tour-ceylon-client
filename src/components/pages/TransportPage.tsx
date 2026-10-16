@@ -496,6 +496,10 @@ export function TransportPage() {
       vehicle: selectedVehicle,
       pickup,
       destination,
+      pickupLat: selectedPickupCoordinates?.lat ?? null,
+      pickupLng: selectedPickupCoordinates?.lng ?? null,
+      destinationLat: selectedDestinationCoordinates?.lat ?? null,
+      destinationLng: selectedDestinationCoordinates?.lng ?? null,
       date,
       time,
       passengers,
@@ -509,7 +513,7 @@ export function TransportPage() {
       currency: "USD",
     };
     sessionStorage.setItem("transportBookingDraft", JSON.stringify(draft));
-    window.location.href = "/booking/contact?type=transport";
+    window.location.href = "/booking/transport";
   };
 
   return (
