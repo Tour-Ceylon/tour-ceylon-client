@@ -152,7 +152,9 @@ function vehicleFromEstimate(estimate: TransportVehicleEstimate, index: number):
   return {
     category_id: estimate.category_id,
     name: estimate.category_name,
-    slug: slugifyVehicleName(estimate.category_name || estimate.category_id),
+    // The booking id is `transfer-<slug>` and the server resolves the vehicle by the
+    // category's real slug, so a name-derived slug would silently drop the booking.
+    slug: estimate.category_slug || slugifyVehicleName(estimate.category_name || estimate.category_id),
     description: "Backend-priced private transfer option based on the calculated route distance.",
     passenger_capacity: estimate.passenger_capacity,
     luggage_capacity: estimate.luggage_capacity,
@@ -214,6 +216,8 @@ export function TransportPage() {
   const [hasSearched, setHasSearched] = React.useState(false);
   const [isQuoteLoading, setIsQuoteLoading] = React.useState(false);
   const [quoteError, setQuoteError] = React.useState<string | null>(null);
+  const [quotedRoute, setQuotedRoute] = React.useState<{ pickup: string; destination: string } | null>(null);
+  const [continueError, setContinueError] = React.useState<string | null>(null);
   const [quotedVehicles, setQuotedVehicles] = React.useState<VehicleCategory[]>([]);
   const [pickupSuggestions, setPickupSuggestions] = React.useState<TransportLocationSuggestion[]>([]);
   const [destinationSuggestions, setDestinationSuggestions] = React.useState<TransportLocationSuggestion[]>([]);
@@ -320,6 +324,18 @@ export function TransportPage() {
 
 
 
+  // The quote is priced for one route; once the route text changes it no longer applies.
+  React.useEffect(() => {
+    if (!quotedRoute) return;
+    if (pickup === quotedRoute.pickup && destination === quotedRoute.destination) return;
+    setQuotedRoute(null);
+    setHasSearched(false);
+    setSelectedVehicle(null);
+    setQuotedVehicles([]);
+    setCalculatedDistance(null);
+    setCalculatedDuration(null);
+  }, [pickup, destination, quotedRoute]);
+
   // Find Route/Calculate Distance
   const handleFindVehicle = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -352,9 +368,13 @@ export function TransportPage() {
       setCalculatedDistance(quote.distance_km);
       setCalculatedDuration(quote.duration_minutes);
       const nextVehicles = quote.estimates.map(vehicleFromEstimate);
+      if (nextVehicles.length === 0) {
+        throw new Error("No vehicles are available for this route right now. Please try again later.");
+      }
       setQuotedVehicles(nextVehicles);
+      setQuotedRoute({ pickup, destination });
       setHasSearched(true);
-      setSelectedVehicle(nextVehicles[0] || VEHICLE_CATEGORIES[0]);
+      setSelectedVehicle(nextVehicles[0]);
 
       setTimeout(() => {
         document.getElementById("vehicles-section")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -399,9 +419,8 @@ export function TransportPage() {
       surcharges += vehicle.night_surcharge;
     }
 
-    // Multiply by 2 if return trip is selected
-    const baseTotal = calculated + surcharges;
-    return isReturn ? baseTotal * 2 * 0.95 : baseTotal; // 5% discount on return leg
+    // The return-trip multiplier is applied once, in getDisplayedVehiclePrice.
+    return calculated + surcharges;
   };
 
   const getDisplayedVehiclePrice = (vehicle: VehicleCategory) => {
@@ -984,8 +1003,21 @@ Surcharge Context: ${specialRequests || "None"}
                     <h2 className="text-xl font-black text-foreground tracking-tight">Ready to book your transfer?</h2>
                     <p className="text-xs text-muted-foreground font-medium mt-1">Continue to enter your contact details. No payment is required today.</p>
                   </div>
+                  <div className="flex flex-col items-stretch sm:items-end gap-2">
+                  {continueError && (
+                    <p role="alert" className="text-xs font-bold text-destructive max-w-sm sm:text-right">{continueError}</p>
+                  )}
                   <Button
                     onClick={() => {
+                      if (passengers > selectedVehicle.passenger_capacity || luggage > selectedVehicle.luggage_capacity) {
+                        setContinueError(`${selectedVehicle.name} fits ${selectedVehicle.passenger_capacity} passengers and ${selectedVehicle.luggage_capacity} bags. Choose a larger vehicle or reduce your party.`);
+                        return;
+                      }
+                      if (isReturn && (!returnDate || returnDate < date)) {
+                        setContinueError("Choose a return date on or after your outbound date.");
+                        return;
+                      }
+                      setContinueError(null);
                       // Save booking draft to sessionStorage
                       const draft = {
                         bookingType: "transport",
@@ -1011,6 +1043,7 @@ Surcharge Context: ${specialRequests || "None"}
                   >
                     Continue <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                   </Button>
+                  </div>
                 </div>
               )}
 

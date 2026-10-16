@@ -23,7 +23,11 @@ export function ContactDetailsPage() {
     if (typeParam === "transport") {
       const draft = sessionStorage.getItem("transportBookingDraft");
       if (draft) {
-        setTransportDraft(JSON.parse(draft));
+        const parsed = JSON.parse(draft);
+        setTransportDraft(parsed);
+        if (parsed.passengers) {
+          setForm((prev) => ({ ...prev, numberOfTravelers: parsed.passengers }));
+        }
       } else {
         // No draft found, return to transport page
         router.push("/browse?tab=transport");

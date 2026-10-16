@@ -67,18 +67,18 @@ export function PaymentDetailsPage() {
           phone: contactDetails.phone,
           nationality: contactDetails.nationality || "",
           emergencyContact: contactDetails.emergencyContact || undefined,
-          numberOfTravelers: contactDetails.numberOfTravelers,
+          numberOfTravelers: transportDraft.passengers,
           specialRequests: `
 Vehicle Category: ${transportDraft.vehicle.name} (${transportDraft.vehicle.slug})
 Pickup Location: ${transportDraft.pickup}
 Destination Location: ${transportDraft.destination}
-Travel Date: ${transportDraft.date} ${transportDraft.time}
+Travel Date: ${transportDraft.date}T${transportDraft.time}
 Luggage Count: ${transportDraft.luggage}
 Trip Type: ${transportDraft.isReturn ? "Round-Trip (Return on " + transportDraft.returnDate + " " + transportDraft.returnTime + ")" : "One-Way"}
 Distance: ${transportDraft.distance} km
 Duration: ${transportDraft.duration} minutes
-Additional Context: ${contactDetails.specialRequests || "None"}
-          `.trim(),
+Additional Context: ${String(contactDetails.specialRequests || "None").slice(0, 300)}
+          `.trim().slice(0, 1000),
           cartItems: [
             {
               listingId: `transfer-${transportDraft.vehicle.slug}`,
@@ -170,17 +170,13 @@ Additional Context: ${contactDetails.specialRequests || "None"}
         router.push("/confirmation");
       }
     } catch (err) {
+      // Never show a confirmation for a booking the server did not accept.
       console.error(err);
-      // Fallback for simulation purposes if backend fails during test
-      setBookingConfirmation({
-        reference: `TRT-${Math.floor(100000 + Math.random() * 900000)}`,
-        createdAt: new Date().toISOString(),
-        items: []
-      });
-      clearCart();
-      sessionStorage.removeItem("bookingContactDetails");
-      if (typeParam === "transport") sessionStorage.removeItem("transportBookingDraft");
-      router.push("/confirmation");
+      setSubmitError(
+        err instanceof Error && err.message
+          ? `We couldn't submit your booking: ${err.message}`
+          : "We couldn't submit your booking. Please try again."
+      );
     } finally {
       setIsSubmitting(false);
     }

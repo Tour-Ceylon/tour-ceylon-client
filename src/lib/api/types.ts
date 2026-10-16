@@ -534,6 +534,7 @@ export interface TransportLocationSuggestion {
 export interface TransportVehicleEstimate {
   category_id: string;
   category_name: string;
+  category_slug?: string | null;
   image_url: string | null;
   passenger_capacity: number;
   luggage_capacity: number;
