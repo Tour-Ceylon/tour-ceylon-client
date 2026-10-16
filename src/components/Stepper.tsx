@@ -2,9 +2,9 @@
 
 import { Check } from "lucide-react";
 
-const steps = ["Trip Cart", "Traveler Info", "Payment Method", "Confirmation"];
+const defaultSteps = ["Trip Cart", "Traveler Info", "Payment Method", "Confirmation"];
 
-export function Stepper({ current = 0 }: { current: number }) {
+export function Stepper({ current = 0, steps = defaultSteps }: { current: number; steps?: string[] }) {
   return (
     <div className="flex items-center justify-center gap-0 w-full max-w-xl mx-auto">
       {steps.map((step, i) => (
