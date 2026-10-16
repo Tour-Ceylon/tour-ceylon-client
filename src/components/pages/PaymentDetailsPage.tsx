@@ -5,6 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { FormAlert } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
+import { TransportSummaryCard } from "@/components/transport/TransportSummaryCard";
+
+const TRANSPORT_STEPS = ["Choose vehicle", "Your details", "Review & request", "Confirmation"];
 import { ArrowLeft, ShieldCheck, Loader2, CheckCircle, CreditCard, Clock } from "lucide-react";
 import { createBookingInquiry } from "@/lib/api/services";
 import { formatCurrency } from "@/lib/mappers/listings";
@@ -187,37 +190,24 @@ Additional Context: ${String(contactDetails.specialRequests || "None").slice(0, 
   const renderBookingSummary = () => {
     if (typeParam === "transport" && transportDraft) {
       return (
-        <div className="bg-muted/50 rounded-2xl p-6 border border-border">
-          <h3 className="font-black text-lg text-slate-900 mb-4 tracking-tight">Transfer Summary</h3>
-          <div className="space-y-4 text-sm font-medium text-slate-600">
-            <div className="flex justify-between">
-              <span>Route</span>
-              <span className="text-slate-900 font-bold text-right max-w-[200px] truncate">{transportDraft.pickup} to {transportDraft.destination}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Vehicle</span>
-              <span className="text-slate-900 font-bold">{transportDraft.vehicle.name}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Date & Time</span>
-              <span className="text-slate-900 font-bold">{format(new Date(transportDraft.date), "MMM d, yyyy")} at {transportDraft.time}</span>
-            </div>
-            <div className="flex justify-between">
-              <span>Passengers</span>
-              <span className="text-slate-900 font-bold">{transportDraft.passengers} Pax, {transportDraft.luggage} Bags</span>
-            </div>
-            {transportDraft.isReturn && transportDraft.returnDate && (
-              <div className="flex justify-between text-emerald-600">
-                <span>Return Date</span>
-                <span className="font-bold">{format(new Date(transportDraft.returnDate), "MMM d, yyyy")}</span>
-              </div>
-            )}
-            <div className="border-t border-border pt-4 flex justify-between items-center">
-              <span className="font-black text-base text-slate-900">Total Price</span>
-              <span className="font-black text-xl text-[#051f36]">${transportDraft.totalPrice.toFixed(0)}</span>
-            </div>
-          </div>
-        </div>
+        <TransportSummaryCard
+          data={{
+            pickup: transportDraft.pickup,
+            destination: transportDraft.destination,
+            date: transportDraft.date,
+            time: transportDraft.time,
+            isReturn: transportDraft.isReturn,
+            returnDate: transportDraft.returnDate,
+            returnTime: transportDraft.returnTime,
+            vehicleName: transportDraft.vehicle?.name,
+            vehicleImage: transportDraft.vehicle?.image_url,
+            passengers: transportDraft.passengers,
+            luggage: transportDraft.luggage,
+            distanceKm: transportDraft.distance,
+            durationMinutes: transportDraft.duration,
+            total: transportDraft.totalPrice,
+          }}
+        />
       );
     }
 
@@ -286,7 +276,7 @@ Additional Context: ${String(contactDetails.specialRequests || "None").slice(0, 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 md:py-12 min-h-screen">
       <div className="mb-10">
-        <Stepper current={2} />
+        <Stepper current={2} steps={typeParam === "transport" ? TRANSPORT_STEPS : undefined} />
       </div>
 
       <div className="grid lg:grid-cols-3 gap-10 items-start">
