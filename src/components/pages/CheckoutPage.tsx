@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { FormAlert } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
-import { ArrowRight, ArrowLeft, ShieldCheck } from "lucide-react";
+import { ArrowRight, ArrowLeft, ShieldCheck, Sparkles } from "lucide-react";
 import { createBookingInquiry } from "@/lib/api/services";
 import { formatCurrency } from "@/lib/mappers/listings";
 import type { BookingInquiryResponse } from "@/lib/api/types";
+import { useAuth, useUser } from "@clerk/nextjs";
+import { useAuthModal } from "@/components/auth/AuthModalProvider";
 
 export function CheckoutPage() {
   const router = useRouter();
@@ -19,6 +21,10 @@ export function CheckoutPage() {
     travelers,
     setBookingConfirmation,
   } = useTrip();
+  const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
+  const { user, isLoaded: isUserLoaded } = useUser();
+  const { openAuthModal } = useAuthModal();
+
   const [step, setStep] = useState<1 | 2>(1);
   const [paymentPreference, setPaymentPreference] = useState<"pay_at_property" | "pay_now">("pay_at_property");
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -57,6 +63,50 @@ export function CheckoutPage() {
     specialRequests: "",
   }));
 
+  // Restore draft from sessionStorage on mount
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem("bookingContactDetails");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setForm((prev) => ({ ...prev, ...parsed }));
+      }
+    } catch {}
+  }, []);
+
+  // Auto-fill from signed-in user if empty
+  useEffect(() => {
+    if (!isUserLoaded || !user) return;
+    setForm((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      if (!next.firstName && user.firstName) {
+        next.firstName = user.firstName;
+        changed = true;
+      }
+      if (!next.lastName && user.lastName) {
+        next.lastName = user.lastName;
+        changed = true;
+      }
+      const primaryEmail = user.primaryEmailAddress?.emailAddress;
+      if (!next.email && primaryEmail) {
+        next.email = primaryEmail;
+        changed = true;
+      }
+      const primaryPhone = user.phoneNumbers?.[0]?.phoneNumber;
+      if (!next.phone && primaryPhone) {
+        next.phone = primaryPhone;
+        changed = true;
+      }
+      if (changed) {
+        try {
+          sessionStorage.setItem("bookingContactDetails", JSON.stringify(next));
+        } catch {}
+      }
+      return changed ? next : prev;
+    });
+  }, [isUserLoaded, user]);
+
   useEffect(() => {
     if (initialTravelers > 1) {
       setForm((prev) => ({
@@ -67,7 +117,13 @@ export function CheckoutPage() {
   }, [initialTravelers]);
 
   const handleChange = (field: string, value: string | number) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [field]: value };
+      try {
+        sessionStorage.setItem("bookingContactDetails", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
   };
 
   const handleNextToPayment = () => {
@@ -142,6 +198,9 @@ export function CheckoutPage() {
       });
 
       clearCart();
+      try {
+        sessionStorage.removeItem("bookingContactDetails");
+      } catch {}
       router.push("/confirmation");
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "Failed to submit booking inquiry");
@@ -165,6 +224,27 @@ export function CheckoutPage() {
             </p>
 
             <div className="bg-white rounded-2xl border border-border p-6 space-y-5">
+              {isAuthLoaded && !isSignedIn && (
+                <div className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 border border-blue-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs mb-2">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 shrink-0">
+                      <Sparkles className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-slate-800">Have a Tour Ceylon account?</p>
+                      <p className="text-slate-600">Sign in to auto-fill your contact details and track your booking.</p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openAuthModal({ mode: 'sign-in' })}
+                    className="px-4 py-2 bg-white hover:bg-slate-50 text-[#051f36] border border-slate-300 font-bold rounded-xl shadow-xs transition-colors shrink-0 text-center cursor-pointer"
+                  >
+                    Sign in
+                  </button>
+                </div>
+              )}
+
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>

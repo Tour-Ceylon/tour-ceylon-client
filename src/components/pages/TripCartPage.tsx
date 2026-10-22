@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { EmptyState } from "@/components/states";
@@ -27,9 +28,10 @@ import {
 
 export function TripCartPage() {
   const router = useRouter();
-  const { cart, removeFromCart, updateCartItemDate, reorderCart } = useTrip();
+  const { cart, removeFromCart, updateCartItemDate, reorderCart, isHydrated } = useTrip();
   const { isSignedIn, isLoaded } = useAuth();
   const { openAuthModal } = useAuthModal();
+  const [pendingCheckout, setPendingCheckout] = useState(false);
 
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -49,11 +51,19 @@ export function TripCartPage() {
   const handleContinueToCheckout = () => {
     if (!isLoaded) return;
     if (!isSignedIn) {
+      setPendingCheckout(true);
       openAuthModal({ mode: 'sign-in' });
       return;
     }
     router.push("/checkout");
   };
+
+  useEffect(() => {
+    if (pendingCheckout && isSignedIn) {
+      setPendingCheckout(false);
+      router.push("/checkout");
+    }
+  }, [pendingCheckout, isSignedIn, router]);
 
   const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
   const hasMixedCurrencies = cartCurrencies.length > 1;
@@ -68,10 +78,18 @@ export function TripCartPage() {
 
       <h1 className="mt-8 mb-2 text-3xl font-black tracking-tight" style={{ color: "#1A1A1A" }}>Trip Planner & Itinerary</h1>
       <p className="text-muted-foreground mb-8 font-bold uppercase text-[10px] tracking-widest opacity-60">
-        {cart.length} item{cart.length !== 1 ? "s" : ""} in your planned trip
+        {!isHydrated ? "Loading your planned trip..." : `${cart.length} item${cart.length !== 1 ? "s" : ""} in your planned trip`}
       </p>
 
-      {cart.length === 0 ? (
+      {!isHydrated ? (
+        <div className="grid lg:grid-cols-3 gap-8">
+          <div className="lg:col-span-2 space-y-4">
+            <div className="h-32 bg-slate-100 animate-pulse rounded-2xl w-full border border-slate-200/60" />
+            <div className="h-32 bg-slate-100 animate-pulse rounded-2xl w-full border border-slate-200/60" />
+          </div>
+          <div className="h-64 bg-slate-100 animate-pulse rounded-2xl w-full border border-slate-200/60" />
+        </div>
+      ) : cart.length === 0 ? (
         <EmptyState
           icon={Briefcase}
           title="Your itinerary is waiting to be built"
