@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { FormEvent, useMemo, useState, useEffect, useRef } from "react";
 import { useAuth, useClerk, useSignIn } from "@clerk/nextjs";
 import { useTrip } from "@/context/TripContext";
@@ -47,6 +47,7 @@ function SignInContent() {
   const clerk = useClerk();
   const { signIn } = useSignIn();
   const { setBackendUserId } = useTrip();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const hasForcedRedirect = useRef(false);
 
@@ -57,11 +58,14 @@ function SignInContent() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isRedirecting, setIsRedirecting] = useState(false);
 
-  const completeAuthentication = async (destination: string) => {
-    setErrorMessage("Finalizing session...");
-    const syncedUser = await syncAuthenticatedUserWithRetry();
-    setBackendUserId(syncedUser.id);
-    window.location.replace(destination);
+  const completeAuthentication = (destination: string) => {
+    // Run backend user sync in the background without blocking navigation
+    syncAuthenticatedUserWithRetry()
+      .then((syncedUser) => {
+        if (syncedUser?.id) setBackendUserId(syncedUser.id);
+      })
+      .catch(() => {});
+    router.replace(destination);
   };
 
   const redirectTo = useMemo(() => {
@@ -80,9 +84,9 @@ function SignInContent() {
     if (isLoaded && hasActiveSession && !isRedirecting && !hasForcedRedirect.current) {
       hasForcedRedirect.current = true;
       setIsRedirecting(true);
-      window.location.replace(redirectTo);
+      router.replace(redirectTo);
     }
-  }, [clerk.session, clerk.user, isLoaded, isSignedIn, isRedirecting, redirectTo]);
+  }, [clerk.session, clerk.user, isLoaded, isSignedIn, isRedirecting, redirectTo, router]);
 
   // Suppress rendering while navigating away (covers both just-signed-in and already-signed-in cases)
   if (isLoaded && (isSignedIn || Boolean(clerk.session) || Boolean(clerk.user))) {

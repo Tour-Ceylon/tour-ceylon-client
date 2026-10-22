@@ -5,9 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { FieldError, FormAlert, INVALID_FIELD } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
-import { ArrowRight, ArrowLeft, Info } from "lucide-react";
+import { ArrowRight, ArrowLeft, Info, Sparkles } from "lucide-react";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { format } from "date-fns";
+import { useAuth, useUser } from "@clerk/nextjs";
+import { useAuthModal } from "@/components/auth/AuthModalProvider";
 
 export function ContactDetailsPage() {
   const router = useRouter();
@@ -15,12 +17,11 @@ export function ContactDetailsPage() {
   const typeParam = searchParams.get("type");
 
   const { cart, dates, travelers } = useTrip();
+  const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
+  const { user, isLoaded: isUserLoaded } = useUser();
+  const { openAuthModal } = useAuthModal();
 
   const [isLoaded, setIsLoaded] = useState(false);
-
-  useEffect(() => {
-    setIsLoaded(true);
-  }, [typeParam, router]);
 
   const initialTravelers = useMemo(() => {
     const cartPassengers = cart.reduce((max, item) => Math.max(max, (item as any).passengers || 0), 0);
@@ -48,6 +49,51 @@ export function ContactDetailsPage() {
     specialRequests: "",
   }));
 
+  // Restore existing draft from sessionStorage on mount
+  useEffect(() => {
+    try {
+      const saved = sessionStorage.getItem("bookingContactDetails");
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setForm((prev) => ({ ...prev, ...parsed }));
+      }
+    } catch {}
+    setIsLoaded(true);
+  }, [typeParam, router]);
+
+  // Auto-fill from signed-in user profile if empty
+  useEffect(() => {
+    if (!isUserLoaded || !user) return;
+    setForm((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      if (!next.firstName && user.firstName) {
+        next.firstName = user.firstName;
+        changed = true;
+      }
+      if (!next.lastName && user.lastName) {
+        next.lastName = user.lastName;
+        changed = true;
+      }
+      const primaryEmail = user.primaryEmailAddress?.emailAddress;
+      if (!next.email && primaryEmail) {
+        next.email = primaryEmail;
+        changed = true;
+      }
+      const primaryPhone = user.phoneNumbers?.[0]?.phoneNumber;
+      if (!next.phone && primaryPhone) {
+        next.phone = primaryPhone;
+        changed = true;
+      }
+      if (changed) {
+        try {
+          sessionStorage.setItem("bookingContactDetails", JSON.stringify(next));
+        } catch {}
+      }
+      return changed ? next : prev;
+    });
+  }, [isUserLoaded, user]);
+
   useEffect(() => {
     if (initialTravelers > 1) {
       setForm((prev) => ({
@@ -63,7 +109,13 @@ export function ContactDetailsPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const handleChange = (field: string, value: string | number) => {
-    setForm((prev) => ({ ...prev, [field]: value }));
+    setForm((prev) => {
+      const next = { ...prev, [field]: value };
+      try {
+        sessionStorage.setItem("bookingContactDetails", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
     /* Clear a field's message as soon as the user edits it, so the form stops
        scolding them while they are fixing it. */
     setFieldErrors((prev) => {
@@ -202,6 +254,27 @@ export function ContactDetailsPage() {
           </div>
 
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 md:p-8 space-y-6">
+            {isAuthLoaded && !isSignedIn && (
+              <div className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 border border-blue-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 shrink-0">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="font-bold text-slate-800">Have a Tour Ceylon account?</p>
+                    <p className="text-slate-600">Sign in to auto-fill your contact details and track your booking.</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal({ mode: 'sign-in' })}
+                  className="px-4 py-2 bg-white hover:bg-slate-50 text-[#051f36] border border-slate-300 font-bold rounded-xl shadow-xs transition-colors shrink-0 text-center cursor-pointer"
+                >
+                  Sign in
+                </button>
+              </div>
+            )}
+
             <div className="grid sm:grid-cols-2 gap-5">
               <div className="space-y-1.5">
                 <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider">

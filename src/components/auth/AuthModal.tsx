@@ -78,11 +78,15 @@ export function AuthModal() {
     setErrorMessage(null);
 
     try {
+      const currentPath = typeof window !== "undefined"
+        ? (window.location.pathname + window.location.search) || "/"
+        : "/";
+
       if (modalMode === 'sign-in') {
         const { error } = await signIn.sso({
           strategy: "oauth_google",
           redirectCallbackUrl: `${window.location.origin}/sso-callback`,
-          redirectUrl: "/",
+          redirectUrl: currentPath,
         });
         if (error) {
           setErrorMessage(getClerkErrorText(error) || "Google sign-in failed.");
@@ -92,7 +96,7 @@ export function AuthModal() {
         const result = await signUp.sso({
           strategy: "oauth_google",
           redirectCallbackUrl: `${window.location.origin}/sso-callback`,
-          redirectUrl: "/",
+          redirectUrl: currentPath,
         });
         if (result.error) {
           setErrorMessage(getClerkErrorText(result.error) || "Google sign-up failed.");
