@@ -55,6 +55,7 @@ interface TripState {
   budget: string;
   shortlist: TripItem[];
   cart: TripItem[];
+  isHydrated: boolean;
   backendUserId: string | null;
   bookingConfirmation: BookingConfirmationState | null;
   setWizardStep: (step: number) => void;
@@ -148,7 +149,61 @@ export function TripProvider({ children }: { children: ReactNode }) {
     });
   };
 
-  const clearCart = () => setCart([]);
+  const isHydratedRef = React.useRef(false);
+  const [isHydrated, setIsHydrated] = useState(false);
+
+  React.useEffect(() => {
+    try {
+      const savedCart = localStorage.getItem("tripCart");
+      if (savedCart) {
+        const parsed = JSON.parse(savedCart);
+        if (Array.isArray(parsed)) setCart(parsed);
+      }
+      const savedDates = localStorage.getItem("tripDates");
+      if (savedDates) {
+        const parsed = JSON.parse(savedDates);
+        if (parsed?.start && parsed?.end) setDates(parsed);
+      }
+      const savedTravelers = localStorage.getItem("tripTravelers");
+      if (savedTravelers) {
+        const parsed = Number(savedTravelers);
+        if (!isNaN(parsed) && parsed > 0) setTravelers(parsed);
+      }
+    } catch {
+      /* storage might be disabled in private browsing */
+    } finally {
+      isHydratedRef.current = true;
+      setIsHydrated(true);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (!isHydratedRef.current) return;
+    try {
+      localStorage.setItem("tripCart", JSON.stringify(cart));
+    } catch {}
+  }, [cart]);
+
+  React.useEffect(() => {
+    if (!isHydratedRef.current) return;
+    try {
+      localStorage.setItem("tripDates", JSON.stringify(dates));
+    } catch {}
+  }, [dates]);
+
+  React.useEffect(() => {
+    if (!isHydratedRef.current) return;
+    try {
+      localStorage.setItem("tripTravelers", String(travelers));
+    } catch {}
+  }, [travelers]);
+
+  const clearCart = () => {
+    setCart([]);
+    try {
+      localStorage.removeItem("tripCart");
+    } catch {}
+  };
 
   return (
     <TripContext.Provider
@@ -161,6 +216,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
         budget,
         shortlist,
         cart,
+        isHydrated,
         backendUserId,
         bookingConfirmation,
         setWizardStep,
