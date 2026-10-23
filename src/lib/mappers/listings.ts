@@ -72,6 +72,7 @@ export interface UiHotelRoomOption {
   size?: string | null;
   sizeUnit?: string | null;
   maxGuests?: string | null;
+  images?: string[];
   count?: number;
   total_units?: number;
   memberIds?: string[];
@@ -1241,6 +1242,13 @@ export function getListingPlaceholderImage(type: ListingType): string {
   }
 }
 
+function roomImageUrls(roomType: StayPropertyResponse["roomTypes"][number] | undefined): string[] {
+  return (roomType?.images ?? [])
+    .filter((image) => hasValue(image?.url))
+    .sort((left, right) => (left.sortOrder ?? 0) - (right.sortOrder ?? 0))
+    .map((image) => image.url);
+}
+
 export function cleanRoomTypeName(name: string): string {
   if (!name || name === "BedRoom" || name === "Bedroom") return "Standard Room";
   return name.trim();
@@ -1279,6 +1287,7 @@ export function getHotelRoomOptions(
         size: roomType?.size,
         sizeUnit: roomType?.sizeUnit,
         maxGuests: String(roomType?.maxGuests ?? variant.capacity_max ?? 2),
+        images: roomImageUrls(roomType),
         count: unitCount,
         memberIds: [variant.id],
       });
@@ -1302,6 +1311,7 @@ export function getHotelRoomOptions(
         size: rt.size,
         sizeUnit: rt.sizeUnit,
         maxGuests: rt.maxGuests,
+        images: roomImageUrls(rt),
         count: unitCount,
         memberIds: [rt.id || `rt_${index}`],
       });

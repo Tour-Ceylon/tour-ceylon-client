@@ -677,6 +677,7 @@ export interface StayRoomTypeResponse {
   bedConfiguration: Record<string, any>;
   bathroom: Record<string, any>;
   discounts: any[];
+  images?: Array<{ url: string; alt?: string; sortOrder?: number; isPrimary?: boolean }>;
   roomUnits: StayRoomUnitResponse[];
 }
 

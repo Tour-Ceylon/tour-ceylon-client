@@ -107,7 +107,11 @@ export async function apiRequest<T>(
   if (!response.ok) {
     // Handle 401 Unauthorized - only force redirect when this request required auth.
     if (response.status === 401) {
-      if (requiresAuth && typeof window !== "undefined") {
+      const onAuthPage =
+        typeof window !== "undefined" &&
+        (window.location.pathname.startsWith("/sign-in") ||
+          window.location.pathname.startsWith("/sign-up"));
+      if (requiresAuth && typeof window !== "undefined" && !onAuthPage) {
         const currentPath = window.location.pathname + window.location.search;
         window.location.href = `/sign-in?redirectTo=${encodeURIComponent(currentPath)}`;
       }

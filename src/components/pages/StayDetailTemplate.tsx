@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
@@ -80,6 +80,69 @@ interface StayDetailTemplateProps {
   setSelectedMediaId: (id: string | null) => void;
 }
 
+const ROOM_FALLBACK_IMAGE = "/images/room-placeholder.svg";
+
+/** Room photos with arrows and a counter; falls back to the placeholder when the room has no photos. */
+function RoomPhotoCarousel({
+  images,
+  name,
+  children,
+}: {
+  images: string[];
+  name: string;
+  children?: React.ReactNode;
+}) {
+  const [index, setIndex] = useState(0);
+  const photos = images.length > 0 ? images : [ROOM_FALLBACK_IMAGE];
+  const current = Math.min(index, photos.length - 1);
+  const step = (delta: number) => setIndex((current + delta + photos.length) % photos.length);
+
+  return (
+    <div className="relative aspect-[3/2] overflow-hidden rounded-xl bg-muted">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={photos[current]}
+        alt={`${name} photo ${current + 1}`}
+        className="w-full h-full object-cover"
+        onError={(event) => {
+          if (!event.currentTarget.src.endsWith(ROOM_FALLBACK_IMAGE)) event.currentTarget.src = ROOM_FALLBACK_IMAGE;
+        }}
+      />
+      {children}
+      {photos.length > 1 && (
+        <>
+          <button
+            type="button"
+            aria-label="Previous photo"
+            onClick={() => step(-1)}
+            className="absolute left-2 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-card/90 shadow hover:bg-card"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            aria-label="Next photo"
+            onClick={() => step(1)}
+            className="absolute right-2 top-1/2 -translate-y-1/2 flex h-8 w-8 items-center justify-center rounded-full bg-card/90 shadow hover:bg-card"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+          <span className="absolute bottom-2 left-2 rounded bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white">
+            {current + 1}/{photos.length}
+          </span>
+        </>
+      )}
+    </div>
+  );
+}
+
+const ROOM_FILTERS = [
+  { id: "non-smoking", label: "Non-smoking" },
+  { id: "breakfast", label: "Breakfast included" },
+  { id: "king", label: "King bed" },
+  { id: "twin", label: "Twin bed" },
+];
+
 export function StayDetailTemplate({
   listing,
   normalizedListing,
@@ -125,6 +188,64 @@ export function StayDetailTemplate({
   const [roomQuantities, setRoomQuantities] = useState<Record<string, number>>({});
   const [roomAvailabilityMap, setRoomAvailabilityMap] = useState<Record<string, number>>({});
   const [hasLoadedAvailability, setHasLoadedAvailability] = useState(false);
+
+  const [roomFilters, setRoomFilters] = useState<string[]>([]);
+
+  const hotelHasBreakfast = (listing.hotel_detail?.meal_plans ?? []).some((plan) => {
+    const normalized = plan.toLowerCase();
+    return normalized.includes("breakfast") || normalized === "bb";
+  });
+  const hotelIsNonSmoking = /non[-\s]?smok|no smoking|smoking (is )?(not|prohibited)/i.test(
+    listing.hotel_detail?.smoking_policy ?? ""
+  );
+
+  const getBedLabel = (option: any): string => {
+    const config = option.bedConfiguration;
+    if (!config || !config.hasBeds) return option.bookingLabel || "1 Bed";
+    const details = Object.entries(config.breakdown || {})
+      .filter(([, count]) => (count as number) > 0)
+      .map(([type, count]) => `${count} ${toTitleCase(type)}`)
+      .join(", ");
+    const beds = config.beds || 1;
+    return details || `${beds} Bed${beds !== 1 ? "s" : ""}`;
+  };
+
+  const getRoomFeatures = (option: any): string[] => {
+    const hotel = listing.hotel_detail;
+    const features: string[] = [];
+    if (option.bathroom?.hasPrivateBathroom) features.push("Private bathroom");
+    else if (option.bathroom?.hasSharedBathroom) features.push("Shared bathroom");
+    if (hotel?.wifi_available) features.push("Free WiFi");
+    if (hotel?.parking_available) features.push("Parking");
+    if (hotelHasBreakfast) features.push("Breakfast available");
+    if (hotelIsNonSmoking) features.push("Non-smoking");
+    return features;
+  };
+
+  const roomMatchesFilter = (option: any, filterId: string): boolean => {
+    const beds = Object.keys(option.bedConfiguration?.breakdown ?? {}).join(" ").toLowerCase();
+    const name = String(option.name).toLowerCase();
+    if (filterId === "breakfast") return hotelHasBreakfast;
+    if (filterId === "non-smoking") return hotelIsNonSmoking;
+    if (filterId === "king") return beds.includes("king") || name.includes("king");
+    if (filterId === "twin") return beds.includes("twin") || name.includes("twin");
+    return true;
+  };
+
+  const visibleRoomOptions = hotelRoomOptions.filter((option) =>
+    roomFilters.every((filterId) => roomMatchesFilter(option, filterId))
+  );
+
+  const soldOutRoomTypeCount = !hasLoadedAvailability
+    ? 0
+    : hotelRoomOptions.filter((opt) => {
+        const avail =
+          roomAvailabilityMap[opt.name.toLowerCase().trim()] ??
+          roomAvailabilityMap[cleanRoomTypeName(opt.name).toLowerCase().trim()] ??
+          roomAvailabilityMap[opt.id];
+        return typeof avail === "number" ? avail <= 0 : true;
+      }).length;
+
 
   const allRoomsSoldOut = useMemo(() => {
     if (!hasLoadedAvailability) return false;
@@ -513,12 +634,54 @@ export function StayDetailTemplate({
             </div>
 
             {/* 5. Room Types Section */}
-            <div id="rooms" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
-              <h2 className="text-2xl font-bold text-foreground mb-2">Available Rooms</h2>
-              <p className="text-sm text-muted-foreground mb-6 font-medium">Select your room option below. All options are fully inclusive of taxes & stay benefits.</p>
+            <div id="rooms" className="scroll-mt-[var(--navbar-pinned-anchor)] space-y-4">
+              <h2 className="text-2xl font-bold text-foreground">Select your room</h2>
 
-              <div className="space-y-4">
-                {hotelRoomOptions.map((option) => {
+              {/* Filter */}
+              <div className="rounded-2xl border border-border bg-card p-4 md:p-5">
+                <div className="text-sm font-bold text-foreground mb-3">Filter</div>
+                <div className="flex flex-wrap gap-2">
+                  {ROOM_FILTERS.map((filter) => {
+                    const active = roomFilters.includes(filter.id);
+                    return (
+                      <button
+                        key={filter.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          setRoomFilters((prev) =>
+                            active ? prev.filter((id) => id !== filter.id) : [...prev, filter.id]
+                          )
+                        }
+                        className={cn(
+                          "px-4 py-2 rounded-full border text-sm font-medium transition-colors",
+                          active
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-border text-foreground/80 hover:bg-muted"
+                        )}
+                      >
+                        {filter.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {soldOutRoomTypeCount > 0 && (
+                <div className="inline-flex items-center gap-2 rounded bg-destructive/10 px-3 py-1.5 text-xs font-medium text-destructive">
+                  <Info className="w-3.5 h-3.5 shrink-0" />
+                  Hurry up! {soldOutRoomTypeCount} room type{soldOutRoomTypeCount !== 1 ? "s have" : " has"} already sold out for your dates!
+                </div>
+              )}
+
+              {visibleRoomOptions.length === 0 && (
+                <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+                  No rooms match the selected filters.
+                </div>
+              )}
+
+              <div className="space-y-6">
+                {visibleRoomOptions.map((option) => {
                   const listedCount = option.count ?? option.total_units ?? (option.memberIds?.length || 1);
                   const realAvail =
                     roomAvailabilityMap[option.name.toLowerCase().trim()] ??
@@ -530,169 +693,158 @@ export function StayDetailTemplate({
                   const rawQty = roomQuantities[option.id] ?? (option.id === selectedVariantId ? 1 : 0);
                   const currentQty = isSoldOut ? 0 : Math.min(maxCap, rawQty);
                   const isSelected = !isSoldOut && (option.id === selectedVariantId || currentQty > 0);
+                  const isLastFew = !isSoldOut && maxCap <= 3;
+                  const features = getRoomFeatures(option);
 
                   return (
                     <div
                       key={option.id}
                       className={cn(
-                        "flex flex-col md:flex-row gap-6 p-5 rounded-xl border-2 transition-all relative overflow-hidden",
-                        isSoldOut
-                          ? "border-border bg-muted/40 opacity-80"
-                          : isSelected
-                          ? "border-primary bg-primary/[0.02]"
-                          : "border-border hover:border-border"
+                        "grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] rounded-2xl border bg-card overflow-hidden transition-all",
+                        isSoldOut ? "border-border opacity-80" : isSelected ? "border-primary" : "border-border"
                       )}
                     >
-                      {/* Left: Room Details */}
-                      <div className="flex-1 min-w-0 space-y-3">
-                        <div className="flex flex-wrap items-start justify-between gap-2 min-w-0">
-                          <h3 className="text-lg font-bold text-foreground min-w-0 break-words">{option.name}</h3>
-                          <div className="flex flex-wrap items-center gap-2 min-w-0">
-                            <span className={cn(
-                              "px-2 py-0.5 text-[11px] font-bold rounded max-w-full break-words",
-                              isSoldOut ? "bg-destructive/15 text-destructive" : "bg-muted text-muted-foreground"
-                            )}>
-                              {isSoldOut ? "0 Available (Sold Out)" : `${maxCap} Available (${listedCount} Listed)`}
+                      {/* Left: room image + summary */}
+                      <div className="p-4 md:p-5 min-w-0">
+                        <RoomPhotoCarousel images={option.images ?? []} name={option.name}>
+                          {isLastFew && (
+                            <span className="absolute top-2 left-2 rounded bg-purple-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                              Our last few!
                             </span>
-                            {option.isRecommended && !isSoldOut && (
-                              <span className="px-2.5 py-1 max-w-full break-words bg-primary/10 text-primary text-xs font-bold uppercase tracking-wider rounded">
-                                Popular Choice
-                              </span>
-                            )}
-                          </div>
+                          )}
+                          {isSoldOut && (
+                            <span className="absolute top-2 left-2 rounded bg-destructive px-2 py-0.5 text-[11px] font-bold text-white">
+                              Sold out
+                            </span>
+                          )}
+                        </RoomPhotoCarousel>
+
+                        <h3 className="mt-4 text-xl font-bold text-foreground break-words">{option.name}</h3>
+
+                        <div className="mt-2 flex flex-wrap items-center gap-x-3 text-xs font-semibold text-foreground">
+                          {option.size && <span>{option.size} {option.sizeUnit || "sqm"}</span>}
+                          {option.maxGuests && <span>Max {option.maxGuests} guests</span>}
+                          <span>{getBedLabel(option)}</span>
                         </div>
 
-                        <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-muted-foreground min-w-0 [&>*]:min-w-0 [&>*]:max-w-full">
-                          {option.occupancyLabel && (
-                            <div className="flex items-center gap-1.5">
-                              <Users className="w-4 h-4 shrink-0 text-primary" />
-                              <span>{option.maxGuests ? `Up to ${option.maxGuests} Guests` : option.occupancyLabel}</span>
-                            </div>
-                          )}
-                          <div className="flex items-center gap-1.5">
-                            <BedDouble className="w-4 h-4 shrink-0 text-primary" />
-                            <span>
-                              {(() => {
-                                if (!option.bedConfiguration || !option.bedConfiguration.hasBeds) {
-                                  return option.bookingLabel || "1 Bed";
-                                }
-                                const beds = option.bedConfiguration.beds || 0;
-                                const breakdown = option.bedConfiguration.breakdown || {};
-                                const details = Object.entries(breakdown)
-                                  .filter(([_, count]) => (count as number) > 0)
-                                  .map(([type, count]) => `${count} ${type.charAt(0).toUpperCase() + type.slice(1)}`)
-                                  .join(", ");
-                                return details || `${beds} Bed${beds !== 1 ? "s" : ""}`;
-                              })()}
-                            </span>
-                          </div>
-                          {option.size && (
-                            <div className="flex items-center gap-1.5">
-                              <div className="w-4 h-4 shrink-0 text-primary flex items-center justify-center border border-current rounded-sm text-[7px] font-bold">m²</div>
-                              <span>{option.size} {option.sizeUnit || "sqm"}</span>
-                            </div>
-                          )}
-                          {option.bathroom && (option.bathroom.hasPrivateBathroom || option.bathroom.hasSharedBathroom) && (
-                            <div className="flex items-center gap-1.5">
-                              <Droplets className="w-4 h-4 shrink-0 text-primary" />
-                              <span>{option.bathroom.hasPrivateBathroom ? "Private Bathroom" : "Shared Bathroom"}</span>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Availability Calendar Indicators */}
-                        {isSoldOut ? (
-                          <div className="inline-flex max-w-full items-center gap-1.5 bg-destructive/10 border border-destructive/20 text-destructive text-xs px-2.5 py-1 rounded font-bold break-words">
-                            <span className="w-2 h-2 shrink-0 rounded-full bg-destructive" />
-                            Sold Out / Blocked for Selected Dates
-                          </div>
-                        ) : (
-                          <div className="inline-flex max-w-full items-center gap-1.5 bg-[var(--forest-green)]/10 border border-[var(--forest-green)]/20 text-[color:var(--forest-green)] text-xs px-2.5 py-1 rounded font-bold break-words">
-                            <span className="w-2 h-2 shrink-0 rounded-full bg-[var(--forest-green)] animate-pulse" />
-                            Only {maxCap} Available for Selected Dates
-                          </div>
+                        {features.length > 0 && (
+                          <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
+                            {features.map((feature) => (
+                              <li key={feature} className="flex items-start gap-1.5 min-w-0">
+                                <Check className="w-3.5 h-3.5 shrink-0 mt-1" />
+                                <span className="break-words">{feature}</span>
+                              </li>
+                            ))}
+                          </ul>
                         )}
-
-                        <ul className="space-y-1.5 mt-2">
-                          <li className="flex items-start gap-2 text-sm text-[color:var(--forest-green)] font-semibold min-w-0 break-words">
-                            <Check className="w-4 h-4 shrink-0 mt-0.5 text-[color:var(--forest-green)]" /> Free cancellation before check-in
-                          </li>
-                          <li className="flex items-start gap-2 text-sm text-[color:var(--forest-green)] font-semibold min-w-0 break-words">
-                            <Check className="w-4 h-4 shrink-0 mt-0.5 text-[color:var(--forest-green)]" /> Pay at property accepted
-                          </li>
-                        </ul>
                       </div>
 
-                      {/* Right: Price and CTA */}
-                      <div className="w-full min-w-0 md:w-[220px] md:shrink-0 flex flex-col justify-end md:items-end gap-3 md:border-l border-border md:pl-6 pt-4 md:pt-0">
-                        <div className="text-left md:text-right w-full">
-                          <div className="text-2xl font-extrabold text-primary break-words">
-                            {formatCurrency(option.price * (currentQty || 1), option.currency)}
-                          </div>
-                          <div className="text-xs text-muted-foreground font-medium break-words">
-                            Includes taxes & fees {(currentQty || 1) > 1 ? `(${currentQty} rooms)` : ""}
-                          </div>
-                        </div>
-
-                        {/* Room Quantity Selector */}
-                        <div className="flex items-center justify-between gap-2 border border-border rounded-lg p-1 w-full min-w-0 bg-muted/40">
-                          <button
-                            type="button"
-                            disabled={isSoldOut || currentQty <= 0}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setRoomQuantities(prev => ({
-                                ...prev,
-                                [option.id]: Math.max(0, (prev[option.id] || 0) - 1)
-                              }));
-                            }}
-                            className="w-7 h-7 rounded flex items-center justify-center bg-card border border-border text-foreground/80 font-bold hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
-                          >
-                            -
-                          </button>
-                          <span className="text-xs font-bold text-foreground min-w-0 truncate">
-                            {currentQty} Room{currentQty !== 1 ? "s" : ""}
-                          </span>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setRoomQuantities(prev => ({
-                                ...prev,
-                                [option.id]: Math.min(maxCap, (prev[option.id] || 0) + 1)
-                              }));
-                            }}
-                            disabled={isSoldOut || currentQty >= maxCap}
-                            className="w-7 h-7 rounded flex items-center justify-center bg-card border border-border text-foreground/80 font-bold hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
-                          >
-                            +
-                          </button>
-                        </div>
-
-                        <button
-                          disabled={isSoldOut}
-                          onClick={() => {
-                            if (!isSoldOut) {
-                              setSelectedVariantId(option.id);
-                              if (currentQty === 0) {
-                                setRoomQuantities(prev => ({ ...prev, [option.id]: 1 }));
-                              }
-                            }
-                          }}
-                          className={cn(
-                            "w-full py-2.5 rounded-lg font-bold transition-all text-sm shadow-sm",
-                            isSoldOut
-                              ? "bg-border text-muted-foreground/70 border border-border cursor-not-allowed"
-                              : isSelected
-                              ? "bg-primary text-primary-foreground border border-primary"
-                              : "bg-transparent border border-primary text-primary hover:bg-primary hover:text-primary-foreground"
+                      {/* Right: offer */}
+                      <div className="bg-primary/[0.04] p-4 md:p-5 min-w-0">
+                        <div className="overflow-hidden rounded-xl border border-border bg-card">
+                          {option.isRecommended && !isSoldOut && (
+                            <div className="bg-destructive px-3 py-1 text-xs font-bold text-white">Popular choice</div>
                           )}
-                        >
-                          {isSoldOut ? "Sold Out" : isSelected ? "Room Selected" : "Select Option"}
-                        </button>
+                          <div className="grid sm:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)] sm:divide-x divide-border">
+                            {/* Inclusions */}
+                            <ul className="space-y-1.5 p-4 text-sm text-foreground">
+                              <li className="flex items-center gap-2">
+                                <Users className="w-4 h-4 shrink-0" />
+                                {option.occupancyLabel ?? (option.maxGuests ? `Up to ${option.maxGuests} guests` : "2 adults")}
+                              </li>
+                              <li className="flex items-center gap-2">
+                                <Check className="w-4 h-4 shrink-0" /> Cancellation policy
+                              </li>
+                              <li className="flex items-center gap-2">
+                                <Check className="w-4 h-4 shrink-0" /> Pay at property accepted
+                              </li>
+                              {listing.hotel_detail?.wifi_available && (
+                                <li className="flex items-center gap-2">
+                                  <Wifi className="w-4 h-4 shrink-0" /> Free WiFi
+                                </li>
+                              )}
+                              <li className={cn("pt-1 text-xs font-semibold", isSoldOut ? "text-destructive" : "text-[color:var(--forest-green)]")}>
+                                {isSoldOut ? "Sold out for selected dates" : `${maxCap} available for selected dates`}
+                              </li>
+                            </ul>
+
+                            {/* Price */}
+                            <div className="p-4 sm:text-right">
+                              <div className="text-2xl font-extrabold text-destructive break-words">
+                                {formatCurrency(option.price * (currentQty || 1), option.currency)}
+                              </div>
+                              <div className="text-xs text-muted-foreground">
+                                {option.bookingLabel} · taxes & fees included
+                                {(currentQty || 1) > 1 ? ` (${currentQty} rooms)` : ""}
+                              </div>
+                            </div>
+
+                            {/* Quantity + Book */}
+                            <div className="flex flex-col gap-3 p-4 min-w-0">
+                              <div className="flex items-center justify-between gap-2 rounded-full border border-border px-1.5 py-1">
+                                <button
+                                  type="button"
+                                  disabled={isSoldOut || currentQty <= 0}
+                                  onClick={() =>
+                                    setRoomQuantities((prev) => ({
+                                      ...prev,
+                                      [option.id]: Math.max(0, (prev[option.id] || 0) - 1),
+                                    }))
+                                  }
+                                  className="w-7 h-7 rounded-full flex items-center justify-center font-bold text-primary hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+                                  aria-label="Remove a room"
+                                >
+                                  -
+                                </button>
+                                <span className="text-xs font-bold text-primary truncate">
+                                  {currentQty} room{currentQty !== 1 ? "s" : ""}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={isSoldOut || currentQty >= maxCap}
+                                  onClick={() =>
+                                    setRoomQuantities((prev) => ({
+                                      ...prev,
+                                      [option.id]: Math.min(maxCap, (prev[option.id] || 0) + 1),
+                                    }))
+                                  }
+                                  className="w-7 h-7 rounded-full flex items-center justify-center font-bold text-primary hover:bg-muted disabled:opacity-40 disabled:cursor-not-allowed"
+                                  aria-label="Add a room"
+                                >
+                                  +
+                                </button>
+                              </div>
+
+                              <button
+                                type="button"
+                                disabled={isSoldOut}
+                                onClick={() => {
+                                  setSelectedVariantId(option.id);
+                                  if (currentQty === 0) {
+                                    setRoomQuantities((prev) => ({ ...prev, [option.id]: 1 }));
+                                  }
+                                }}
+                                className={cn(
+                                  "w-full py-2.5 rounded-full font-bold text-sm transition-all",
+                                  isSoldOut
+                                    ? "bg-border text-muted-foreground/70 cursor-not-allowed"
+                                    : "bg-primary text-primary-foreground hover:opacity-90"
+                                )}
+                              >
+                                {isSoldOut ? "Sold out" : isSelected ? "Selected" : "Book"}
+                              </button>
+                              {!isSoldOut && (
+                                <p className="text-center text-xs text-muted-foreground">You won&apos;t be charged yet</p>
+                              )}
+                              {isLastFew && (
+                                <p className="text-center text-[11px] font-semibold text-destructive">Our last few!</p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  )
+                  );
                 })}
               </div>
             </div>
