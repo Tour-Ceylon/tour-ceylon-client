@@ -80,6 +80,42 @@ export function DetailHero({
   );
 }
 
+/* ── Plain header type scale ───────────────────────────────────────────────
+   For the four detail pages that now open with a title block on the page
+   background and the shared PhotoGallery beneath it, rather than type overlaid
+   on a photograph. Same job as the HERO_* scale below — one set of strings so
+   the four headers cannot drift — but coloured for a cream page instead of a
+   dark scrim. */
+
+/** Wrapper for the header block above the gallery. */
+export const PAGE_HEADER = "mb-4 min-w-0";
+
+/** The badge row above the title. */
+export const PAGE_HEADER_BADGE_ROW = "flex flex-wrap items-center gap-2 mb-3 min-w-0";
+
+/** The lead badge — solid navy, for the category or headline claim. */
+export const PAGE_HEADER_BADGE =
+  "inline-flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-semibold text-primary-foreground max-w-full break-words";
+
+/** Secondary badges — outlined, so they sit quietly beside the lead one. */
+export const PAGE_HEADER_BADGE_SOFT =
+  "inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-foreground max-w-full break-words";
+
+/** The page title. Fluid, so a long name still fits one or two lines. */
+export const PAGE_HEADER_TITLE =
+  "text-foreground font-bold leading-tight tracking-tight text-[clamp(1.5rem,4vw,2.5rem)] [overflow-wrap:anywhere]";
+
+/** One supporting line under the title. */
+export const PAGE_HEADER_SUBTITLE =
+  "mt-2 text-sm sm:text-base font-medium text-muted-foreground max-w-3xl break-words";
+
+/** The row of key facts beneath the title. */
+export const PAGE_HEADER_META =
+  "mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm font-medium text-muted-foreground min-w-0";
+
+/** Icons inside PAGE_HEADER_META. Navy, since the page behind them is cream. */
+export const PAGE_HEADER_META_ICON = "w-4 h-4 shrink-0 text-primary";
+
 /* ── Overlay type scale ────────────────────────────────────────────────────
    Exported as classes rather than components because each page fills them with
    different fields. Sharing the strings is what keeps the four titles the same
