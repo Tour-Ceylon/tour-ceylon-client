@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   motion,
   useMotionTemplate,
+  useMotionValue,
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
@@ -11,7 +12,7 @@ import {
   type MotionValue,
 } from "framer-motion";
 import Link from "next/link";
-import { MapPin } from "lucide-react";
+import { Binoculars, MapPin } from "lucide-react";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import { clamp01, lerp, smooth, STICKY_TOP } from "@/components/motion/pin";
 import { useIsAtLeast } from "@/components/motion/useIsAtLeast";
@@ -77,14 +78,97 @@ import type { UiListing } from "@/lib/mappers/listings";
  * shares no state with the hero, the navbar or any other section.
  */
 
+/**
+ * The section's gold for small text: the park line and the "Safari Highlights"
+ * caption, both 11-12px.
+ *
+ * A token in globals.css next to --gold, which is untouched — on cream the
+ * brand --gold reaches only 2.0:1, while small text needs 4.5:1, which is what
+ * --gold-deep-text is cut to.
+ *
+ * Its sibling --gold-deep (#a8873a, 3.0:1, for LARGE gold text) no longer has a
+ * consumer here: it dressed the eyebrow and its underline rule, and the section
+ * now carries a single navy heading instead. The token is left in the palette
+ * rather than removed, since it is the documented value to reach for the next
+ * time large gold text lands on cream.
+ */
+const GOLD_DEEP_TEXT = "text-[color:var(--gold-deep-text)]";
+
+/**
+ * The copy block's entrance.
+ *
+ * Plays when the section first settles on a slide and REPLAYS every time the
+ * active safari changes — it is driven by `isActive` rather than a React key,
+ * because each SlideCopy renders one fixed safari for the life of the section,
+ * so a key on the safari's id would never change and never re-fire.
+ *
+ * Completely separate from the scroll maths. The outer SlideCopy element keeps
+ * its `pos`-derived opacity and its own centring transform; these variants live
+ * on nested elements, so the two never write the same property.
+ *
+ * Under reduced motion the x offsets collapse to 0 and only opacity animates.
+ */
+const ENTRANCE_DURATION = 0.6;
+const ENTRANCE_X_TITLE = 48;
+const ENTRANCE_X_SUPPORTING = 24;
+
+/**
+ * The section HEADING's arrival, which is SCROLL-LINKED rather than timed.
+ *
+ * It was a `whileInView` transition with a fixed 0.7s duration, which meant the
+ * heading ran on its own clock: it could finish long before the stage pinned,
+ * and scrolling back up left it where it was. Now it is a pure function of
+ * scroll position over the window between the section's top entering the
+ * viewport and the stage being pinned with the first slide settled — so it
+ * tracks the wheel exactly and runs backwards when you scroll back.
+ *
+ * The heading travels from this far to the right of its resting place, in vw so
+ * the throw reads the same on any monitor.
+ */
+const HEADING_TRAVEL_VW = 40;
+
+/**
+ * Where on that scroll window the fade finishes. Opacity is driven from the RAW
+ * progress and the movement from the eased progress, so by the time this is
+ * reached the heading is solid while still carrying roughly 9vw of travel —
+ * which is what makes it arrive rather than materialise.
+ */
+const HEADING_OPACITY_DONE = 0.7;
+
+/**
+ * Heading size in the pinned sequence.
+ *
+ * It is ALLOWED to run past the text column's right-hand edge — the column is
+ * sized for the body copy, and holding the heading to it would have capped the
+ * heading at about 3.4vw. What actually bounds the ramp is the next-slide
+ * thumbnail in the bottom-right corner: the string is about 8.6em wide, and at
+ * 3.8vw it clears that thumbnail by 21px at 1024 and 96px at 1920.
+ *
+ * The 4.5rem ceiling is reached at 1184px and above, so 72px is the largest it
+ * is ever set — 4vw would exceed the ceiling from 1125px up and so would make
+ * no difference above that.
+ */
+const HEADING_FONT_SEQUENCE = "clamp(2rem, 3.8vw, 4.5rem)";
+
+/**
+ * Heading size everywhere else — the stacked mobile presentation and the
+ * section's loading and empty states. Those have the full column width to
+ * themselves, so this is sized for readability on a phone instead of being
+ * bounded by a neighbour.
+ */
+const HEADING_FONT_STACK = "clamp(2rem, 6vw, 2.75rem)";
+
 /** Painted corner radii, px — the centre photo and a thumbnail. */
 const RADIUS_CENTRE = 16;
 const RADIUS_THUMB = 10;
 
 /** Thumbnail slot size, px. The painted thumbnail is the centre photo scaled to
- *  this width — about 0.2 — and at 4:5 that is the ~90x110 the design calls
- *  for. */
-const THUMB_WIDTH = 90;
+ *  this width — about 0.19 at 1920 and nearer 0.26 at common laptop widths,
+ *  since the centre photo is sized from the viewport while this is a constant —
+ *  and at 4:5 that is the ~110x138 the design calls for. Raised from 90 when
+ *  the centre card grew, which would otherwise have left the corners reading as
+ *  specks against it. */
+const THUMB_WIDTH = 110;
 const THUMB_HEIGHT = THUMB_WIDTH * 1.25;
 
 /**
@@ -104,20 +188,122 @@ const FADE_TO = 1.5;
 const SEQUENCE_MIN_WIDTH = 768;
 
 /**
- * The centre photograph's ceiling. Its real height is whatever the stage has
- * left after the heading — it fills the row it sits in — and this only stops it
- * getting so tall on a big monitor that it crowds the copy beside it. Width
- * follows from the 4:5 ratio, so there is nothing to keep in sync.
+ * The centre photograph's ceiling.
+ *
+ * Its real height is usually whatever the stage has left after the heading — it
+ * fills the row it sits in — so on most viewports this is not the binding
+ * constraint at all. The two halves guard different failures:
+ *
+ *   38vw  stops the card group outgrowing the 1200px content column on a wide
+ *         monitor. Dropping it is not an option: at 768x1024 the leftover row
+ *         height alone would make the group 860px wide inside a 691px column.
+ *   70vh  stops it outgrowing a short viewport.
+ *
+ * Width follows from the 4:5 ratio, so there is nothing to keep in sync. Raised
+ * from a flat 30vw, which capped the card well below the space available.
  */
-const CENTRE_MAX_HEIGHT = "30vw";
+const CENTRE_MAX_HEIGHT = "min(70vh, 38vw)";
 
 /**
- * Horizontal padding on the heading, chosen so it can never reach a corner
- * thumbnail: a thumbnail's outer edge is at 5vw + THUMB_WIDTH, and this clears
- * that by 14px at every viewport width. Expressed against the same 5vw the
- * thumbnails are positioned from, so the two cannot drift apart.
+ * THE SECTION'S ONE CONTENT COLUMN.
+ *
+ * Everything on the stage is positioned from this single inset: the heading,
+ * the centre card group, the two thumbnail marker slots and the "Safari
+ * Highlights" caption. That is the whole point of it — the caption and the
+ * thumbnails are absolutely positioned against the stage while the heading and
+ * the card group sit in normal flow, and before this each used its own gutter
+ * (5vw and 6vw), so the caption sat hard against the viewport's left edge and
+ * the thumbnail against its right while the card group floated somewhere in
+ * between. The section read as three unrelated pieces rather than one
+ * composition.
+ *
+ * A 1200px column, centred, degrading to a 5vw gutter once the viewport is
+ * narrower than that — which is the gutter the thumbnails already used, so
+ * nothing below 1200px moves at all.
+ *
+ * Written as a viewport calc rather than a `max-width` + `mx-auto` wrapper
+ * because the absolutely-positioned furniture has to share these exact edges,
+ * and an auto-margin box cannot hand its edges to an absolute sibling.
  */
-const HEADING_INSET = `calc(5vw + ${THUMB_WIDTH + 14}px)`;
+const CONTENT_GUTTER = "max(5vw, calc((100vw - 1200px) / 2))";
+
+/**
+ * THE OUTER COLUMN, for the furniture only: the two corner thumbnails and the
+ * "Safari Highlights" caption.
+ *
+ * The furniture used to share CONTENT_GUTTER with the card group, which at 1920
+ * put the top-left thumbnail's right edge ON the photograph. The first fix
+ * overcorrected and pushed everything almost to the viewport's edges — 15px at
+ * 1024 — which left the caption underneath the dev-tools badge in the corner
+ * and the thumbnails looking detached from the composition.
+ *
+ * So this is a straight linear ramp between two measured ends rather than a
+ * vw multiple or a column width: 20px at 1024, where the card group needs
+ * nearly all of the slack to keep 48px off the left thumbnail, rising to 141px
+ * at 1920, where the group has slack to spare. Those are the two points the
+ * clearances are actually tight at; everything between them follows.
+ *
+ * Still always narrower than CONTENT_GUTTER, which is what keeps the furniture
+ * outside the card group's column.
+ */
+const OUTER_GUTTER =
+  "clamp(20px, calc(20px + (100vw - 1024px) * 0.135), 180px)";
+
+/**
+ * THE STAGE'S VERTICAL BUDGET, expressed as the gaps themselves.
+ *
+ * It used to be a single `pb-[12vh]` on the card row, with the photograph
+ * centred in whatever that left over. The trouble with that is that the two
+ * gaps it produces are not independent: the photo ended up 11px under the
+ * navbar and 118px clear of the bottom, because the padding came off the bottom
+ * only and the leftover then split evenly.
+ *
+ * Naming both gaps instead makes each one say what it is:
+ *
+ *   CAPTION_BOTTOM       where the caption and the two thumbnails sit, measured
+ *                        from the viewport's bottom edge
+ *   CARD_TOP_GAP         clear air between the navbar and the photograph
+ *   CARD_BOTTOM_GAP      clear air between the photograph and the caption line
+ *
+ * The row's bottom padding is then DERIVED — caption offset, plus the caption's
+ * own line box, plus the gap wanted above it — so the gap is a real number of
+ * pixels at any viewport height rather than a vh fraction that drifts.
+ *
+ * Where the photograph is smaller than the space this leaves (it is capped by
+ * CENTRE_MAX_HEIGHT), items-center splits the difference, so both gaps grow
+ * together and the group reads as centred in the visible area.
+ */
+const CAPTION_BOTTOM = "5vh";
+const CAPTION_LINE_HEIGHT = "16px";
+const CARD_TOP_GAP = "clamp(28px, 5vh, 48px)";
+const CARD_BOTTOM_GAP = "clamp(48px, 7vh, 68px)";
+
+/** The row's bottom padding: everything below the photograph. */
+const CARD_ROW_PADDING_BOTTOM =
+  `calc(${CAPTION_BOTTOM} + ${CAPTION_LINE_HEIGHT} + ${CARD_BOTTOM_GAP})`;
+
+/**
+ * How far LEFT the card group sits from the centre of the content column.
+ *
+ * Applied as a transform on the group rather than as extra right-hand padding.
+ * Padding would shrink the row's content box, and the text column is already
+ * sized to the heading it carries — it has no width to give back. A transform
+ * moves the group without resizing anything, and because the thumbnail slots
+ * are positioned against the STAGE rather than against this row, they do not
+ * move with it. The measuring effect reads post-transform rects, so the slide
+ * geometry follows automatically.
+ *
+ * Scaled off the viewport so it fades out as the layout tightens: 50px at 1920,
+ * about 29px at 1536, and nothing at all by 1024, where the group needs every
+ * pixel of its slack to stay clear of the left thumbnail.
+ *
+ * Written already-negative, as the translate value itself, rather than as a
+ * magnitude negated at the point of use: `calc(-1 * clamp(...))` is valid CSS
+ * but an invalid inline transform is dropped silently by the browser, and a
+ * silently un-nudged layout is exactly the kind of failure that is hard to
+ * spot. clamp()'s bounds are in ascending order here, as it requires.
+ */
+const GROUP_NUDGE = "clamp(-50px, calc((100vw - 1024px) * -0.056), 0px)";
 
 /**
  * The stage is stuck at top: 0, so its top strip sits behind the navbar. This
@@ -141,6 +327,55 @@ const RESTING_GEOMETRY: Geometry = {
 
 function listingHref(safari: UiListing) {
   return `/browse?tab=Safaris&listingId=${safari.id}`;
+}
+
+/** One entrance: in from the right, after `delay`. `distance` 0 for reduced
+ *  motion, which leaves a plain cross-fade. */
+function entranceVariants(distance: number, delay: number, reduced: boolean) {
+  return {
+    out: { opacity: 0, x: reduced ? 0 : distance },
+    in: {
+      opacity: 1,
+      x: 0,
+      transition: {
+        duration: reduced ? 0.2 : ENTRANCE_DURATION,
+        delay: reduced ? 0 : delay,
+        ease: [0.16, 1, 0.3, 1] as const,
+      },
+    },
+  };
+}
+
+/**
+ * "from $100" / "from LKR 500".
+ *
+ * Currency is printed from the record rather than assumed: the safari list
+ * genuinely mixes USD and LKR, so a hardcoded "$" would misprice a listing.
+ */
+function formatFromPrice(
+  price: number | null | undefined,
+  currency: string | null | undefined
+): string | null {
+  if (typeof price !== "number" || price <= 0) return null;
+  const amount = Math.round(price).toLocaleString();
+  return currency === "USD" ? `from $${amount}` : `from ${currency} ${amount}`;
+}
+
+/**
+ * The meta row under the description: only facts the record actually carries.
+ *
+ * Every entry is dropped when its field is null, so a sparse listing shows a
+ * shorter row rather than "undefined" or an invented default. Nothing here is
+ * computed or guessed.
+ */
+function safariMeta(safari: UiListing): string[] {
+  const park = safari.park ?? safari.location;
+  return [
+    safari.durationLabel,
+    park || null,
+    formatFromPrice(safari.price, safari.baseCurrency),
+    safari.groupSize ? `up to ${safari.groupSize}` : null,
+  ].filter((entry): entry is string => Boolean(entry));
 }
 
 /**
@@ -205,12 +440,25 @@ function SlidePhoto({
       className="absolute inset-0 overflow-hidden will-change-transform"
       style={{ transform, borderRadius, opacity }}
     >
-      <ImageWithFallback
-        src={safari.image}
-        alt=""
-        loading={eager ? undefined : "lazy"}
-        className="h-full w-full object-cover"
-      />
+      {/* A listing with no photograph of its own falls back, in the mapper, to
+          ONE shared stock image — so without this check several slides and both
+          corner thumbnails show the same photo and the sequence looks broken
+          rather than sparse. A neutral block is the honest rendering. */}
+      {safari.hasImage ? (
+        <ImageWithFallback
+          src={safari.image}
+          alt=""
+          loading={eager ? undefined : "lazy"}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <div className="flex h-full w-full items-center justify-center bg-primary/10">
+          <Binoculars
+            className="h-1/4 w-1/4 text-primary/25"
+            aria-hidden="true"
+          />
+        </div>
+      )}
     </motion.div>
   );
 }
@@ -240,14 +488,27 @@ function SlideCopy({
   });
   const y = useTransform(opacity, (o) => (1 - o) * 14);
 
-  /* -50% of its own height, then the entrance nudge, in one transform so the
-     two cannot overwrite each other. */
-  const transform = useMotionTemplate`translate3d(0, calc(-50% + ${y}px), 0)`;
+  /* Just the entrance nudge now. The -50% that used to be folded in here is
+     gone: the block no longer centres itself on the column, because the column
+     centres the heading and this stack TOGETHER as one group (see the copy
+     column). Every slide is placed in the same single grid cell, so they
+     overlay without being taken out of flow, and the cell gives the stack a
+     real height for that centring to work from. */
+  const transform = useMotionTemplate`translate3d(0, ${y}px, 0)`;
+
+  const reduced = Boolean(useReducedMotion());
+  const meta = safariMeta(safari);
+  /* The park, not the pickup town — see UiListing.park. Falls back to the
+     listing's location when the record names no park. */
+  const place = safari.park ?? safari.location;
 
   return (
     <motion.div
-      className="absolute inset-x-0 top-1/2"
+      className="min-w-0"
       style={{
+        /* All slides share one cell, so the stack is as tall as the tallest of
+           them and never reflows as the sequence hands over. */
+        gridArea: "1 / 1",
         opacity,
         transform,
         /* Hidden copy must not be reachable: without this, five "Discover the
@@ -259,25 +520,84 @@ function SlideCopy({
         visibility: isActive ? "visible" : "hidden",
       }}
     >
-      <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[color:var(--forest-green)]">
-        <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {safari.location}
-      </p>
-      <h3
-        className="mb-4 font-bold leading-tight text-primary"
-        style={{ fontSize: "clamp(1.75rem, 2.6vw, 2.75rem)" }}
+      {/* THE ENTRANCE, and nothing else. This wrapper owns no position: the
+          element above is still the one the scroll maths moves, and these
+          children only ever animate their own x/opacity. `animate` is bound to
+          isActive so the cascade replays on every hand-over. */}
+      <motion.div
+        initial={false}
+        animate={isActive ? "in" : "out"}
+        className="min-w-0"
       >
-        {safari.title}
-      </h3>
-      <p className="mb-8 line-clamp-3 text-base leading-relaxed text-foreground/80">
-        {safari.description}
-      </p>
-      <Link
-        href={listingHref(safari)}
-        className="text-sm font-bold uppercase tracking-[0.15em] text-primary underline decoration-1 underline-offset-8 transition-colors hover:text-[color:var(--forest-green)]"
-      >
-        Discover the Experience
-      </Link>
+        <motion.p
+          variants={entranceVariants(ENTRANCE_X_SUPPORTING, 0.08, reduced)}
+          className={`mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] ${GOLD_DEEP_TEXT}`}
+        >
+          <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {place}
+        </motion.p>
+
+        {/* TWO LINES, always exactly two.
+            line-clamp rather than the single ellipsised line this was: at this
+            size one line holds about 23-26 characters, and the real titles run
+            to 35 and 38, so every long one was being cut mid-word. Two lines
+            hold 47-53 and nothing truncates at all.
+
+            The min-height is the part that matters for the layout: it reserves
+            BOTH lines whether or not the title needs them, so a short title and
+            a long one produce the same block height. Without it the block would
+            change height between slides, and since each copy block is centred
+            on its own height, the description, meta row and button would sit at
+            a different y on every hand-over. 2.5em is exactly two lines at
+            leading-tight (1.25). */}
+        <motion.h3
+          variants={entranceVariants(ENTRANCE_X_TITLE, 0, reduced)}
+          title={safari.title}
+          className="mb-4 line-clamp-2 min-h-[2.5em] min-w-0 font-bold leading-tight text-primary"
+          style={{ fontSize: "clamp(1.75rem, 2.2vw, 2.75rem)" }}
+        >
+          {safari.title}
+        </motion.h3>
+
+        <motion.p
+          variants={entranceVariants(ENTRANCE_X_SUPPORTING, 0.16, reduced)}
+          className="mb-5 line-clamp-3 text-[1.0625rem] leading-relaxed text-foreground/80"
+        >
+          {safari.description}
+        </motion.p>
+
+        {/* Real fields only — duration, park, from-price, group size — each
+            omitted when the record does not carry it. */}
+        {meta.length > 0 && (
+          <motion.ul
+            variants={entranceVariants(ENTRANCE_X_SUPPORTING, 0.16, reduced)}
+            className="mb-8 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold text-foreground/70"
+          >
+            {meta.map((entry, index) => (
+              <li key={entry} className="flex items-center gap-3">
+                {index > 0 && (
+                  <span aria-hidden="true" className="text-foreground/25">
+                    ·
+                  </span>
+                )}
+                {entry}
+              </li>
+            ))}
+          </motion.ul>
+        )}
+
+        <motion.div variants={entranceVariants(0, 0.24, reduced)}>
+          <Link
+            href={listingHref(safari)}
+            /* A primary button now, matching "Explore More Packages" in
+               geometry and type — navy fill, pill, uppercase tracking — with
+               gold rather than white lettering. */
+            className="inline-block rounded-full bg-primary px-11 py-[1.125rem] text-[0.9375rem] font-bold uppercase tracking-widest text-accent shadow-lg transition-[background-color,box-shadow,transform] duration-300 ease-out hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-xl active:translate-y-0 motion-reduce:transform-none"
+          >
+            Discover the Experience
+          </Link>
+        </motion.div>
+      </motion.div>
     </motion.div>
   );
 }
@@ -299,32 +619,61 @@ function SlideCopy({
 export function SafariHeading({
   className,
   style,
+  fontSize = HEADING_FONT_STACK,
+  progress,
 }: {
   className?: string;
   style?: React.CSSProperties;
+  fontSize?: string;
+  /**
+   * Scroll progress over the heading's own arrival window, 0 to 1. Supplied by
+   * the pinned sequence; omitted by the stacked, loading and empty
+   * presentations, which have no such window and render the heading settled.
+   */
+  progress?: MotionValue<number>;
 }) {
+  const reduced = Boolean(useReducedMotion());
+
+  /* A hook cannot be called conditionally, so the no-progress case gets a
+     constant 1 — already arrived — rather than a branch. */
+  const settled = useMotionValue(1);
+  const source = progress ?? settled;
+
+  /* smooth() is this section's own easing, the same smoothstep the slide
+     journeys run through (see motion/pin). Deliberately NOT a spring: a spring
+     would lag the wheel and overshoot on reversal, and the brief here is that
+     the heading follow the scroll exactly in both directions. */
+  const eased = useTransform(source, (p) => smooth(clamp01(p)));
+
+  const travel = useTransform(eased, (t) =>
+    reduced ? 0 : (1 - t) * HEADING_TRAVEL_VW
+  );
+  const transform = useMotionTemplate`translate3d(${travel}vw, 0, 0)`;
+
+  /* Off the RAW progress, so the fade completes while the travel is still
+     running out — see HEADING_OPACITY_DONE. */
+  const opacity = useTransform(source, [0, HEADING_OPACITY_DONE], [0, 1]);
+
   return (
-    <div className={`text-center ${className ?? ""}`} style={style}>
-      <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-[color:var(--forest-green)]">
-        Wildlife Adventures
-      </p>
+    /* ONE heading, left-aligned, and nothing else. A gold eyebrow, a gold
+       underline rule and a subtitle used to sit around it, centred over the
+       page; between them they took roughly 73px out of a fixed 100vh budget
+       that the photograph wanted far more than a restatement of the heading
+       did. In the sequence this now sits inside the text column, so its left
+       edge is the same one the park label, title and description below start
+       from.
 
-      <div className="mx-auto mb-3 h-[2px] w-12 bg-[var(--forest-green)]" />
-
-      <h2
-        className="mb-2 font-bold leading-tight text-[color:var(--forest-green)]"
-        style={{ fontSize: "clamp(1.5rem, 2.2vw, 2.25rem)" }}
+       whitespace-nowrap because the brief is that it must never wrap: the two
+       font ramps above are each bounded by the width of the column they sit in,
+       so the string fits with slack at every width this renders at. */
+    <div className={className} style={style}>
+      <motion.h2
+        className="whitespace-nowrap font-bold leading-tight text-primary"
+        /* Same family, weight and colour as "Why Travel Ready Tours". */
+        style={{ fontSize, opacity, transform }}
       >
-        Safari Expeditions
-      </h2>
-
-      {/* Sized to sit on one line down to the 768px breakpoint, inside the
-          inset above — it is a subtitle sharing a screen with the sequence now,
-          not a standalone lede. */}
-      <p className="mx-auto text-xs text-foreground/80 lg:text-sm">
-        Embark on unforgettable wildlife encounters in Sri Lanka&apos;s pristine
-        national parks
-      </p>
+        Safari Experiences
+      </motion.h2>
     </div>
   );
 }
@@ -337,36 +686,70 @@ export function SafariHeading({
  */
 function SafariStack({ safaris }: { safaris: UiListing[] }) {
   return (
-    <div className="mx-auto flex max-w-[560px] flex-col gap-16 px-4 sm:px-6 lg:px-8 py-24">
+    <div className="mx-auto flex max-w-[560px] flex-col gap-16 px-4 sm:px-6 lg:px-8 py-16">
       <SafariHeading />
-      {safaris.map((safari, index) => (
+      {safaris.map((safari, index) => {
+        const meta = safariMeta(safari);
+        return (
         <article key={safari.id || index}>
           <div className="mb-6 overflow-hidden rounded-2xl">
-            <ImageWithFallback
-              src={safari.image}
-              alt={safari.title}
-              loading="lazy"
-              className="aspect-[4/5] w-full object-cover"
-            />
+            {safari.hasImage ? (
+              <ImageWithFallback
+                src={safari.image}
+                alt={safari.title}
+                loading="lazy"
+                className="aspect-[4/5] w-full object-cover"
+              />
+            ) : (
+              <div className="flex aspect-[4/5] w-full items-center justify-center bg-primary/10">
+                <Binoculars
+                  className="h-16 w-16 text-primary/25"
+                  aria-hidden="true"
+                />
+              </div>
+            )}
           </div>
-          <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-[color:var(--forest-green)]">
+          <p
+            className={`mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] ${GOLD_DEEP_TEXT}`}
+          >
             <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {safari.location}
+            {safari.park ?? safari.location}
           </p>
-          <h3 className="mb-3 text-2xl font-bold leading-tight text-primary">
+          {/* TWO lines here, not one: this is the narrow-viewport
+              presentation, where a single ellipsised line would have to be set
+              so small to fit that it stops being readable. */}
+          <h3
+            className="mb-3 line-clamp-2 text-2xl font-bold leading-tight text-primary"
+            title={safari.title}
+          >
             {safari.title}
           </h3>
-          <p className="mb-6 line-clamp-4 text-base leading-relaxed text-foreground/80">
+          <p className="mb-4 line-clamp-4 text-base leading-relaxed text-foreground/80">
             {safari.description}
           </p>
+          {meta.length > 0 && (
+            <ul className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-foreground/70">
+              {meta.map((entry, index) => (
+                <li key={entry} className="flex items-center gap-3">
+                  {index > 0 && (
+                    <span aria-hidden="true" className="text-foreground/25">
+                      ·
+                    </span>
+                  )}
+                  {entry}
+                </li>
+              ))}
+            </ul>
+          )}
           <Link
             href={listingHref(safari)}
-            className="text-sm font-bold uppercase tracking-[0.15em] text-primary underline decoration-1 underline-offset-8"
+            className="inline-block rounded-full bg-primary px-8 py-3.5 text-sm font-bold uppercase tracking-widest text-accent shadow-lg transition-colors hover:bg-primary/90"
           >
             Discover the Experience
           </Link>
         </article>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -448,6 +831,23 @@ function PinnedSequence({ safaris }: { safaris: UiListing[] }) {
   const pos = useTransform(scrollYProgress, (p) => p * (count - 1));
 
   /**
+   * A SECOND, INDEPENDENT scroll reading for the heading alone.
+   *
+   * Same element, a different window: 0 as the wrapper's top meets the
+   * viewport's BOTTOM — the moment the section begins to appear — and 1 as its
+   * top meets the viewport's top, which is the frame the stage pins on with the
+   * first slide settled. That is exactly the heading's arrival.
+   *
+   * Its own useScroll on purpose. It produces its own MotionValue, so nothing
+   * here can reach `pos`, the slide transforms or the thumbnail geometry: the
+   * two readings only happen to measure the same element.
+   */
+  const { scrollYProgress: headingProgress } = useScroll({
+    target: wrapperRef,
+    offset: ["start end", "start start"],
+  });
+
+  /**
    * Which slide is settled, as React state. Changes once per slide rather than
    * once per frame, and exists for the two things a motion value cannot do:
    * take the inactive copy blocks out of the tab order, and warm the next
@@ -481,16 +881,45 @@ function PinnedSequence({ safaris }: { safaris: UiListing[] }) {
           className="absolute inset-0 flex flex-col"
           style={{ paddingTop: NAV_INSET }}
         >
-          <SafariHeading
-            className="shrink-0 pb-[2vh] pt-[3vh]"
-            style={{ paddingLeft: HEADING_INSET, paddingRight: HEADING_INSET }}
-          />
+          {/* The heading used to be a full-width centred band here, above the
+              row. It now lives inside the text column below, which is the only
+              way its left edge can line up with the copy underneath it — that
+              column's left edge is the photograph's width plus the gap, a
+              number no static CSS value can track. Removing the band also
+              handed its height back to the photograph. */}
+          {/* The centre card group: the photo is the visual centre of the
+              stage, the copy sits to its right, and the pair is centred
+              together inside the one content column. The gap is a fixed length
+              rather than the 4vw it was, which ranged from 58px to 77px across
+              the desktop widths and let the pair read as two loose objects on a
+              big monitor.
 
-          {/* The centre photo and the copy, as one centred pair: the photo is
-              the visual centre of the stage, the copy sits to its right. The
-              bottom padding keeps them clear of the caption and the
-              bottom-right thumbnail. */}
-          <div className="flex min-h-0 flex-1 items-center justify-center gap-[4vw] px-[6vw] pb-[14vh]">
+              THE BOTTOM PADDING IS LOAD-BEARING, not decoration: it is what
+              keeps the photo's lower edge off the "Safari Highlights" caption,
+              which sits at the content column's LEFT edge and therefore
+              directly under the card group. The governing relation is
+
+                  (row pb - caption bottom) * vh >= ~36px
+
+              so this and the caption's own `bottom` have to move together. At
+              12vh against the caption's 5vh that holds with room at every
+              viewport height down to 625px. Lowering it further without also
+              lowering the caption puts the photograph on top of the text. */}
+          <div
+            className="flex min-h-0 flex-1 items-center justify-center gap-12"
+            style={{
+              paddingLeft: CONTENT_GUTTER,
+              paddingRight: CONTENT_GUTTER,
+              /* Both gaps are named rather than implied — see the vertical
+                 budget note above. */
+              paddingTop: CARD_TOP_GAP,
+              paddingBottom: CARD_ROW_PADDING_BOTTOM,
+              /* Centred in the content column, then shifted left — see
+                 GROUP_NUDGE for why this is a transform and not padding, and
+                 why the value is already signed. */
+              transform: `translateX(${GROUP_NUDGE})`,
+            }}
+          >
           <div
             ref={centreSlotRef}
             className="relative h-full shrink-0"
@@ -510,16 +939,43 @@ function PinnedSequence({ safaris }: { safaris: UiListing[] }) {
             ))}
           </div>
 
-          <div className="relative h-full w-[26vw] max-w-[26rem] shrink-0">
-            {safaris.map((safari, index) => (
-              <SlideCopy
-                key={safari.id || index}
-                safari={safari}
-                index={index}
-                pos={pos}
-                isActive={index === activeIndex}
-              />
-            ))}
+          {/* The text column: the heading, then the slide stack, centred
+              TOGETHER as one group.
+
+              It is h-full and no longer capped to CENTRE_MAX_HEIGHT. The cap
+              existed to give the row's items-center two boxes of equal height;
+              with justify-center here the group centres on this column's own
+              middle, and the photograph — shorter than the row and centred by
+              items-center — centres on the same line. So the two agree without
+              a cap, and the column can hold the heading as well without
+              overflowing it.
+
+              `shrink-0` is deliberately gone: at 1920 the photograph plus this
+              column at its 34rem ceiling would be a shade wider than the
+              1200px content column, and letting flexbox take those few pixels
+              back from here is better than overflowing. min-w-0 keeps the
+              title's line-clamp working. */}
+          <div className="flex h-full w-[30vw] min-w-0 max-w-[34rem] flex-col justify-center text-left">
+            {/* mb-11 is 44px of clear air between the heading and the park
+                label below it. At 28px the two read as one block, which is
+                wrong now the heading is half again as large. */}
+            <SafariHeading
+              className="mb-11"
+              fontSize={HEADING_FONT_SEQUENCE}
+              progress={headingProgress}
+            />
+
+            <div className="grid min-w-0">
+              {safaris.map((safari, index) => (
+                <SlideCopy
+                  key={safari.id || index}
+                  safari={safari}
+                  index={index}
+                  pos={pos}
+                  isActive={index === activeIndex}
+                />
+              ))}
+            </div>
           </div>
           </div>
         </div>
@@ -531,11 +987,15 @@ function PinnedSequence({ safaris }: { safaris: UiListing[] }) {
         <div
           ref={prevSlotRef}
           aria-hidden="true"
-          className="pointer-events-none absolute left-[5vw]"
+          className="pointer-events-none absolute"
           style={{
-            /* Clear of the heading twice over: HEADING_INSET keeps the two
-               apart horizontally at every width, and this drops the thumbnail
-               below the heading's band as well. */
+            /* The OUTER column's left edge, well left of the card group — this
+               is the thumbnail the brief wanted off the photograph. The
+               measuring effect reads this slot's live rect, so moving it needs
+               no change to the geometry it feeds. */
+            left: OUTER_GUTTER,
+            /* There is no heading band above this any more, so the only job
+               left for this offset is to keep the thumbnail off the navbar. */
             top: `calc(${NAV_INSET} + 9vh)`,
             width: THUMB_WIDTH,
             height: THUMB_HEIGHT,
@@ -544,13 +1004,42 @@ function PinnedSequence({ safaris }: { safaris: UiListing[] }) {
         <div
           ref={nextSlotRef}
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-[10vh] right-[5vw]"
-          style={{ width: THUMB_WIDTH, height: THUMB_HEIGHT }}
+          className="pointer-events-none absolute"
+          style={{
+            /* The outer column's right edge, mirroring the slot above. */
+            right: OUTER_GUTTER,
+            bottom: CAPTION_BOTTOM,
+            width: THUMB_WIDTH,
+            height: THUMB_HEIGHT,
+          }}
         />
 
-        <p className="absolute bottom-[10vh] left-[5vw] text-xs font-bold uppercase tracking-[0.25em] text-primary/50">
-          Safari Highlights
-        </p>
+        {/* On the same bottom line as the next-slide thumbnail, and on the
+            same left edge as the previous-slide one — so the three read as one
+            frame around the card. The card row's bottom padding is derived from
+            this offset, which is what guarantees the gap above the caption. */}
+        <div
+          className="absolute flex items-center gap-3"
+          style={{ left: OUTER_GUTTER, bottom: CAPTION_BOTTOM }}
+        >
+          <p
+            className={`text-xs font-bold uppercase tracking-[0.25em] ${GOLD_DEEP_TEXT}`}
+          >
+            Safari Highlights
+          </p>
+
+          {/* Which slide is up, from the activeIndex the sequence already
+              tracks. aria-live so it is announced on a hand-over, since the
+              photographs themselves are aria-hidden. */}
+          <p
+            aria-live="polite"
+            className="text-xs font-bold tabular-nums tracking-[0.2em] text-primary/45"
+          >
+            {String(activeIndex + 1).padStart(2, "0")}
+            <span className="mx-1 text-primary/25">/</span>
+            {String(count).padStart(2, "0")}
+          </p>
+        </div>
       </div>
     </div>
   );

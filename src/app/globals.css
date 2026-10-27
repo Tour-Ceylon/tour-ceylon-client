@@ -129,6 +129,20 @@
   --cream: #f5f1e8;
   --forest-green: #2d5016;
 
+  /* Deeper golds, for gold text sitting on cream. --gold itself is the brand
+     colour and is NOT to be changed: against --cream it measures only 2.0:1,
+     which is fine for a large display word over a photograph and poor for a
+     small label on a light section.
+
+       --gold-deep       3.0:1 on cream  — clears the 3:1 bar for LARGE text
+                                           and non-text UI (rules, underlines)
+       --gold-deep-text  4.5:1 on cream  — clears AA for SMALL text, which is
+                                           what an 11-12px label needs
+
+     Pick by the size of the thing being coloured, not by eye. */
+  --gold-deep: #a8873a;
+  --gold-deep-text: #8a6a20;
+
   /* Semantic tokens — Light mode */
   --background: var(--cream);
   --foreground: var(--navy-dark);

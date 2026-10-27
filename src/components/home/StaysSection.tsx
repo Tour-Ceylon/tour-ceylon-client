@@ -33,7 +33,7 @@ export function StaysSection() {
   }, []);
 
   return (
-    <section className="py-20 px-8 bg-muted">
+    <section className="py-20 px-8 bg-background">
       <div className="max-w-[1440px] mx-auto">
         <Reveal className="text-center mb-14">
           <p className="text-xs uppercase tracking-[0.2em] text-accent mb-3 font-bold">Accommodation</p>
