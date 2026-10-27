@@ -426,7 +426,9 @@ export function RoomCard({
                       {formatCurrency(Number(option.price) * Math.max(1, qty), option.currency)}
                     </div>
                     <div className="text-[11px] leading-tight text-muted-foreground">
-                      {option.bookingLabel.toLowerCase()}, taxes and fees included
+                      {/* Was "taxes and fees included". They are not: the
+                          checkout adds 12% on top of this rate. */}
+                      {option.bookingLabel.toLowerCase()}, before taxes and fees
                       {qty > 1 ? ` (${qty} rooms)` : ""}
                     </div>
                   </>

@@ -5,6 +5,7 @@ import { BedDouble, Calendar, Check, Info, Moon, ShieldCheck, X } from "lucide-r
 import { cn } from "@/components/ui/utils";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { countNights, type RoomSelection } from "./useRoomSelection";
+import { TAX_LABEL, applyTax } from "@/lib/pricing/bookingTotals";
 
 /**
  * The sticky booking card.
@@ -19,6 +20,12 @@ import { countNights, type RoomSelection } from "./useRoomSelection";
  * Nights are a display concern here. `price` in the cart payload stays what it
  * has always been — the per-night room subtotal — because cart, checkout and
  * the booking inquiry all read that field.
+ *
+ * THE TOTAL SHOWN HERE IS THE TOTAL THE CART SHOWS. Both are
+ * `rooms x nights + 12% tax`, computed from the one `TAX_RATE` in
+ * `lib/pricing/bookingTotals`. This card used to stop at `rooms x nights` and
+ * claim taxes were "Included", while the checkout then added 12% on top — so
+ * the guest was quoted one number here and charged another two screens later.
  */
 export function BookingSidebar({
   selection,
@@ -78,7 +85,7 @@ export function BookingSidebar({
                 ))}
               </div>
               <div className="text-xs font-medium text-muted-foreground mt-1 flex flex-wrap items-center gap-1 min-w-0 break-words">
-                <Info className="w-3 h-3 shrink-0 text-primary" /> Includes taxes and fees
+                <Info className="w-3 h-3 shrink-0 text-primary" /> Before taxes and fees
               </div>
             </>
           ) : (
@@ -290,10 +297,36 @@ export function BookingSidebar({
                 {nights} night{nights !== 1 ? "s" : ""}
               </span>
             </div>
-            <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground min-w-0">
-              <span className="shrink-0">Taxes &amp; fees</span>
-              <span className="font-semibold min-w-0 text-right break-words">Included</span>
-            </div>
+            {currencySubtotals.map((subtotal) => (
+              <div
+                key={`subtotal-${subtotal.currency}`}
+                className="flex items-center justify-between gap-3 text-sm text-muted-foreground min-w-0"
+              >
+                <span className="shrink-0">
+                  Subtotal{currencySubtotals.length > 1 ? ` (${subtotal.currency})` : ""}
+                </span>
+                <span className="font-semibold min-w-0 text-right break-words">
+                  {formatCurrency(applyTax(subtotal.perNight * nights).subtotal, subtotal.currency)}
+                </span>
+              </div>
+            ))}
+            {/* The tax line used to read a hardcoded "$0.00" — a dollar sign
+                beside LKR prices, for an amount the checkout does not charge.
+                It is now the real 12% the checkout adds, in the room currency. */}
+            {currencySubtotals.map((subtotal) => (
+              <div
+                key={`tax-${subtotal.currency}`}
+                className="flex items-center justify-between gap-3 text-sm text-muted-foreground min-w-0"
+              >
+                <span className="shrink-0">
+                  {TAX_LABEL}
+                  {currencySubtotals.length > 1 ? ` (${subtotal.currency})` : ""}
+                </span>
+                <span className="font-semibold min-w-0 text-right break-words">
+                  {formatCurrency(applyTax(subtotal.perNight * nights).taxes, subtotal.currency)}
+                </span>
+              </div>
+            ))}
             {currencySubtotals.map((subtotal) => (
               <div
                 key={`total-${subtotal.currency}`}
@@ -303,7 +336,7 @@ export function BookingSidebar({
                   Total{currencySubtotals.length > 1 ? ` (${subtotal.currency})` : ""}
                 </span>
                 <span className="min-w-0 text-right break-words">
-                  {formatCurrency(subtotal.perNight * nights, subtotal.currency)}
+                  {formatCurrency(applyTax(subtotal.perNight * nights).total, subtotal.currency)}
                 </span>
               </div>
             ))}

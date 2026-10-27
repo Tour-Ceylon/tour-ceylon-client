@@ -232,6 +232,9 @@ export function TransportReviewPage() {
         title: `Private Transfer: ${draft.pickup} to ${draft.destination} (${draft.vehicle.name})`,
         status: "pending_payment" as BookingConfirmationItem["status"],
         totalPriceMinor: Math.round(total * 100),
+        /* Explicit, so the confirmation screen labels this amount rather than
+           falling back to a default currency. */
+        currency: "USD",
         travelDate: `${draft.date}T${draft.time}:00`,
       };
       setBookingConfirmation({

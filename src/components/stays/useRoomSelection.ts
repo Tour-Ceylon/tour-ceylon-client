@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cleanRoomTypeName } from "@/lib/mappers/listings";
 import type { UiHotelRoomOption } from "@/lib/mappers/listings";
 import type { CurrencyCode } from "@/lib/api/types";
+import { nightsBetween } from "@/lib/pricing/bookingTotals";
 
 /**
  * ONE SOURCE OF TRUTH FOR "WHICH ROOMS DID THE GUEST PICK".
@@ -150,13 +151,15 @@ export function resolveRoomAvailability(
   return { capacity, listedUnits, known: true, isSoldOut: capacity === 0 };
 }
 
-/** Nights between two `YYYY-MM-DD` dates. At least 1, so a price is never 0x. */
+/**
+ * Nights between two `YYYY-MM-DD` dates.
+ *
+ * Delegates to the pricing module so the sidebar and every screen downstream
+ * of it count nights with the same function — the stay page and the cart
+ * disagreeing about the length of a stay is exactly the bug this avoids.
+ */
 export function countNights(checkInDate: string, checkOutDate: string): number {
-  const start = Date.parse(`${checkInDate}T00:00:00Z`);
-  const end = Date.parse(`${checkOutDate}T00:00:00Z`);
-  if (!Number.isFinite(start) || !Number.isFinite(end)) return 1;
-  const nights = Math.round((end - start) / 86_400_000);
-  return nights > 0 ? nights : 1;
+  return nightsBetween(checkInDate, checkOutDate);
 }
 
 export function useRoomSelection({
