@@ -795,3 +795,142 @@ button:focus-visible svg {
   width: 20px !important;
   border-radius: 4px !important;
 }
+/* ═══════════════════════════════════════════════════════════════════════════
+   TRAVELLER REVIEWS MARQUEE
+
+   The movement for src/components/home/TravelerReviews.tsx. It lives in CSS
+   rather than in JS on purpose: a keyframe animation on a transform is run by
+   the compositor, so there is no requestAnimationFrame loop, no main-thread
+   work per frame, and it keeps moving smoothly while React is busy elsewhere.
+
+   Every number the component owns arrives here as a custom property set on the
+   section wrapper (--rv-*), so this file holds the mechanism and the component
+   holds the tuning.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Playfair, reached only through the variable the section sets. Anything
+   outside that section has no --font-playfair and keeps Inter. */
+.rv-serif {
+  font-family: var(--font-playfair), Georgia, "Times New Roman", serif;
+}
+
+/* The quote's line clamp. display:-webkit-box is the half of the mechanism that
+   cannot be expressed inline alongside a custom line-height, so it lives here;
+   -webkit-line-clamp comes from the component. Capping the quote is what keeps
+   every card in a row the same height — see the note in the card markup. */
+.rv-quote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* A row is a window on its track. overflow-hidden here is what crops the cards
+   at the screen edges — deliberately with no fade, matching the reference. */
+.rv-row {
+  overflow: hidden;
+}
+
+.rv-row + .rv-row {
+  margin-top: var(--rv-row-gap);
+}
+
+.rv-track {
+  display: flex;
+  width: max-content;
+  /* The one promoted property. Nothing else in here animates. */
+  will-change: transform;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  /* animation-name, -duration and -delay are set per row by the component. */
+}
+
+/* Each card carries its OWN trailing gap rather than the track using `gap`.
+   With flex `gap` a track of 2N cards measures 2N*card + (2N-1)*gap, so -50%
+   lands half a gap short of the second copy and the seam visibly jumps once per
+   loop. Per-card padding makes every outer box exactly card + gap, so half the
+   track is exactly where the second copy begins. */
+.rv-card {
+  flex: 0 0 auto;
+  box-sizing: content-box;
+  padding-right: var(--rv-gap);
+  width: var(--rv-card-mobile);
+}
+
+/* Below the tablet breakpoint the quote takes a fixed size rather than the
+   vw/vh clamp: on a phone the viewport is narrow and tall, so a vw-driven size
+   would be unreadably small. */
+@media (max-width: 767px) {
+  .rv-quote {
+    font-size: var(--rv-quote-mobile) !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .rv-card {
+    width: var(--rv-card-tablet);
+  }
+}
+
+@media (min-width: 1024px) {
+  .rv-card {
+    width: clamp(var(--rv-card-min), var(--rv-card-vw), var(--rv-card-max));
+  }
+}
+
+@keyframes rv-marquee-left {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* The mirror image, so a row can be reversed by swapping the name alone. */
+@keyframes rv-marquee-right {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* PAUSING. animation-play-state freezes the timeline where it is rather than
+   resetting it, so the stop is immediate and the resume continues from exactly
+   the same frame — no jump either way.
+
+   :hover is the pointer, :focus-within covers tabbing into a card, and :active
+   is the press-and-hold a touch screen gives instead of a hover. */
+.rv-rows:hover .rv-track,
+.rv-rows:focus-within .rv-track,
+.rv-rows:active .rv-track,
+.rv-rows.rv-offscreen .rv-track {
+  animation-play-state: paused;
+}
+
+/* REDUCED MOTION: no marquee at all. Each row becomes an ordinary horizontal
+   scroller with snap points, showing ONE copy of the list — the duplicate is
+   purely a loop artefact and has nothing to say here. */
+@media (prefers-reduced-motion: reduce) {
+  .rv-track {
+    animation: none;
+    width: auto;
+  }
+
+  /* scroll-snap-type belongs on the SCROLL CONTAINER, which is the row — the
+     track is the content inside it. */
+  .rv-row {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+  }
+
+  .rv-card {
+    scroll-snap-align: start;
+  }
+
+  .rv-dup {
+    display: none;
+  }
+}

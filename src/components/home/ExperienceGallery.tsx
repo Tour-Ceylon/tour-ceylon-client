@@ -11,6 +11,8 @@ import {
   useTransform,
   type MotionValue,
 } from "framer-motion";
+import Link from "next/link";
+import { Reveal } from "@/components/motion/Reveal";
 import { useIsAtLeast } from "@/components/motion/useIsAtLeast";
 import {
   EXPERIENCE_GALLERY_ICONS,
@@ -20,6 +22,10 @@ import {
 } from "@/components/home/experienceGalleryData";
 import {
   BG_TEXT_OPACITY,
+  CTA_HREF,
+  CTA_LABEL,
+  CTA_PAD_BOTTOM_VH,
+  CTA_PAD_TOP_VH,
   EMOJI_GLOW,
   EMOJI_SIZE_PX,
   EMOJI_WOBBLE_DEG,
@@ -32,7 +38,6 @@ import {
   ITEM_START_VH,
   PERSPECTIVE_PX,
   PLACEHOLDER_GRADIENTS,
-  SECTION_BOTTOM_PAD_VH,
   SPRING,
   STAGE_GLOW,
   TABLET_BREAKPOINT,
@@ -510,9 +515,35 @@ export function ExperienceGallery() {
          inside, which would unpin the whole scene. Each layer that can overflow
          clips itself instead. */
       className="relative bg-primary"
-      style={{ paddingBottom: `${SECTION_BOTTOM_PAD_VH}vh` }}
     >
       {!mounted || reduced ? <GalleryStatic /> : <GalleryScene cut={cut} />}
+
+      {/* The closing call to action, in normal flow BELOW the pinned wrapper.
+          Being outside the stage is what makes "never overlaps a card"
+          structural: by the time this scrolls into view the stage has been
+          released and every card has left. It also supplies the whole gap to
+          the Safari section, so the section carries no bottom padding of its
+          own and there is no dead navy band between the two.
+
+          <Reveal> is the site's own entrance primitive — whileInView, once, and
+          already reduced-motion aware — so this fades up exactly like every
+          other section button. */}
+      <div
+        className="relative flex justify-center px-6"
+        style={{
+          paddingTop: `${CTA_PAD_TOP_VH}vh`,
+          paddingBottom: `${CTA_PAD_BOTTOM_VH}vh`,
+        }}
+      >
+        <Reveal>
+          <Link
+            href={CTA_HREF}
+            className="inline-block rounded-full bg-accent px-10 py-3.5 text-xs font-bold uppercase tracking-widest text-accent-foreground shadow-lg transition-[background-color,box-shadow,transform] duration-300 ease-out hover:-translate-y-0.5 hover:bg-accent/90 hover:shadow-xl hover:shadow-accent/20 active:translate-y-0 motion-reduce:transform-none sm:text-sm"
+          >
+            {CTA_LABEL}
+          </Link>
+        </Reveal>
+      </div>
     </section>
   );
 }

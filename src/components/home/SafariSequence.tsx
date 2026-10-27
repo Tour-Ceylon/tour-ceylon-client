@@ -4,7 +4,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   motion,
   useMotionTemplate,
-  useMotionValue,
   useMotionValueEvent,
   useReducedMotion,
   useScroll,
@@ -15,7 +14,9 @@ import Link from "next/link";
 import { Binoculars, MapPin } from "lucide-react";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import { clamp01, lerp, smooth, STICKY_TOP } from "@/components/motion/pin";
+import { RevealGroup, RevealItem } from "@/components/motion/Reveal";
 import { useIsAtLeast } from "@/components/motion/useIsAtLeast";
+import { useHeadingEntrance } from "@/components/motion/useHeadingEntrance";
 import type { UiListing } from "@/lib/mappers/listings";
 
 /**
@@ -112,28 +113,68 @@ const ENTRANCE_DURATION = 0.6;
 const ENTRANCE_X_TITLE = 48;
 const ENTRANCE_X_SUPPORTING = 24;
 
-/**
- * The section HEADING's arrival, which is SCROLL-LINKED rather than timed.
+/*
+ * The section heading's arrival is SCROLL-LINKED rather than timed: it is a
+ * pure function of scroll position over the window between the section's top
+ * entering the viewport and the stage being pinned with the first slide
+ * settled, so it tracks the wheel exactly and runs backwards when you scroll
+ * back.
  *
- * It was a `whileInView` transition with a fixed 0.7s duration, which meant the
- * heading ran on its own clock: it could finish long before the stage pinned,
- * and scrolling back up left it where it was. Now it is a pure function of
- * scroll position over the window between the section's top entering the
- * viewport and the stage being pinned with the first slide settled — so it
- * tracks the wheel exactly and runs backwards when you scroll back.
- *
- * The heading travels from this far to the right of its resting place, in vw so
- * the throw reads the same on any monitor.
+ * The throw and the fade themselves now live in motion/useHeadingEntrance,
+ * shared with the Stays showcase so the two headings arrive identically. The
+ * scroll WINDOW is still this section's own — see headingProgress below.
  */
-const HEADING_TRAVEL_VW = 40;
 
 /**
- * Where on that scroll window the fade finishes. Opacity is driven from the RAW
- * progress and the movement from the eased progress, so by the time this is
- * reached the heading is solid while still carrying roughly 9vw of travel —
- * which is what makes it arrive rather than materialise.
+ * THE SECTION ENTRANCE — the whole first slide arriving as one choreographed
+ * move, not just the heading.
+ *
+ * It rides the SAME scroll reading the heading does (`headingProgress`, the
+ * window between the section's top entering the viewport and the stage pinning)
+ * and the same smoothing, so everything is one gesture and all of it reverses
+ * when you scroll back up.
+ *
+ * WHY THIS CANNOT COLLIDE WITH THE SLIDE MACHINERY, which is the whole trick:
+ *
+ *   1. SEPARATE SCROLL WINDOW. The sequence's own useScroll is
+ *      ["start start", "end end"] and reads 0 for the entire time the entrance
+ *      is running — the stage has not pinned yet. The entrance's window is
+ *      ["start end", "start start"] and reads 1 for the entire time the stage
+ *      is pinned. The two are never both moving.
+ *   2. SEPARATE ELEMENTS. Every entrance lives on a wrapper of its own, never
+ *      on an element that already animates. The photo layers keep their
+ *      translate/scale/radius, the copy block keeps its pos-driven opacity and
+ *      nudge, and the per-slide variant cascade keeps its own wrapper.
+ *      Nesting composes the transforms and multiplies the opacities, so no two
+ *      systems ever write the same property.
+ *   3. INSIDE THE MEASURED BOX. The photo entrance wrapper sits INSIDE
+ *      centreSlotRef, not around it. The geometry effect reads that element's
+ *      getBoundingClientRect once on mount; a transform on an ancestor of it
+ *      would be captured in that measurement and every dx/dy for the rest of
+ *      the section would be wrong.
+ *
+ * ORDER, as step indices. Each step starts ENTRANCE_STAGGER later than the one
+ * before and runs for ENTRANCE_SPAN, so the last of them is finished by 0.85 —
+ * comfortably before the stage pins at 1.0.
  */
-const HEADING_OPACITY_DONE = 0.7;
+const ENTRANCE_STAGGER = 0.05;
+const ENTRANCE_SPAN = 0.5;
+
+const STEP_IMAGE = 1;
+const STEP_LABEL = 2;
+const STEP_TITLE = 3;
+const STEP_DESC = 4;
+const STEP_META = 5;
+const STEP_CTA = 6;
+/** The corner thumbnails and the caption, last and quietest. */
+const STEP_FURNITURE = 7;
+
+/** The image comes from the left, the copy from the right, the furniture only
+ *  lifts. */
+const ENTRANCE_IMAGE_X = -80;
+const ENTRANCE_IMAGE_SCALE_FROM = 0.96;
+const ENTRANCE_COPY_X = 60;
+const ENTRANCE_FURNITURE_Y = 16;
 
 /**
  * Heading size in the pinned sequence.
@@ -379,6 +420,63 @@ function safariMeta(safari: UiListing): string[] {
 }
 
 /**
+ * One step of the section entrance.
+ *
+ * A wrapper and nothing else: it owns its own transform and opacity and leaves
+ * whatever it wraps completely alone — see the note on ENTRANCE_STAGGER for why
+ * that separation is what keeps it clear of the slide machinery.
+ *
+ * Under reduced motion the offsets and the scale collapse and only the opacity
+ * moves.
+ */
+function Entrance({
+  progress,
+  step,
+  x = 0,
+  y = 0,
+  scaleFrom = 1,
+  className,
+  style,
+  children,
+}: {
+  progress: MotionValue<number>;
+  step: number;
+  x?: number;
+  y?: number;
+  scaleFrom?: number;
+  className?: string;
+  /** Merged UNDER the animated values, so a caller can position the wrapper
+   *  without being able to clobber its transform or opacity. */
+  style?: React.CSSProperties;
+  children: React.ReactNode;
+}) {
+  const reduced = Boolean(useReducedMotion());
+
+  /* smooth() is this section's own easing — the same smoothstep the heading and
+     the slide journeys run through. Deliberately not a spring: a spring would
+     lag the wheel and overshoot on reversal. */
+  const eased = useTransform(progress, (p) =>
+    smooth(clamp01((p - step * ENTRANCE_STAGGER) / ENTRANCE_SPAN))
+  );
+
+  const tx = useTransform(eased, (t) => (reduced ? 0 : (1 - t) * x));
+  const ty = useTransform(eased, (t) => (reduced ? 0 : (1 - t) * y));
+  const scale = useTransform(eased, (t) =>
+    reduced ? 1 : lerp(scaleFrom, 1, t)
+  );
+  const transform = useMotionTemplate`translate3d(${tx}px, ${ty}px, 0) scale(${scale})`;
+
+  return (
+    <motion.div
+      className={className}
+      style={{ ...style, opacity: eased, transform }}
+    >
+      {children}
+    </motion.div>
+  );
+}
+
+/**
  * One photograph, mounted for the life of the section and only ever moved.
  *
  * Its own component so its transforms are its own hooks — the slide count comes
@@ -389,12 +487,14 @@ function SlidePhoto({
   safari,
   index,
   pos,
+  entrance,
   geometryRef,
   eager,
 }: {
   safari: UiListing;
   index: number;
   pos: MotionValue<number>;
+  entrance: MotionValue<number>;
   geometryRef: React.MutableRefObject<Geometry>;
   eager: boolean;
 }) {
@@ -434,7 +534,23 @@ function SlidePhoto({
     1 - smooth((Math.abs(d) - FADE_FROM) / (FADE_TO - FADE_FROM))
   );
 
+  /* Slide 0 is the centre photograph and comes in from the left; every other
+     slide is parked on a corner thumbnail at this point, so it only lifts and
+     fades, last of all. */
+  const isCentre = index === 0;
+
   return (
+    /* The entrance wrapper is INSIDE centreSlotRef — see the note on
+       ENTRANCE_STAGGER. Putting it outside would corrupt the geometry
+       measurement for the life of the section. */
+    <Entrance
+      progress={entrance}
+      step={isCentre ? STEP_IMAGE : STEP_FURNITURE}
+      x={isCentre ? ENTRANCE_IMAGE_X : 0}
+      y={isCentre ? 0 : ENTRANCE_FURNITURE_Y}
+      scaleFrom={isCentre ? ENTRANCE_IMAGE_SCALE_FROM : 1}
+      className="absolute inset-0"
+    >
     <motion.div
       aria-hidden="true"
       className="absolute inset-0 overflow-hidden will-change-transform"
@@ -460,6 +576,7 @@ function SlidePhoto({
         </div>
       )}
     </motion.div>
+    </Entrance>
   );
 }
 
@@ -469,11 +586,13 @@ function SlideCopy({
   safari,
   index,
   pos,
+  entrance,
   isActive,
 }: {
   safari: UiListing;
   index: number;
   pos: MotionValue<number>;
+  entrance: MotionValue<number>;
   isActive: boolean;
 }) {
   /* Up while `pos` is near this slide's integer, gone while it is travelling
@@ -529,13 +648,18 @@ function SlideCopy({
         animate={isActive ? "in" : "out"}
         className="min-w-0"
       >
-        <motion.p
-          variants={entranceVariants(ENTRANCE_X_SUPPORTING, 0.08, reduced)}
-          className={`mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] ${GOLD_DEEP_TEXT}`}
-        >
-          <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-          {place}
-        </motion.p>
+        {/* Each copy element gets its own entrance wrapper, so the
+            section-entrance slide and the per-slide variant cascade sit on
+            different elements and never contend for a transform. */}
+        <Entrance progress={entrance} step={STEP_LABEL} x={ENTRANCE_COPY_X}>
+          <motion.p
+            variants={entranceVariants(ENTRANCE_X_SUPPORTING, 0.08, reduced)}
+            className={`mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] ${GOLD_DEEP_TEXT}`}
+          >
+            <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {place}
+          </motion.p>
+        </Entrance>
 
         {/* TWO LINES, always exactly two.
             line-clamp rather than the single ellipsised line this was: at this
@@ -550,25 +674,30 @@ function SlideCopy({
             on its own height, the description, meta row and button would sit at
             a different y on every hand-over. 2.5em is exactly two lines at
             leading-tight (1.25). */}
-        <motion.h3
-          variants={entranceVariants(ENTRANCE_X_TITLE, 0, reduced)}
-          title={safari.title}
-          className="mb-4 line-clamp-2 min-h-[2.5em] min-w-0 font-bold leading-tight text-primary"
-          style={{ fontSize: "clamp(1.75rem, 2.2vw, 2.75rem)" }}
-        >
-          {safari.title}
-        </motion.h3>
+        <Entrance progress={entrance} step={STEP_TITLE} x={ENTRANCE_COPY_X}>
+          <motion.h3
+            variants={entranceVariants(ENTRANCE_X_TITLE, 0, reduced)}
+            title={safari.title}
+            className="mb-4 line-clamp-2 min-h-[2.5em] min-w-0 font-bold leading-tight text-primary"
+            style={{ fontSize: "clamp(1.75rem, 2.2vw, 2.75rem)" }}
+          >
+            {safari.title}
+          </motion.h3>
+        </Entrance>
 
-        <motion.p
-          variants={entranceVariants(ENTRANCE_X_SUPPORTING, 0.16, reduced)}
-          className="mb-5 line-clamp-3 text-[1.0625rem] leading-relaxed text-foreground/80"
-        >
-          {safari.description}
-        </motion.p>
+        <Entrance progress={entrance} step={STEP_DESC} x={ENTRANCE_COPY_X}>
+          <motion.p
+            variants={entranceVariants(ENTRANCE_X_SUPPORTING, 0.16, reduced)}
+            className="mb-5 line-clamp-3 text-[1.0625rem] leading-relaxed text-foreground/80"
+          >
+            {safari.description}
+          </motion.p>
+        </Entrance>
 
         {/* Real fields only — duration, park, from-price, group size — each
             omitted when the record does not carry it. */}
         {meta.length > 0 && (
+          <Entrance progress={entrance} step={STEP_META} x={ENTRANCE_COPY_X}>
           <motion.ul
             variants={entranceVariants(ENTRANCE_X_SUPPORTING, 0.16, reduced)}
             className="mb-8 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm font-bold text-foreground/70"
@@ -584,8 +713,10 @@ function SlideCopy({
               </li>
             ))}
           </motion.ul>
+          </Entrance>
         )}
 
+        <Entrance progress={entrance} step={STEP_CTA} x={ENTRANCE_COPY_X}>
         <motion.div variants={entranceVariants(0, 0.24, reduced)}>
           <Link
             href={listingHref(safari)}
@@ -597,6 +728,7 @@ function SlideCopy({
             Discover the Experience
           </Link>
         </motion.div>
+        </Entrance>
       </motion.div>
     </motion.div>
   );
@@ -632,27 +764,9 @@ export function SafariHeading({
    */
   progress?: MotionValue<number>;
 }) {
-  const reduced = Boolean(useReducedMotion());
-
-  /* A hook cannot be called conditionally, so the no-progress case gets a
-     constant 1 — already arrived — rather than a branch. */
-  const settled = useMotionValue(1);
-  const source = progress ?? settled;
-
-  /* smooth() is this section's own easing, the same smoothstep the slide
-     journeys run through (see motion/pin). Deliberately NOT a spring: a spring
-     would lag the wheel and overshoot on reversal, and the brief here is that
-     the heading follow the scroll exactly in both directions. */
-  const eased = useTransform(source, (p) => smooth(clamp01(p)));
-
-  const travel = useTransform(eased, (t) =>
-    reduced ? 0 : (1 - t) * HEADING_TRAVEL_VW
-  );
-  const transform = useMotionTemplate`translate3d(${travel}vw, 0, 0)`;
-
-  /* Off the RAW progress, so the fade completes while the travel is still
-     running out — see HEADING_OPACITY_DONE. */
-  const opacity = useTransform(source, [0, HEADING_OPACITY_DONE], [0, 1]);
+  /* The arrival itself is shared with the Stays showcase — see
+     useHeadingEntrance. Only the copy and the size ramp are this section's. */
+  const { transform, opacity } = useHeadingEntrance(progress);
 
   return (
     /* ONE heading, left-aligned, and nothing else. A gold eyebrow, a gold
@@ -692,61 +806,91 @@ function SafariStack({ safaris }: { safaris: UiListing[] }) {
         const meta = safariMeta(safari);
         return (
         <article key={safari.id || index}>
-          <div className="mb-6 overflow-hidden rounded-2xl">
-            {safari.hasImage ? (
-              <ImageWithFallback
-                src={safari.image}
-                alt={safari.title}
-                loading="lazy"
-                className="aspect-[4/5] w-full object-cover"
-              />
-            ) : (
-              <div className="flex aspect-[4/5] w-full items-center justify-center bg-primary/10">
-                <Binoculars
-                  className="h-16 w-16 text-primary/25"
-                  aria-hidden="true"
+          {/* The stacked presentation gets a VIEWPORT cascade rather than the
+              pinned section's scroll-linked entrance — there is no pin here to
+              measure progress against. <RevealGroup> fires once on intersection
+              and staggers its children; <RevealItem kind="right"> gives the copy
+              the same from-the-right direction the desktop entrance uses, so the
+              two read as one idea at two scales. Both are already
+              reduced-motion aware. The group's stagger is the site-wide 0.1s. */}
+          <RevealGroup>
+            <RevealItem
+              kind="up"
+              distance={24}
+              className="mb-6 overflow-hidden rounded-2xl"
+            >
+              {safari.hasImage ? (
+                <ImageWithFallback
+                  src={safari.image}
+                  alt={safari.title}
+                  loading="lazy"
+                  className="aspect-[4/5] w-full object-cover"
                 />
-              </div>
+              ) : (
+                <div className="flex aspect-[4/5] w-full items-center justify-center bg-primary/10">
+                  <Binoculars
+                    className="h-16 w-16 text-primary/25"
+                    aria-hidden="true"
+                  />
+                </div>
+              )}
+            </RevealItem>
+
+            <RevealItem
+              kind="right"
+              distance={28}
+              className={`mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] ${GOLD_DEEP_TEXT}`}
+            >
+              <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {safari.park ?? safari.location}
+            </RevealItem>
+
+            {/* TWO lines here, not one: this is the narrow-viewport
+                presentation, where a single ellipsised line would have to be
+                set so small to fit that it stops being readable. */}
+            <RevealItem kind="right" distance={28} className="mb-3">
+              <h3
+                className="line-clamp-2 text-2xl font-bold leading-tight text-primary"
+                title={safari.title}
+              >
+                {safari.title}
+              </h3>
+            </RevealItem>
+
+            <RevealItem
+              kind="right"
+              distance={28}
+              className="mb-4 line-clamp-4 text-base leading-relaxed text-foreground/80"
+            >
+              {safari.description}
+            </RevealItem>
+
+            {meta.length > 0 && (
+              <RevealItem kind="right" distance={28} className="mb-6">
+                <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-foreground/70">
+                  {meta.map((entry, entryIndex) => (
+                    <li key={entry} className="flex items-center gap-3">
+                      {entryIndex > 0 && (
+                        <span aria-hidden="true" className="text-foreground/25">
+                          ·
+                        </span>
+                      )}
+                      {entry}
+                    </li>
+                  ))}
+                </ul>
+              </RevealItem>
             )}
-          </div>
-          <p
-            className={`mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] ${GOLD_DEEP_TEXT}`}
-          >
-            <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {safari.park ?? safari.location}
-          </p>
-          {/* TWO lines here, not one: this is the narrow-viewport
-              presentation, where a single ellipsised line would have to be set
-              so small to fit that it stops being readable. */}
-          <h3
-            className="mb-3 line-clamp-2 text-2xl font-bold leading-tight text-primary"
-            title={safari.title}
-          >
-            {safari.title}
-          </h3>
-          <p className="mb-4 line-clamp-4 text-base leading-relaxed text-foreground/80">
-            {safari.description}
-          </p>
-          {meta.length > 0 && (
-            <ul className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-bold text-foreground/70">
-              {meta.map((entry, index) => (
-                <li key={entry} className="flex items-center gap-3">
-                  {index > 0 && (
-                    <span aria-hidden="true" className="text-foreground/25">
-                      ·
-                    </span>
-                  )}
-                  {entry}
-                </li>
-              ))}
-            </ul>
-          )}
-          <Link
-            href={listingHref(safari)}
-            className="inline-block rounded-full bg-primary px-8 py-3.5 text-sm font-bold uppercase tracking-widest text-accent shadow-lg transition-colors hover:bg-primary/90"
-          >
-            Discover the Experience
-          </Link>
+
+            <RevealItem kind="right" distance={20}>
+              <Link
+                href={listingHref(safari)}
+                className="inline-block rounded-full bg-primary px-8 py-3.5 text-sm font-bold uppercase tracking-widest text-accent shadow-lg transition-colors hover:bg-primary/90"
+              >
+                Discover the Experience
+              </Link>
+            </RevealItem>
+          </RevealGroup>
         </article>
         );
       })}
@@ -870,7 +1014,15 @@ function PinnedSequence({ safaris }: { safaris: UiListing[] }) {
   }, [activeIndex, safaris]);
 
   return (
-    <div ref={wrapperRef} style={{ height: `calc(100vh * ${count})` }}>
+    /* `relative` so this paints above the section's absolutely-positioned
+       backdrop. It changes nothing about the pin: a sticky element's behaviour
+       depends on its scroll container and on overflow, not on whether its
+       parent is positioned. */
+    <div
+      ref={wrapperRef}
+      className="relative"
+      style={{ height: `calc(100vh * ${count})` }}
+    >
       <div className="sticky top-0 h-screen overflow-hidden">
         {/* A column: the heading anchored at the top, the imagery taking
             whatever height is left. Sizing the photo from the LEFTOVER space
@@ -931,6 +1083,7 @@ function PinnedSequence({ safaris }: { safaris: UiListing[] }) {
                 safari={safari}
                 index={index}
                 pos={pos}
+                entrance={headingProgress}
                 geometryRef={geometryRef}
                 /* The first two are wanted immediately; the rest are warmed by
                    the preload effect as the sequence approaches them. */
@@ -972,6 +1125,7 @@ function PinnedSequence({ safaris }: { safaris: UiListing[] }) {
                   safari={safari}
                   index={index}
                   pos={pos}
+                  entrance={headingProgress}
                   isActive={index === activeIndex}
                 />
               ))}
@@ -1018,7 +1172,10 @@ function PinnedSequence({ safaris }: { safaris: UiListing[] }) {
             same left edge as the previous-slide one — so the three read as one
             frame around the card. The card row's bottom padding is derived from
             this offset, which is what guarantees the gap above the caption. */}
-        <div
+        <Entrance
+          progress={headingProgress}
+          step={STEP_FURNITURE}
+          y={ENTRANCE_FURNITURE_Y}
           className="absolute flex items-center gap-3"
           style={{ left: OUTER_GUTTER, bottom: CAPTION_BOTTOM }}
         >
@@ -1039,7 +1196,7 @@ function PinnedSequence({ safaris }: { safaris: UiListing[] }) {
             <span className="mx-1 text-primary/25">/</span>
             {String(count).padStart(2, "0")}
           </p>
-        </div>
+        </Entrance>
       </div>
     </div>
   );

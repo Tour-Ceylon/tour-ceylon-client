@@ -59,10 +59,25 @@ export const WRAPPER_VH_DESKTOP = 400;
 export const WRAPPER_VH_TABLET = 320;
 export const WRAPPER_VH_MOBILE = 260;
 
-/** Breathing room after the stage releases. Small on purpose: every item has
- *  left the screen by then, so more would be a visible empty gap before the
- *  next section's heading. */
-export const SECTION_BOTTOM_PAD_VH = 8;
+/**
+ * Space after the stage releases, now occupied by the closing call to action
+ * rather than left blank.
+ *
+ * The CTA sits in NORMAL FLOW below the pinned wrapper, not inside the stage.
+ * That is deliberate and it is what makes "must not overlap any card"
+ * structural rather than something to tune: the stage is a separate box that
+ * has already been released by the time this is on screen, so no card can be
+ * anywhere near it. It also means the button IS the gap — the section no longer
+ * carries its own bottom padding — so there is nothing empty between the
+ * gallery and the Safari section below.
+ */
+export const CTA_PAD_TOP_VH = 4;
+export const CTA_PAD_BOTTOM_VH = 7;
+
+/** Where the closing button goes. The same URL the old "More Experiences"
+ *  button on the removed strip section used. */
+export const CTA_HREF = "/browse?tab=Experiences";
+export const CTA_LABEL = "Explore All Experiences";
 
 /** The camera. Smaller = stronger perspective and more distortion on the raked
  *  plane. */
