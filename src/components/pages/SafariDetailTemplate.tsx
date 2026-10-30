@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
-import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import MiniMap from "@/components/maps/mini-map";
 import {
   Calendar,
@@ -35,15 +34,16 @@ import {
   type InPageNavItem,
 } from "@/components/detail/DetailInPageNav";
 import {
-  DetailHero,
   DetailTopBar,
-  HERO_BADGE,
-  HERO_BADGE_GLASS,
-  HERO_BADGE_ROW,
-  HERO_META,
-  HERO_META_ICON,
-  HERO_TITLE,
+  PAGE_HEADER,
+  PAGE_HEADER_BADGE,
+  PAGE_HEADER_BADGE_SOFT,
+  PAGE_HEADER_BADGE_ROW,
+  PAGE_HEADER_META,
+  PAGE_HEADER_META_ICON,
+  PAGE_HEADER_TITLE,
 } from "@/components/detail/DetailHero";
+import { PhotoGallery, type PhotoGalleryImage } from "@/components/detail/PhotoGallery";
 
 interface SafariDetailTemplateProps {
   listing: ListingResponse;
@@ -92,8 +92,9 @@ export function SafariDetailTemplate({
   metrics,
   selectedVariantId,
   setSelectedVariantId,
-  selectedMediaId,
-  setSelectedMediaId,
+  /* `selectedMediaId` / `setSelectedMediaId` stay in the props contract the
+     detail templates share, but this page no longer uses either: PhotoGallery
+     owns which photo is showing. */
 }: SafariDetailTemplateProps) {
   const router = useRouter();
   const { addToCart, removeFromCart, cart, addToShortlist, removeFromShortlist, shortlist, setTravelers } = useTrip();
@@ -240,13 +241,16 @@ export function SafariDetailTemplate({
   const inCart = tripItem ? cart.some((item) => item.id === tripItem.id) : false;
   const isSaved = tripItem ? shortlist.some((item) => item.id === tripItem.id) : false;
 
-  const activeMedia = useMemo(() => {
-    if (!normalizedListing || normalizedListing.mediaGallery.length === 0) return null;
-    return (
-      normalizedListing.mediaGallery.find((item: any) => item.id === selectedMediaId) ??
-      normalizedListing.mediaGallery[0]
-    );
-  }, [normalizedListing, selectedMediaId]);
+  /* The gallery, in the one shape PhotoGallery takes. `alt` is the stored alt
+     text and is never rendered: the viewer shows it as a caption only when it
+     reads like a sentence. */
+  const galleryImages = useMemo<PhotoGalleryImage[]>(
+    () =>
+      ((normalizedListing?.mediaGallery ?? []) as any[])
+        .filter((item) => Boolean(item?.url))
+        .map((item) => ({ id: item.id, url: item.url, alt: item.alt })),
+    [normalizedListing]
+  );
 
   // Wildlife Species Highlights (real data from API)
   const wildlifeHighlights = useMemo<string[]>(() => {
@@ -273,68 +277,39 @@ export function SafariDetailTemplate({
       <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-6">
         <DetailTopBar label="Back to search" onClick={() => router.back()} />
 
-        {/* HERO — the shared banner. The title used to sit in a card ABOVE the
-            photograph, which made this the only detail page reading top-down
-            title-then-image; it now reads the same as the other three. */}
-        <DetailHero
-          image={
-            <ImageWithFallback
-              src={activeMedia?.url || normalizedListing.image}
-              alt={activeMedia?.alt || listing.title}
-              className="w-full h-full object-cover"
-            />
-          }
-        >
-          <div className={HERO_BADGE_ROW}>
-            <span className={HERO_BADGE}>
+        {/* HEADER — the same badges, title and facts the hero overlaid on the
+            photograph, now on the page background above the shared gallery. */}
+        <div className={PAGE_HEADER}>
+          <div className={PAGE_HEADER_BADGE_ROW}>
+            <span className={PAGE_HEADER_BADGE}>
               <CheckCircle2 className="w-3.5 h-3.5 shrink-0" /> Licensed Park Operator
             </span>
           </div>
-          <h1 className={HERO_TITLE}>{listing.title}</h1>
-          <div className={`${HERO_META} mt-2 sm:mt-4`}>
+          <h1 className={PAGE_HEADER_TITLE}>{listing.title}</h1>
+          <div className={PAGE_HEADER_META}>
             {reviewScore ? (
               <span className="flex flex-wrap items-center gap-2 min-w-0">
-                <Star className={`${HERO_META_ICON} fill-accent`} />
-                <span className="font-bold">{reviewScore}</span>
-                <span className="text-primary-foreground/70">
+                <Star className={cn(PAGE_HEADER_META_ICON, "fill-accent text-accent")} />
+                <span className="font-bold text-foreground">{reviewScore}</span>
+                <span>
                   ({reviews.length} review{reviews.length > 1 ? "s" : ""})
                 </span>
               </span>
             ) : (
-              <span className={HERO_BADGE_GLASS}>New Listing</span>
+              <span className={PAGE_HEADER_BADGE_SOFT}>New Listing</span>
             )}
             <span className="flex items-start sm:items-center gap-2 min-w-0">
-              <MapPin className={`${HERO_META_ICON} mt-0.5 sm:mt-0`} />
+              <MapPin className={cn(PAGE_HEADER_META_ICON, "mt-0.5 sm:mt-0")} />
               <span className="min-w-0 break-words">{nationalParkName}, Sri Lanka</span>
             </span>
           </div>
-        </DetailHero>
+        </div>
 
-        {/* Gallery strip — the same four shots the photo grid showed, kept and
-            moved below the banner so the lead image can be the hero. */}
-        {normalizedListing.mediaGallery.length > 1 && (
-          <div className="grid grid-cols-3 gap-2 sm:flex sm:gap-3 min-w-0 max-w-full sm:overflow-x-auto pb-4 mb-6 no-scrollbar">
-            {normalizedListing.mediaGallery.map((media: any, idx: number) => (
-              <button
-                key={media.id || idx}
-                type="button"
-                onClick={() => setSelectedMediaId(media.id)}
-                className={cn(
-                  "w-full sm:w-28 md:w-36 aspect-[4/3] shrink-0 overflow-hidden rounded-2xl border transition-all",
-                  media.id === activeMedia?.id
-                    ? "border-primary ring-4 ring-primary/20"
-                    : "border-border/60 hover:border-primary/40"
-                )}
-              >
-                <ImageWithFallback
-                  src={media.url}
-                  alt={media.alt || "Safari view"}
-                  className="w-full h-full object-cover transition duration-500 hover:scale-105"
-                />
-              </button>
-            ))}
-          </div>
-        )}
+        {/* GALLERY — the shared one. It replaced the 21:9 banner and the strip
+            below it, whose only effect was to swap the banner image. */}
+        <div className="mb-6">
+          <PhotoGallery images={galleryImages} title={listing.title} />
+        </div>
 
         {/* Rate summary — unchanged content, now its own card instead of being
             wedged into the old title header. */}

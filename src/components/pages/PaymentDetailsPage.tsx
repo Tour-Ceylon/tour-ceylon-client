@@ -8,6 +8,7 @@ import { Stepper } from "@/components/Stepper";
 import { ArrowLeft, ShieldCheck, Loader2, CheckCircle, CreditCard, Clock } from "lucide-react";
 import { createBookingInquiry } from "@/lib/api/services";
 import { formatCurrency } from "@/lib/mappers/listings";
+import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal } from "@/lib/pricing/bookingTotals";
 import { format } from "date-fns";
 
 export function PaymentDetailsPage() {
@@ -35,12 +36,21 @@ export function PaymentDetailsPage() {
     setIsLoaded(true);
   }, [typeParam, router]);
 
-  const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
-  const hasMixedCurrencies = cartCurrencies.length > 1;
-  const summaryCurrency = cartCurrencies[0];
-  const subtotal = cart.reduce((sum, item) => sum + item.price, 0);
-  const taxes = Math.round(subtotal * 0.12);
-  const total = subtotal + taxes;
+  /* TWO SETS OF NUMBERS, DELIBERATELY.
+
+     `subtotal` / `taxes` / `total` are what this screen DISPLAYS: every line
+     at `price x nights`, plus the 12%. They match the stay page and the cart
+     exactly, because all three call `cartDisplayTotals`.
+
+     `payloadSubtotal` / `payloadTotal` are what still goes to
+     createBookingInquiry: the old per-night sum, untouched. For a multi-night
+     stay the submitted figure is therefore LOWER than the figure shown. That
+     is a backend question, not something to quietly re-point — see the audit
+     notes handed over with this change. */
+  const { hasMixedCurrencies, summaryCurrency, subtotal, taxes, total } =
+    cartDisplayTotals(cart);
+  const payloadSubtotal = cart.reduce((sum, item) => sum + item.price, 0);
+  const payloadTotal = payloadSubtotal + Math.round(payloadSubtotal * 0.12);
 
   const handleSubmit = async () => {
     if (!contactDetails) return;
@@ -82,8 +92,8 @@ export function PaymentDetailsPage() {
         numberOfTravelers: contactDetails.numberOfTravelers,
         specialRequests: contactDetails.specialRequests || undefined,
         cartItems,
-        subtotal,
-        total,
+        subtotal: payloadSubtotal,
+        total: payloadTotal,
         currency: summaryCurrency || "USD",
       });
 
@@ -95,7 +105,13 @@ export function PaymentDetailsPage() {
           listingId: item.listingId,
           title: item.title,
           status: "pending_payment" as any,
-          totalPriceMinor: Math.round(item.price * item.travelCount * 100),
+          /* `price` is already `unit price x rooms`, and `travelCount` IS
+             that room count — multiplying by it here charged every room
+             twice (two rooms at LKR 120.31 showed 240.62 in the cart and
+             481.24 here). The line total is `price x nights`, the same
+             number the cart row shows. */
+          totalPriceMinor: Math.round(cartItemDisplayTotal(item) * 100),
+          currency: item.baseCurrency,
           travelDate: item.travelDate,
         })),
       });
@@ -166,7 +182,7 @@ export function PaymentDetailsPage() {
               <span>{summaryCurrency && !hasMixedCurrencies ? formatCurrency(subtotal, summaryCurrency) : "Mixed"}</span>
             </div>
             <div className="flex justify-between">
-              <span>Taxes & fees</span>
+              <span>{TAX_LABEL}</span>
               <span>{summaryCurrency && !hasMixedCurrencies ? formatCurrency(taxes, summaryCurrency) : "Calculated later"}</span>
             </div>
           </div>

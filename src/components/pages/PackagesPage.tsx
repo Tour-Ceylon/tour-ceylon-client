@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState, useMemo, useCallback } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { DateRange } from "react-day-picker";
+import { format, isValid, parse } from "date-fns";
 import { PageHero } from "@/components/PageHero";
 import { SearchHeader } from "@/components/SearchHeader";
 import { 
@@ -18,7 +19,8 @@ import {
   MapPin, 
   Check, 
   Compass,
-  Sparkles
+  Sparkles,
+  X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -48,6 +50,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/components/ui/utils";
 import { getClientTourCategories } from "@/lib/api/services";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
+import {
+  EMPTY_PACKAGE_SEARCH,
+  SEARCH_DATE_FORMAT,
+  formatDateRangeLabel,
+  formatTravelersLabel,
+  hasAnyPackageCriteria,
+  matchesLocation,
+  packageSearchHref,
+  parsePackageSearch,
+  type PackageSearchCriteria,
+} from "@/lib/search/packageSearch";
 
 // Filter configuration constants
 const DURATION_BRACKETS = [
@@ -71,18 +84,107 @@ const KEY_INCLUSIONS = [
   { id: "meals", label: "All Meals" },
 ];
 
+/**
+ * One active search criterion, removable.
+ *
+ * `informational` marks a criterion that is CARRIED BUT NOT FILTERING — dates
+ * and party size, which the catalogue has no data to filter on (see
+ * lib/search/packageSearch for the measurements behind that). Rather than
+ * silently pretending those narrow the list, such a chip is drawn in a muted
+ * outline and says so on hover and to a screen reader.
+ */
+function CriteriaChip({
+  label,
+  onRemove,
+  informational = false,
+}: {
+  label: string;
+  onRemove: () => void;
+  informational?: boolean;
+}) {
+  const note = informational ? "not filtered — shown for reference" : undefined;
+
+  return (
+    <span
+      title={note}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1 text-[11px] font-bold",
+        informational
+          ? "border-dashed border-border bg-transparent text-muted-foreground"
+          : "border-transparent bg-primary/10 text-primary"
+      )}
+    >
+      {label}
+      {informational && (
+        <span className="text-[9px] font-black uppercase tracking-widest opacity-70">
+          not filtered
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove ${label}${note ? ` (${note})` : ""}`}
+        className="ml-0.5 rounded-md p-0.5 transition-colors hover:bg-foreground/10"
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </span>
+  );
+}
+
 export function PackagesPage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [categories, setCategories] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Search Header State
-  const [searchLocation, setSearchLocation] = useState("");
-  const [searchDateRange, setSearchDateRange] = useState<DateRange | undefined>();
-  const [searchAdults, setSearchAdults] = useState(2);
-  const [searchChildren, setSearchChildren] = useState(0);
-  const [searchRooms, setSearchRooms] = useState(1);
+  /* SEARCH CRITERIA LIVE IN THE URL, not in state.
+     That is what makes a search survive a refresh and makes a link shareable,
+     and it is the same contract the homepage hero writes — see
+     lib/search/packageSearch. Everything below is derived from it; the only
+     writer is `applyCriteria`.
+     The sidebar's own filters (price, duration, pace, inclusions) remain local
+     state on purpose: they are a browsing aid rather than the search itself. */
+  const criteria = useMemo(
+    () => parsePackageSearch(searchParams),
+    [searchParams]
+  );
+
+  const applyCriteria = useCallback(
+    (next: PackageSearchCriteria) => {
+      /* replace, not push: refining a search should not stack history entries
+         the back button has to walk through one chip at a time. */
+      router.replace(packageSearchHref(next), { scroll: false });
+    },
+    [router]
+  );
+
+  const searchLocation = criteria.location;
+  const searchDateRange = useMemo<DateRange | undefined>(() => {
+    if (!criteria.start && !criteria.end) return undefined;
+    const toDate = (iso: string | null) => {
+      if (!iso) return undefined;
+      const parsed = parse(iso, SEARCH_DATE_FORMAT, new Date());
+      return isValid(parsed) ? parsed : undefined;
+    };
+    return { from: toDate(criteria.start), to: toDate(criteria.end) };
+  }, [criteria.start, criteria.end]);
+
+  const searchAdults = criteria.adults ?? 2;
+  const searchChildren = criteria.children ?? 0;
+
+  /* Rooms is a Stays concept; the packages tab never shows the control, so it
+     is a constant here rather than a param in the contract. */
+  const searchRooms = 1;
+
+  /* Chip text. Null when the criterion is absent, which is also what decides
+     whether the chip renders at all. */
+  const dateChipLabel = formatDateRangeLabel(criteria.start, criteria.end);
+  const travelersChipLabel = formatTravelersLabel(
+    criteria.adults,
+    criteria.children
+  );
 
   // View Mode & Sorting State
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
@@ -111,20 +213,19 @@ export function PackagesPage() {
     fetchCategories();
   }, []);
 
-  // Filter Reset Handler
-  const handleClearAll = () => {
-    setSearchLocation("");
-    setSearchDateRange(undefined);
+  /* Clears BOTH halves: the URL criteria and the local sidebar filters. */
+  const handleClearAll = useCallback(() => {
+    applyCriteria(EMPTY_PACKAGE_SEARCH);
     setPriceRange([0, 10000]);
     setSelectedDurations([]);
     setSelectedCategories([]);
     setSelectedPaces([]);
     setSelectedInclusions([]);
-  };
+  }, [applyCriteria]);
 
   const hasActiveFilters = useMemo(() => {
     return (
-      searchLocation.trim() !== "" ||
+      hasAnyPackageCriteria(criteria) ||
       priceRange[0] > 0 ||
       priceRange[1] < 10000 ||
       selectedDurations.length > 0 ||
@@ -133,7 +234,7 @@ export function PackagesPage() {
       selectedInclusions.length > 0
     );
   }, [
-    searchLocation,
+    criteria,
     priceRange,
     selectedDurations,
     selectedCategories,
@@ -152,19 +253,16 @@ export function PackagesPage() {
 
   // Evaluation for individual package
   const matchesPackage = (pkg: any) => {
-    // 1. Text search
-    if (searchLocation.trim()) {
-      const q = searchLocation.toLowerCase().trim();
-      const titleMatch = (pkg.title || "").toLowerCase().includes(q);
-      const subtitleMatch = (pkg.subtitle || "").toLowerCase().includes(q);
-      const routeMatch = (pkg.route || "").toLowerCase().includes(q);
-      const destMatch = (pkg.signatureDestinations || []).some((d: string) =>
-        d.toLowerCase().includes(q)
-      );
-      const catMatch = (pkg.categoryName || "").toLowerCase().includes(q);
-      if (!titleMatch && !subtitleMatch && !routeMatch && !destMatch && !catMatch) {
-        return false;
-      }
+    /* 1. Location. One shared predicate with the hero's contract rather than a
+          second copy of the same includes() chain — see matchesLocation for why
+          it reads `route`/`signatureDestinations` instead of `destination`.
+
+          NOTE what is absent: dates and party size are NOT applied. The
+          catalogue has no availability or group-size data to filter on, so
+          they are carried in the URL and shown as informational chips. The
+          reasoning and the measurements are in lib/search/packageSearch. */
+    if (!matchesLocation(pkg, searchLocation)) {
+      return false;
     }
 
     // 2. Price filter
@@ -503,11 +601,20 @@ export function PackagesPage() {
         children={searchChildren}
         rooms={searchRooms}
         onSearch={(params) => {
-          setSearchLocation(params.location);
-          setSearchDateRange(params.date);
-          setSearchAdults(params.adults);
-          setSearchChildren(params.children);
-          setSearchRooms(params.rooms);
+          /* Into the URL, not into state — the URL is the source of truth and
+             everything above is derived from it. */
+          applyCriteria({
+            ...EMPTY_PACKAGE_SEARCH,
+            location: params.location,
+            start: params.date?.from
+              ? format(params.date.from, SEARCH_DATE_FORMAT)
+              : null,
+            end: params.date?.to
+              ? format(params.date.to, SEARCH_DATE_FORMAT)
+              : null,
+            adults: params.adults,
+            children: params.children,
+          });
         }}
         className="py-2"
       />
@@ -526,12 +633,17 @@ export function PackagesPage() {
                   <Badge variant="secondary" className="bg-primary/10 text-primary font-bold text-[10px] px-2 py-0.5 rounded-lg border-none">
                     Filtered
                   </Badge>
-                  <button
-                    onClick={handleClearAll}
-                    className="text-[10px] font-bold text-muted-foreground hover:text-primary transition-colors underline"
-                  >
-                    Clear All
-                  </button>
+                  {/* Only when the chips row below is absent — it carries its
+                      own Clear all, and the two call the same handler, so
+                      showing both put two identical links side by side. */}
+                  {!hasAnyPackageCriteria(criteria) && (
+                    <button
+                      onClick={handleClearAll}
+                      className="text-[10px] font-bold text-muted-foreground hover:text-primary transition-colors underline"
+                    >
+                      Clear All
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -640,6 +752,53 @@ export function PackagesPage() {
           </div>
         </section>
 
+        {/* 3b. ACTIVE SEARCH CRITERIA, as removable chips.
+               Only the URL criteria appear here — the sidebar's own filters
+               have their own controls and their own Clear All. Removing a chip
+               rewrites the URL, which is what re-filters the list. */}
+        {hasAnyPackageCriteria(criteria) && (
+          <section className="mb-6 flex flex-wrap items-center gap-2">
+            <span className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/70">
+              Searching
+            </span>
+
+            {criteria.location.trim() && (
+              <CriteriaChip
+                label={criteria.location.trim()}
+                onRemove={() => applyCriteria({ ...criteria, location: "" })}
+              />
+            )}
+
+            {dateChipLabel && (
+              <CriteriaChip
+                informational
+                label={dateChipLabel}
+                onRemove={() =>
+                  applyCriteria({ ...criteria, start: null, end: null })
+                }
+              />
+            )}
+
+            {travelersChipLabel && (
+              <CriteriaChip
+                informational
+                label={travelersChipLabel}
+                onRemove={() =>
+                  applyCriteria({ ...criteria, adults: null, children: null })
+                }
+              />
+            )}
+
+            <button
+              type="button"
+              onClick={handleClearAll}
+              className="ml-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground underline transition-colors hover:text-primary"
+            >
+              Clear all
+            </button>
+          </section>
+        )}
+
         {/* 4. MAIN LAYOUT: SIDEBAR + PACKAGES SEPARATED BY CATEGORY */}
         <div className="grid lg:grid-cols-5 gap-8 items-start">
           {/* Desktop Left Filter Sidebar */}
@@ -667,12 +826,18 @@ export function PackagesPage() {
             ) : processedCategories.length === 0 ? (
               <div className="rounded-[2.5rem] border-2 border-dashed border-border/60 py-20 px-6 flex flex-col items-center justify-center text-center">
                 <Globe className="w-12 h-12 text-muted-foreground/30 mb-4" />
-                <h3 className="text-xl font-black text-foreground mb-2">No matching packages found</h3>
+                <h3 className="text-xl font-black text-foreground mb-2">
+                  {criteria.location.trim()
+                    ? `No packages match “${criteria.location.trim()}”`
+                    : "No matching packages found"}
+                </h3>
                 <p className="text-sm text-muted-foreground max-w-md mb-6">
-                  We couldn't find any tour packages matching your search filters. Try widening your price range or clearing filters.
+                  {criteria.location.trim()
+                    ? "Clear filters or try a broader search — a region or a single city works better than a full itinerary."
+                    : "We couldn't find any tour packages matching your filters. Try widening your price range or clearing filters."}
                 </p>
                 <Button onClick={handleClearAll} variant="outline" className="rounded-xl font-bold text-xs uppercase tracking-widest">
-                  Reset All Filters
+                  Clear Filters
                 </Button>
               </div>
             ) : (

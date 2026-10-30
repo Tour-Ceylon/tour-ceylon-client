@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { EmptyState } from "@/components/states";
 import { formatCurrency } from "@/lib/mappers/listings";
+import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal, cartItemNights } from "@/lib/pricing/bookingTotals";
 import { cn } from "@/components/ui/utils";
 import { Stepper } from "@/components/Stepper";
 import { SortableCartItem } from "@/components/SortableCartItem";
@@ -65,12 +66,11 @@ export function TripCartPage() {
     }
   }, [pendingCheckout, isSignedIn, router]);
 
-  const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
-  const hasMixedCurrencies = cartCurrencies.length > 1;
-  const summaryCurrency = cartCurrencies[0];
-  const subtotal = cart.reduce((sum, item) => sum + item.price, 0);
-  const taxes = Math.round(subtotal * 0.12);
-  const total = subtotal + taxes;
+  /* One shared calculation for every booking screen. This page used to sum
+     `item.price` straight, which is the *per-night* room subtotal, so a
+     three-night stay was quoted here at a third of what the stay page showed. */
+  const { hasMixedCurrencies, summaryCurrency, subtotal, taxes, total } =
+    cartDisplayTotals(cart);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
@@ -157,8 +157,13 @@ export function TripCartPage() {
                       </div>
                       <div className="text-right shrink-0">
                         <p className="font-extrabold text-primary">
-                          {formatCurrency(item.price, item.baseCurrency)}
+                          {formatCurrency(cartItemDisplayTotal(item), item.baseCurrency)}
                         </p>
+                        {cartItemNights(item) > 1 && (
+                          <p className="text-[10px] font-medium text-muted-foreground">
+                            {formatCurrency(item.price, item.baseCurrency)} x {cartItemNights(item)} nights
+                          </p>
+                        )}
                         <button
                           onClick={() => removeFromCart(item.id)}
                           className="text-[10px] text-rose-500 hover:underline mt-0.5 inline-block"
@@ -181,7 +186,7 @@ export function TripCartPage() {
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Taxes & fees (approx.)</span>
+                  <span className="text-muted-foreground">{TAX_LABEL}</span>
                   <span className="font-bold">
                     {summaryCurrency && !hasMixedCurrencies
                       ? formatCurrency(taxes, summaryCurrency)
