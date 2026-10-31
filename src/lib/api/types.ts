@@ -302,7 +302,12 @@ export interface BookingItemCreatePayload {
 }
 
 export interface BookingCreateRequest {
-  user_id: string;
+  /**
+   * The server derives the booking owner from the authenticated Clerk token;
+   * BookingCreate no longer exposes a user_id field, so anything sent here is
+   * ignored. Left optional only so existing call sites keep compiling.
+   */
+  user_id?: string;
   payment_method?: PaymentMethod;
   guest_name?: string;
   guest_email?: string;
@@ -313,16 +318,102 @@ export interface BookingCreateRequest {
   booking_items: BookingItemCreatePayload[];
 }
 
+/**
+ * Booking lifecycle states, mirroring the server's BookingStatus enum
+ * (app/models/enum.py). Kept as a union rather than `string` so the status
+ * pill styling in the account page is exhaustive over the real set.
+ *
+ * NOT the same thing as `BookingStatus` above: that one is the cart/payment
+ * intent vocabulary TripContext uses ("pending_payment", "pay_at_property")
+ * and does not correspond to the persisted booking record's state.
+ */
+export type BookingLifecycleStatus =
+  | "pending"
+  | "confirmed"
+  | "cancelled"
+  | "completed"
+  | "expired"
+  | "refunded";
+
+export type PaymentTransactionStatus =
+  | "pending"
+  | "succeeded"
+  | "failed"
+  | "refunded"
+  | "cancelled";
+
+export interface BookingTravelerResponse {
+  id: string;
+  first_name: string;
+  last_name: string;
+  age: number;
+  nationality: string | null;
+  passport_no: string | null;
+  special_notes: string | null;
+}
+
+export interface BookingItemResponse {
+  id: string;
+  listing_id: string;
+  variant_id: string;
+  travel_date: string;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+  travelers: BookingTravelerResponse[];
+  selected_rooms?: unknown[] | null;
+}
+
+/**
+ * Full booking record as returned by GET /bookings/me, GET /bookings/{id} and
+ * POST /bookings/ — mirrors the server's BookingResponse (BookingBase + items
+ * + timestamps) in app/schemas/booking_schema.py.
+ *
+ * `total_amount` arrives as a JSON string because the column is a SQL Decimal
+ * and pydantic serialises Decimal as a string; `payment_status` and `status`
+ * are widened with `(string & {})` so an unrecognised server value still
+ * type-checks rather than breaking the build.
+ */
 export interface BookingResponse {
   id: string;
-  booking_reference: string;
+  booking_reference: string | null;
   user_id: string;
-  status: string;
+  status: BookingLifecycleStatus | (string & {});
   payment_method: PaymentMethod;
-  payment_status: string;
-  total_amount: number;
-  currency: string;
+  payment_status: PaymentTransactionStatus | (string & {});
+  total_amount: string | number;
+  currency: CurrencyCode | (string & {});
+  booked_at: string | null;
+  guest_name: string | null;
+  guest_email: string | null;
+  guest_phone: string | null;
+  special_requests: string | null;
+  booking_items: BookingItemResponse[];
   created_at: string;
+  updated_at: string;
+}
+
+/** Item kinds the wishlist accepts (server: WishlistItemType). */
+export type WishlistItemType = "tour_package" | "destination";
+
+/**
+ * GET /wishlist returns two buckets of raw rows: `packages` from the Packages
+ * table and `destinations` from the Listings table. The server types them as
+ * `list[dict]` and selects "*", so the columns are not contractually fixed —
+ * hence `Record<string, unknown>` here and tolerant readers at the call site.
+ */
+export interface FullWishlistResponse {
+  packages: Record<string, unknown>[];
+  destinations: Record<string, unknown>[];
+}
+
+export interface WishlistToggleRequest {
+  item_id: string;
+  item_type: WishlistItemType;
+}
+
+export interface WishlistToggleResponse {
+  status: string;
 }
 
 export interface NightlyAvailability {

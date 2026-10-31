@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   Heart, Globe, DollarSign, User, Compass, LogOut,
-  Home, Navigation, Star, Car, X, Menu, ChevronDown, Briefcase, Package
+  Home, Navigation, Star, Car, X, Menu, ChevronDown, Briefcase, Package, Luggage
 } from "lucide-react";
 import { useTrip } from "@/context/TripContext";
 import { useUser, UserButton, useClerk } from '@clerk/nextjs';
@@ -205,7 +205,19 @@ function HeaderContent() {
                       userButtonPopoverFooter: "hidden"
                     }
                   }}
-                />
+                >
+                  {/* Clerk's own "Manage account" covers credentials and
+                      profile, so this is labelled for what is actually behind
+                      it — the traveller's bookings and saved items — rather
+                      than repeating "account". */}
+                  <UserButton.MenuItems>
+                    <UserButton.Link
+                      href="/account"
+                      label="My trips & saved"
+                      labelIcon={<Luggage className="w-4 h-4" />}
+                    />
+                  </UserButton.MenuItems>
+                </UserButton>
               )}
             </div>
           </div>

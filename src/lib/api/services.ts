@@ -26,6 +26,9 @@ import type {
   TransportQuoteResponse,
   VerifyCodeRequest,
   VerifyUsernameRequest,
+  FullWishlistResponse,
+  WishlistItemType,
+  WishlistToggleResponse,
 } from "@/lib/api/types";
 
 export async function searchListings(
@@ -135,6 +138,42 @@ export async function createBooking(
     method: "POST",
     requiresAuth: true,
     body: JSON.stringify(payload),
+  });
+}
+
+/**
+ * Bookings belonging to the signed-in user.
+ *
+ * Uses GET /bookings/me, which scopes to the caller's token server-side — not
+ * /bookings/user/{user_id}, which takes a forgeable id in the URL.
+ */
+export async function getMyBookings(): Promise<BookingResponse[]> {
+  return apiRequest<BookingResponse[]>("/bookings/me", {
+    method: "GET",
+    requiresAuth: true,
+  });
+}
+
+/** The signed-in user's saved packages and destinations. */
+export async function getWishlist(): Promise<FullWishlistResponse> {
+  return apiRequest<FullWishlistResponse>("/wishlist", {
+    method: "GET",
+    requiresAuth: true,
+  });
+}
+
+/**
+ * Add or remove a wishlist item. The endpoint is a toggle, so calling it on a
+ * saved item removes it; the response `status` reports which way it went.
+ */
+export async function toggleWishlistItem(
+  itemId: string,
+  itemType: WishlistItemType
+): Promise<WishlistToggleResponse> {
+  return apiRequest<WishlistToggleResponse>("/wishlist/toggle", {
+    method: "POST",
+    requiresAuth: true,
+    body: JSON.stringify({ item_id: itemId, item_type: itemType }),
   });
 }
 
