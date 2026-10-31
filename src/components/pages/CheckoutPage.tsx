@@ -8,7 +8,7 @@ import { Stepper } from "@/components/Stepper";
 import { ArrowRight, ArrowLeft, ShieldCheck, Sparkles } from "lucide-react";
 import { createBookingInquiry, getListingAvailability } from "@/lib/api/services";
 import { formatCurrency } from "@/lib/mappers/listings";
-import { calculateCartTotals, calculateCartItemTotal } from "@/lib/pricing/cartTotals";
+import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal } from "@/lib/pricing/bookingTotals";
 import type { BookingInquiryResponse } from "@/lib/api/types";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
@@ -31,10 +31,21 @@ export function CheckoutPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
-  const hasMixedCurrencies = cartCurrencies.length > 1;
-  const { subtotal, taxes, total, currency: summaryCurrency } = calculateCartTotals(cart);
+  /* TWO SETS OF NUMBERS, DELIBERATELY.
 
+     `subtotal` / `taxes` / `total` are what this screen DISPLAYS: every line
+     at `price x nights`, plus the 12%. They match the stay page and the cart
+     exactly, because all three call `cartDisplayTotals`.
+
+     `payloadSubtotal` / `payloadTotal` are what still goes to
+     createBookingInquiry: the old per-night sum, untouched. For a multi-night
+     stay the submitted figure is therefore LOWER than the figure shown. That
+     is a backend question, not something to quietly re-point — see the audit
+     notes handed over with this change. */
+  const { hasMixedCurrencies, summaryCurrency, subtotal, taxes, total } =
+    cartDisplayTotals(cart);
+  const payloadSubtotal = cart.reduce((sum, item) => sum + item.price, 0);
+  const payloadTotal = payloadSubtotal + Math.round(payloadSubtotal * 0.12);
 
   const initialTravelers = useMemo(() => {
     const cartPassengers = cart.reduce((max, item) => Math.max(max, (item as any).passengers || 0), 0);
@@ -207,8 +218,8 @@ export function CheckoutPage() {
           ? `${form.specialRequests} | [Payment Preference: ${paymentPreference === "pay_at_property" ? "Pay at Property (Check-in)" : "Bank Transfer / Wire"}]`
           : `[Payment Preference: ${paymentPreference === "pay_at_property" ? "Pay at Property (Check-in)" : "Bank Transfer / Wire"}]`,
         cartItems,
-        subtotal,
-        total,
+        subtotal: payloadSubtotal,
+        total: payloadTotal,
         currency: summaryCurrency || "USD",
       });
 
@@ -218,17 +229,22 @@ export function CheckoutPage() {
 
       setBookingConfirmation({
         reference: inquiryResponse.reference,
-        createdAt: inquiryResponse.createdAt || new Date().toISOString(),
+        createdAt: inquiryResponse.createdAt,
         items: cartItems.map((item) => ({
           bookingId: inquiryResponse.id,
           listingId: item.listingId,
           title: item.title,
           status: paymentPreference === "pay_at_property" ? "pay_at_property" : "pending_payment",
-          totalPriceMinor: Math.round(calculateCartItemTotal(item as any) * 100),
+          /* `price` is already `unit price x rooms`, and `travelCount` IS
+             that room count — multiplying by it here charged every room
+             twice (two rooms at LKR 120.31 showed 240.62 in the cart and
+             481.24 here). The line total is `price x nights`, the same
+             number the cart row shows. */
+          totalPriceMinor: Math.round(cartItemDisplayTotal(item) * 100),
+          currency: item.baseCurrency,
           travelDate: item.travelDate,
         })),
       });
-
 
       clearCart();
       try {
@@ -449,7 +465,6 @@ export function CheckoutPage() {
                   </p>
                 </div>
               </label>
-
             </div>
           </>
         )}
@@ -469,7 +484,7 @@ export function CheckoutPage() {
             </span>
           </div>
           <div className="flex justify-between">
-            <span>Taxes & fees</span>
+            <span>{TAX_LABEL}</span>
             <span>
               {summaryCurrency && !hasMixedCurrencies
                 ? formatCurrency(taxes, summaryCurrency)

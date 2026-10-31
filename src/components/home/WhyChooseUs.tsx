@@ -46,7 +46,7 @@ const STATS = [
 
 export function WhyChooseUs() {
   return (
-    <section className="bg-muted px-8 py-14">
+    <section className="bg-background px-8 py-14">
       <div className="mx-auto max-w-5xl">
         <Reveal className="mb-10 text-center">
           <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-accent">

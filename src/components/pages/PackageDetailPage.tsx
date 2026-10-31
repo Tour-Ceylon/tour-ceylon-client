@@ -1,29 +1,27 @@
 "use client";
 
-import React, { useCallback, useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { PackageInPageNav } from "@/components/packages/PackageInPageNav";
 import {
-  DetailHero,
   DetailTopBar,
-  HERO_BADGE,
-  HERO_BADGE_GLASS,
-  HERO_BADGE_ROW,
-  HERO_META,
-  HERO_META_ICON,
-  HERO_SUBTITLE,
-  HERO_TITLE,
+  PAGE_HEADER,
+  PAGE_HEADER_BADGE,
+  PAGE_HEADER_BADGE_SOFT,
+  PAGE_HEADER_BADGE_ROW,
+  PAGE_HEADER_META,
+  PAGE_HEADER_META_ICON,
+  PAGE_HEADER_SUBTITLE,
+  PAGE_HEADER_TITLE,
 } from "@/components/detail/DetailHero";
+import { PhotoGallery, type PhotoGalleryImage } from "@/components/detail/PhotoGallery";
 import { useTrip } from "@/context/TripContext";
-import useEmblaCarousel from "embla-carousel-react";
 import * as Accordion from "@radix-ui/react-accordion";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import {
   Calendar,
   Check,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   MapPin,
   MessageCircle,
   ShieldCheck,
@@ -151,8 +149,6 @@ export function PackageDetailPage() {
   const [pkg, setPkg] = useState<PackageResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [emblaRef, emblaApi] = useEmblaCarousel({ loop: true });
-  const [selectedIndex, setSelectedIndex] = useState(0);
   
   // State for the Day Accordion navigation
   const [activeDay, setActiveDay] = useState<string>("");
@@ -186,15 +182,6 @@ export function PackageDetailPage() {
     void load();
   }, [id]);
 
-  useEffect(() => {
-    if (!emblaApi) return;
-    const onSelect = () => setSelectedIndex(emblaApi.selectedScrollSnap());
-    emblaApi.on("select", onSelect);
-    return () => { emblaApi.off("select", onSelect); };
-  }, [emblaApi]);
-
-  const scrollPrev = useCallback(() => emblaApi?.scrollPrev(), [emblaApi]);
-  const scrollNext = useCallback(() => emblaApi?.scrollNext(), [emblaApi]);
 
   const handleDayClick = (dayId: string) => {
     setActiveDay(dayId);
@@ -264,88 +251,71 @@ export function PackageDetailPage() {
     ? ((pkg.duration as any).days || 1)
     : pkg.duration;
 
-  const galleryImages =
-    normalizedPackage.gallery.length > 0
-      ? normalizedPackage.gallery
-      : normalizedPackage.image
-      ? [
-          {
-            id: "hero",
-            url: normalizedPackage.image,
-            alt: normalizedPackage.imageAlt,
-            sortOrder: 0,
-            isPrimary: true,
-          },
-        ]
-      : [];
+  /* The photos, mapped here rather than taken from `normalizedPackage.gallery`.
+     The package shim builds `gallery` as an array of URL *strings*
+     (services.ts, shimListingToPackage) while `normalizePackageGallery` expects
+     objects with a `url`, so the normalised gallery comes back empty and the
+     page would show only the cover image — one photo out of the six the API
+     returns for every tour. Reading the raw field here keeps the mappers
+     untouched. Both shapes are handled in case that is ever reconciled. */
+  const galleryPhotos: PhotoGalleryImage[] = (() => {
+    const raw = ((pkg as any).gallery ?? []) as unknown[];
+    const mapped = raw
+      .map((item, index): PhotoGalleryImage | null => {
+        if (typeof item === "string") {
+          return item.trim() ? { id: `photo-${index}`, url: item, alt: null } : null;
+        }
+        const media = item as Record<string, any> | null;
+        const url = media?.url || media?.secure_url;
+        if (!url) return null;
+        return {
+          id: String(media?.id ?? `photo-${index}`),
+          url,
+          alt: media?.alt_text ?? media?.alt ?? null,
+        };
+      })
+      .filter((photo): photo is PhotoGalleryImage => photo !== null);
 
-  const hasMultiple = galleryImages.length > 1;
+    if (mapped.length > 0) return mapped;
+    return normalizedPackage.image
+      ? [{ id: "cover", url: normalizedPackage.image, alt: null }]
+      : [];
+  })();
 
   return (
     <div className="min-h-screen bg-background">
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
       <DetailTopBar label="Back to packages" onClick={() => router.push("/packages")} />
 
-      {/* 1. HERO SECTION — the shared banner every detail page now uses. */}
-      <DetailHero
-        image={
-          <div className="overflow-hidden h-full" ref={emblaRef}>
-            <div className="flex h-full">
-              {galleryImages.map((img) => (
-                <div key={img.id} className="relative flex-none w-full h-full">
-                  <ImageWithFallback
-                    src={img.url}
-                    alt={img.alt}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        }
-      >
-        <div className={HERO_BADGE_ROW}>
-          <span className={HERO_BADGE}>{formatCategoryLabel(pkg.category)}</span>
-          {pkg.tripStyle && (
-            <span className={HERO_BADGE_GLASS}>{pkg.tripStyle}</span>
-          )}
+      {/* 1. HEADER — the same badges, name, summary and route facts the hero
+          overlaid on the photograph, now on the page background. */}
+      <div className={PAGE_HEADER}>
+        <div className={PAGE_HEADER_BADGE_ROW}>
+          <span className={PAGE_HEADER_BADGE}>{formatCategoryLabel(pkg.category)}</span>
+          {pkg.tripStyle && <span className={PAGE_HEADER_BADGE_SOFT}>{pkg.tripStyle}</span>}
         </div>
-        <h1 className={HERO_TITLE}>{pkg.name}</h1>
-        {pkg.summary && <p className={`${HERO_SUBTITLE} mt-2`}>{pkg.summary}</p>}
-        <div className={`${HERO_META} mt-2 sm:mt-4`}>
-          <span className="flex items-center gap-2">
-            <Calendar className={HERO_META_ICON} />
-            <span className="font-bold min-w-0 break-words">
+        <h1 className={PAGE_HEADER_TITLE}>{pkg.name}</h1>
+        {pkg.summary && <p className={PAGE_HEADER_SUBTITLE}>{pkg.summary}</p>}
+        <div className={PAGE_HEADER_META}>
+          <span className="flex items-center gap-2 min-w-0">
+            <Calendar className={PAGE_HEADER_META_ICON} />
+            <span className="font-bold text-foreground min-w-0 break-words">
               {pkg.nights ? `${pkg.nights} Nights / ` : ""}{durationDays} Days
             </span>
           </span>
-          <span className="flex items-start sm:items-center gap-2">
-            <Navigation className={`${HERO_META_ICON} mt-0.5 sm:mt-0`} />
+          <span className="flex items-start sm:items-center gap-2 min-w-0">
+            <Navigation className={`${PAGE_HEADER_META_ICON} mt-0.5 sm:mt-0`} />
             <span className="min-w-0 break-words">{pkg.route}</span>
           </span>
         </div>
-      </DetailHero>
+      </div>
 
-      {/* Carousel controls. They used to float on the photo; moved below it so
-          they never sit on top of the overlaid title. */}
-      {hasMultiple && (
-        <div className="flex items-center justify-end gap-2 -mt-1 mb-6">
-          <button
-            onClick={scrollPrev}
-            aria-label="Previous photo"
-            className="w-10 h-10 rounded-full bg-card border border-border text-primary hover:bg-primary hover:text-primary-foreground flex items-center justify-center transition-all shadow-sm"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
-          <button
-            onClick={scrollNext}
-            aria-label="Next photo"
-            className="w-10 h-10 rounded-full bg-card border border-border text-primary hover:bg-primary hover:text-primary-foreground flex items-center justify-center transition-all shadow-sm"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
-        </div>
-      )}
+      {/* 2. GALLERY — the shared one, replacing the single hero photograph and
+          the Embla carousel that paged it. */}
+      <div className="mb-6">
+        <PhotoGallery images={galleryPhotos} title={pkg.name} />
+      </div>
+
       <div className="grid lg:grid-cols-3 gap-8 lg:gap-12 mt-6">
         <div className="lg:col-span-2 min-w-0 space-y-12">
           <PackageInPageNav />

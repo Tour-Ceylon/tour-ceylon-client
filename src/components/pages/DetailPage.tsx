@@ -59,15 +59,16 @@ import {
   SkeletonDetailPage,
 } from "@/components/states";
 import {
-  DetailHero,
   DetailTopBar,
-  HERO_BADGE,
-  HERO_BADGE_GLASS,
-  HERO_BADGE_ROW,
-  HERO_META,
-  HERO_META_ICON,
-  HERO_TITLE,
+  PAGE_HEADER,
+  PAGE_HEADER_BADGE,
+  PAGE_HEADER_BADGE_SOFT,
+  PAGE_HEADER_BADGE_ROW,
+  PAGE_HEADER_META,
+  PAGE_HEADER_META_ICON,
+  PAGE_HEADER_TITLE,
 } from "@/components/detail/DetailHero";
+import { PhotoGallery, type PhotoGalleryImage } from "@/components/detail/PhotoGallery";
 import { StayDetailTemplate } from "./StayDetailTemplate";
 import { SafariDetailTemplate } from "./SafariDetailTemplate";
 export function DetailPage() {
@@ -168,15 +169,16 @@ export function DetailPage() {
     () => (listing ? formatListingTypeLabel(listing) : ""),
     [listing]
   );
-  const activeMedia = useMemo(() => {
-    if (!normalizedListing) return null;
-    if (normalizedListing.mediaGallery.length === 0) return null;
-
-    return (
-      normalizedListing.mediaGallery.find((item) => item.id === selectedMediaId) ??
-      normalizedListing.mediaGallery[0]
-    );
-  }, [normalizedListing, selectedMediaId]);
+  /* The gallery, in the one shape PhotoGallery takes. `alt` is the stored alt
+     text and is never rendered: the viewer shows it as a caption only when it
+     reads like a sentence. */
+  const galleryImages = useMemo<PhotoGalleryImage[]>(
+    () =>
+      (normalizedListing?.mediaGallery ?? [])
+        .filter((item) => Boolean(item?.url))
+        .map((item) => ({ id: item.id, url: item.url, alt: item.alt })),
+    [normalizedListing]
+  );
   const listingExcludes = useMemo(() => normalizedListing?.excludes ?? [], [normalizedListing]);
   const detailSections = useMemo(
     () => normalizedListing?.detailSections ?? [],
@@ -248,9 +250,13 @@ export function DetailPage() {
     }
 
     if (listing.listing_type === "hotel") {
-      const preferredVariant =
-        getSelectedVariant(listing, selectedVariantId) ?? getSelectedVariant(listing);
-      setSelectedVariantId(preferredVariant?.id ?? null);
+      /* Stays own this value now. StayDetailTemplate derives it from the room
+         the guest actually selects (useRoomSelection), and nothing is selected
+         on arrival. Pre-selecting the default variant here is what made the
+         booking sidebar open already claiming a room — and re-asserting it on
+         every change also snapped the guest's choice back to the default
+         whenever the variant they picked had no `pricing` of its own. */
+      return;
     } else if (listing.listing_type === "safari") {
       const safariVariants = getSafariOptions(listing);
       if (safariVariants.length > 0) {
@@ -372,70 +378,35 @@ export function DetailPage() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
       <DetailTopBar label="Back to results" onClick={() => router.back()} />
 
-      {/* HERO — same banner as Package: wide rounded photo, scrim, and the
-          category, location, title and rating written on the photograph
-          instead of in a separate card below it. */}
-      <DetailHero
-        image={
-          <ImageWithFallback
-            src={activeMedia?.url ?? normalizedListing.image}
-            alt={activeMedia?.alt ?? normalizedListing.imageAlt}
-            className="w-full h-full object-cover"
-          />
-        }
-      >
-        <div className={HERO_BADGE_ROW}>
-          <span className={HERO_BADGE}>{typeLabel}</span>
-          <span className={HERO_BADGE_GLASS}>
-            <MapPin className="w-3.5 h-3.5 shrink-0" />
+      {/* HEADER — the same category, location, title and rating the hero wrote
+          on the photograph, now on the page background above the gallery. */}
+      <div className={PAGE_HEADER}>
+        <div className={PAGE_HEADER_BADGE_ROW}>
+          <span className={PAGE_HEADER_BADGE}>{typeLabel}</span>
+          <span className={PAGE_HEADER_BADGE_SOFT}>
+            <MapPin className="w-3.5 h-3.5 shrink-0 text-primary" />
             <span className="min-w-0 break-words">{normalizedListing.location}</span>
           </span>
         </div>
-        <h1 className={HERO_TITLE}>{listing.title}</h1>
-        <div className={`${HERO_META} mt-2 sm:mt-4`}>
-          {typeof normalizedListing.rating === "number" && (
+        <h1 className={PAGE_HEADER_TITLE}>{listing.title}</h1>
+        {typeof normalizedListing.rating === "number" && (
+          <div className={PAGE_HEADER_META}>
             <span className="flex flex-wrap items-center gap-2 min-w-0">
-              <Star className={`${HERO_META_ICON} fill-accent`} />
-              <span className="font-bold">{normalizedListing.rating.toFixed(1)}</span>
+              <Star className={cn(PAGE_HEADER_META_ICON, "fill-accent text-accent")} />
+              <span className="font-bold text-foreground">{normalizedListing.rating.toFixed(1)}</span>
               {typeof normalizedListing.reviewCount === "number" && (
-                <span className="text-primary-foreground/70">
-                  ({normalizedListing.reviewCount} reviews)
-                </span>
+                <span>({normalizedListing.reviewCount} reviews)</span>
               )}
             </span>
-          )}
-        </div>
-      </DetailHero>
+          </div>
+        )}
+      </div>
 
-      {/* Gallery thumbnails, kept exactly as they were — only moved out from
-          under the boxed image so they sit beneath the full-width banner. */}
-      {normalizedListing.mediaGallery.length > 1 && (
-        <div className="grid grid-cols-3 gap-2 sm:flex sm:gap-4 min-w-0 max-w-full sm:overflow-x-auto pb-4 mb-8 scrollbar-hide no-scrollbar">
-          {normalizedListing.mediaGallery.map((mediaItem) => {
-            const isSelected = mediaItem.id === activeMedia?.id;
-
-            return (
-              <button
-                key={mediaItem.id}
-                type="button"
-                onClick={() => setSelectedMediaId(mediaItem.id)}
-                className={cn(
-                    "w-full sm:w-24 md:w-32 aspect-[4/3] overflow-hidden rounded-2xl border shrink-0 transition-all",
-                    isSelected
-                      ? "border-primary ring-4 ring-primary/20"
-                      : "border-border/60 hover:border-primary/40"
-                )}
-              >
-                <ImageWithFallback
-                  src={mediaItem.url}
-                  alt={mediaItem.alt}
-                  className="h-full w-full object-cover"
-                />
-              </button>
-            );
-          })}
-        </div>
-      )}
+      {/* GALLERY — the shared one, replacing the 21:9 banner and the thumbnail
+          strip whose only effect was to swap the banner image. */}
+      <div className="mb-8">
+        <PhotoGallery images={galleryImages} title={listing.title} />
+      </div>
 
       <div className="grid lg:grid-cols-3 gap-8 lg:gap-10">
         <div className="lg:col-span-2 min-w-0 space-y-8">

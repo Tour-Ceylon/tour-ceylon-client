@@ -55,6 +55,28 @@ export interface UiListing {
   detailFacts: ListingDetailFact[];
   detailSections: UiListingSection[];
   groupSize: number | null;
+  /**
+   * Where the thing actually HAPPENS, when that is a different place from the
+   * listing's destination.
+   *
+   * For a safari the destination is the pickup town, not the park: the Minneriya
+   * safari is sold out of Sigiriya, so `location` reads "Sigiriya" while the
+   * park is Minneriya National Park. Rather than redefine `location` — which
+   * would change every safari card, detail page and similar-listing row at
+   * once — the park is published alongside it and callers that want the park
+   * can say so.
+   */
+  park: string | null;
+  /** Human duration, pre-formatted; null when the record has no duration. */
+  durationLabel: string | null;
+  /**
+   * Whether `image` is the listing's OWN photograph.
+   *
+   * False means `image` is the shared placeholder every image-less listing
+   * falls back to, so a caller showing several listings side by side can draw a
+   * neutral block instead of repeating one stock photo across all of them.
+   */
+  hasImage: boolean;
   latitude: number | null;
   longitude: number | null;
 }
@@ -1096,6 +1118,38 @@ function resolveLocation(listing: ListingResponse, presentationType: Presentatio
   return listing.destination.name;
 }
 
+/** The park or reserve a safari runs in, when the record names one. Other
+ *  listing types have no equivalent, so they report null. */
+function resolvePark(listing: ListingResponse): string | null {
+  if (listing.listing_type !== "safari") return null;
+  return normalizeText(listing.safari_detail?.national_park);
+}
+
+/** Pre-formatted duration, from whichever detail block the listing type keeps
+ *  it in. */
+function resolveDurationLabel(
+  listing: ListingResponse,
+  presentationType: PresentationType
+): string | null {
+  if (presentationType === "safari") {
+    return formatDurationMinutes(listing.safari_detail?.duration_minutes);
+  }
+  if (presentationType === "transport") {
+    return formatDurationMinutes(
+      listing.transfer_detail?.estimated_duration_minutes
+    );
+  }
+  if (listing.listing_type === "experience") {
+    return formatDurationMinutes(listing.activity_detail?.duration_minutes);
+  }
+  if (listing.listing_type === "tour") {
+    const days = listing.tour_detail?.duration_days;
+    if (typeof days !== "number" || days <= 0) return null;
+    return days === 1 ? "1 day" : `${days} days`;
+  }
+  return null;
+}
+
 function resolveGroupSize(
   listing: ListingResponse,
   presentationType: PresentationType
@@ -1459,6 +1513,9 @@ export function normalizeListing(listing: ListingResponse): UiListing {
     detailFacts,
     detailSections,
     groupSize: resolveGroupSize(listing, presentationType),
+    park: resolvePark(listing),
+    durationLabel: resolveDurationLabel(listing, presentationType),
+    hasImage: media.image !== DEFAULT_IMAGE,
     latitude: listing.latitude,
     longitude: listing.longitude,
   };

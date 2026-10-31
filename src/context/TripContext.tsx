@@ -37,6 +37,9 @@ export interface BookingConfirmationItem {
   title: string;
   status: BookingStatus;
   totalPriceMinor: number;
+  /** Currency of `totalPriceMinor`. Without it the confirmation screen
+      hardcoded a "$" over LKR and USD alike. */
+  currency?: string;
   travelDate: string;
 }
 

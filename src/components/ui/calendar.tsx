@@ -11,11 +11,16 @@ function Calendar({
   className,
   classNames,
   showOutsideDays = true,
+  /* Monday-first everywhere. react-day-picker defaults to Sunday, which is a
+     US convention; every caller in this app wants the ISO week. Still a
+     parameter, so an individual calendar can override it. */
+  weekStartsOn = 1,
   ...props
 }: React.ComponentProps<typeof DayPicker>) {
   return (
     <DayPicker
       showOutsideDays={showOutsideDays}
+      weekStartsOn={weekStartsOn}
       className={cn("p-3", className)}
       classNames={{
         months: "flex flex-col sm:flex-row gap-2",
