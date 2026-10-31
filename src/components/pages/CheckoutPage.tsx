@@ -6,8 +6,9 @@ import { useTrip } from "@/context/TripContext";
 import { FormAlert } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
 import { ArrowRight, ArrowLeft, ShieldCheck, Sparkles } from "lucide-react";
-import { createBookingInquiry } from "@/lib/api/services";
+import { createBookingInquiry, getListingAvailability } from "@/lib/api/services";
 import { formatCurrency } from "@/lib/mappers/listings";
+import { calculateCartTotals, calculateCartItemTotal } from "@/lib/pricing/cartTotals";
 import type { BookingInquiryResponse } from "@/lib/api/types";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
@@ -26,16 +27,14 @@ export function CheckoutPage() {
   const { openAuthModal } = useAuthModal();
 
   const [step, setStep] = useState<1 | 2>(1);
-  const [paymentPreference, setPaymentPreference] = useState<"pay_at_property" | "pay_now">("pay_at_property");
+  const [paymentPreference, setPaymentPreference] = useState<"pay_at_property" | "bank_transfer">("pay_at_property");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
   const hasMixedCurrencies = cartCurrencies.length > 1;
-  const summaryCurrency = cartCurrencies[0];
-  const subtotal = cart.reduce((sum, item) => sum + item.price, 0);
-  const taxes = Math.round(subtotal * 0.12);
-  const total = subtotal + taxes;
+  const { subtotal, taxes, total, currency: summaryCurrency } = calculateCartTotals(cart);
+
 
   const initialTravelers = useMemo(() => {
     const cartPassengers = cart.reduce((max, item) => Math.max(max, (item as any).passengers || 0), 0);
@@ -167,6 +166,35 @@ export function CheckoutPage() {
         };
       });
 
+      // Pre-submit availability verification
+      for (const item of cartItems) {
+        if (item.listingId && item.travelDate) {
+          try {
+            let startDateStr = item.travelDate.split("T")[0];
+            let endDateStr = (item.travelDateEnd || item.travelDate).split("T")[0];
+            if (startDateStr.includes(" to ")) {
+              const parts = startDateStr.split(" to ");
+              startDateStr = parts[0].trim();
+              endDateStr = parts[1]?.trim() || endDateStr;
+            }
+            if (endDateStr.includes(" to ")) {
+              const parts = endDateStr.split(" to ");
+              endDateStr = parts[1]?.trim() || parts[0].trim();
+            }
+            if (/^\d{4}-\d{2}-\d{2}$/.test(startDateStr) && /^\d{4}-\d{2}-\d{2}$/.test(endDateStr)) {
+              const avail = await getListingAvailability(item.listingId, startDateStr, endDateStr);
+              if (avail?.nights?.some((n) => n.available_units <= 0 || n.status === "blocked")) {
+                throw new Error(`"${item.title}" is no longer available for ${startDateStr}. Please choose alternative dates.`);
+              }
+            }
+          } catch (availErr: any) {
+            if (availErr?.message?.includes("no longer available")) {
+              throw availErr;
+            }
+          }
+        }
+      }
+
       const inquiryResponse = await createBookingInquiry({
         firstName: form.firstName,
         lastName: form.lastName,
@@ -176,26 +204,31 @@ export function CheckoutPage() {
         emergencyContact: form.emergencyContact || undefined,
         numberOfTravelers: form.numberOfTravelers,
         specialRequests: form.specialRequests
-          ? `${form.specialRequests} | [Payment Preference: ${paymentPreference === "pay_at_property" ? "Pay at Property (Check-in)" : "Credit / Debit Card Payment"}]`
-          : `[Payment Preference: ${paymentPreference === "pay_at_property" ? "Pay at Property (Check-in)" : "Credit / Debit Card Payment"}]`,
+          ? `${form.specialRequests} | [Payment Preference: ${paymentPreference === "pay_at_property" ? "Pay at Property (Check-in)" : "Bank Transfer / Wire"}]`
+          : `[Payment Preference: ${paymentPreference === "pay_at_property" ? "Pay at Property (Check-in)" : "Bank Transfer / Wire"}]`,
         cartItems,
         subtotal,
         total,
         currency: summaryCurrency || "USD",
       });
 
+      if (!inquiryResponse.reference || !inquiryResponse.id) {
+        throw new Error("Booking inquiry submission failed: missing confirmation reference from server.");
+      }
+
       setBookingConfirmation({
         reference: inquiryResponse.reference,
-        createdAt: inquiryResponse.createdAt,
+        createdAt: inquiryResponse.createdAt || new Date().toISOString(),
         items: cartItems.map((item) => ({
           bookingId: inquiryResponse.id,
           listingId: item.listingId,
           title: item.title,
           status: paymentPreference === "pay_at_property" ? "pay_at_property" : "pending_payment",
-          totalPriceMinor: Math.round(item.price * item.travelCount * 100),
+          totalPriceMinor: Math.round(calculateCartItemTotal(item as any) * 100),
           travelDate: item.travelDate,
         })),
       });
+
 
       clearCart();
       try {
@@ -393,9 +426,9 @@ export function CheckoutPage() {
               </label>
 
               <label
-                onClick={() => setPaymentPreference("pay_now")}
+                onClick={() => setPaymentPreference("bank_transfer")}
                 className={`flex items-start gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                  paymentPreference === "pay_now"
+                  paymentPreference === "bank_transfer"
                     ? "border-primary bg-primary/5"
                     : "border-border hover:border-border/80"
                 }`}
@@ -403,19 +436,20 @@ export function CheckoutPage() {
                 <input
                   type="radio"
                   name="paymentPreference"
-                  checked={paymentPreference === "pay_now"}
-                  onChange={() => setPaymentPreference("pay_now")}
+                  checked={paymentPreference === "bank_transfer"}
+                  onChange={() => setPaymentPreference("bank_transfer")}
                   className="mt-1 size-4 accent-primary"
                 />
                 <div>
                   <div className="font-semibold text-foreground flex items-center gap-2" style={{ fontSize: "0.9375rem" }}>
-                    💳 Pay Now (Credit / Debit Card)
+                    🏛️ Bank Transfer / Direct Wire
                   </div>
                   <p className="text-muted-foreground text-xs mt-1">
-                    Pay securely online. Vendor will check live availability and confirm your room unit reservation.
+                    Hold reservation for 24 hours while completing direct bank wire instructions provided upon submission.
                   </p>
                 </div>
               </label>
+
             </div>
           </>
         )}

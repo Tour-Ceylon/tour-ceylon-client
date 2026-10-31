@@ -140,7 +140,7 @@ const RESTING_GEOMETRY: Geometry = {
 };
 
 function listingHref(safari: UiListing) {
-  return `/browse?tab=Safaris&listingId=${safari.id}`;
+  return safari.id ? `/detail/${safari.id}` : "/browse?tab=Safaris";
 }
 
 /**

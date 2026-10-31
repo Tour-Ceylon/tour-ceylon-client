@@ -66,7 +66,7 @@ export function StaysSection() {
                   className={tall ? '' : 'lg:mt-12'}
                 >
                   <Link
-                    href={`/browse?tab=Stays&listingId=${stay.id}`}
+                    href={stay.id ? `/detail/${stay.id}` : "/browse?tab=Stays"}
                     className="group relative block rounded-2xl overflow-hidden border border-primary/5 bg-card hover:shadow-2xl hover:-translate-y-1 transition-[transform,box-shadow] duration-300 ease-out motion-reduce:transform-none"
                   >
                     <div className={`relative overflow-hidden ${tall ? 'h-80' : 'h-60'}`}>

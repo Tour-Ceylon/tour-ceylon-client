@@ -6,12 +6,25 @@ export function getSafeRedirectTarget(rawTarget: string | null | undefined): str
   }
 
   const trimmed = rawTarget.trim();
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("://")) {
+  try {
+    if (trimmed.includes("://") || trimmed.startsWith("//")) {
+      const parsed = new URL(trimmed, typeof window !== "undefined" ? window.location.origin : "http://localhost:3000");
+      if (typeof window !== "undefined" && parsed.origin !== window.location.origin) {
+        return "/";
+      }
+      return (parsed.pathname + parsed.search) || "/";
+    }
+
+    if (trimmed.startsWith("/")) {
+      return trimmed;
+    }
+  } catch {
     return "/";
   }
 
-  return trimmed;
+  return "/";
 }
+
 
 export async function finalizeClientSignUp({
   fallbackTo,

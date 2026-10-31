@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { EmptyState } from "@/components/states";
 import { formatCurrency } from "@/lib/mappers/listings";
+import { calculateCartTotals } from "@/lib/pricing/cartTotals";
 import { cn } from "@/components/ui/utils";
 import { Stepper } from "@/components/Stepper";
 import { SortableCartItem } from "@/components/SortableCartItem";
@@ -67,10 +68,8 @@ export function TripCartPage() {
 
   const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
   const hasMixedCurrencies = cartCurrencies.length > 1;
-  const summaryCurrency = cartCurrencies[0];
-  const subtotal = cart.reduce((sum, item) => sum + item.price, 0);
-  const taxes = Math.round(subtotal * 0.12);
-  const total = subtotal + taxes;
+  const { subtotal, taxes, total, currency: summaryCurrency } = calculateCartTotals(cart);
+
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">

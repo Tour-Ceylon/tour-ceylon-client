@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { CheckCircle, Headphones, FileQuestion } from "lucide-react";
 import { EmptyState, SuccessState } from "@/components/states";
+import { formatCurrency } from "@/lib/mappers/listings";
 
 export function ConfirmationPage() {
   const router = useRouter();
@@ -76,24 +77,28 @@ export function ConfirmationPage() {
                   {item.status === "pay_at_property" ? "Pay at Property" : "Pending Confirmation"}
                 </span>
                 <p style={{ fontSize: "0.8125rem", fontWeight: 600 }}>
-                  ${(item.totalPriceMinor / 100).toFixed(2)}
+                  {formatCurrency(item.totalPriceMinor / 100, "USD")}
                 </p>
+
               </div>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="flex gap-3">
+      <div className="flex flex-col sm:flex-row gap-3">
         <button
-          onClick={() => router.push("/")}
-          className="flex-1 py-3 rounded-xl bg-primary text-primary-foreground"
+          onClick={() => router.push("/browse")}
+          className="flex-1 py-3 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-secondary transition-colors"
         >
-          View trips
+          Explore More Tours
         </button>
-        <button className="flex-1 py-3 rounded-xl border border-border hover:bg-muted flex items-center justify-center gap-2">
-          <Headphones className="w-4 h-4" /> Contact support
-        </button>
+        <a
+          href={`mailto:support@travelreadytours.com?subject=Inquiry%20Support%20-%20${encodeURIComponent(bookingConfirmation.reference)}`}
+          className="flex-1 py-3 rounded-xl border border-border hover:bg-muted flex items-center justify-center gap-2 font-semibold text-slate-800 transition-colors"
+        >
+          <Headphones className="w-4 h-4 text-cyan-700" /> Contact Support
+        </a>
       </div>
     </div>
   );

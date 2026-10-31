@@ -8,6 +8,7 @@ import { Stepper } from "@/components/Stepper";
 import { ArrowRight, ArrowLeft, Info, Sparkles } from "lucide-react";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { format } from "date-fns";
+import { calculateCartTotals } from "@/lib/pricing/cartTotals";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 
@@ -172,10 +173,8 @@ export function ContactDetailsPage() {
   // Render variables for the cart summary
   const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
   const hasMixedCurrencies = cartCurrencies.length > 1;
-  const summaryCurrency = cartCurrencies[0];
-  const subtotal = cart.reduce((sum, item) => sum + item.price, 0);
-  const taxes = Math.round(subtotal * 0.12);
-  const total = subtotal + taxes;
+  const { subtotal, taxes, total, currency: summaryCurrency } = calculateCartTotals(cart);
+
 
   const renderBookingSummary = () => {
     // Base Cart Summary Logic (for generic or mixed cart)

@@ -25,7 +25,7 @@ const navItems = [
 ];
 
 function HeaderContent() {
-  const { shortlist, cart } = useTrip();
+  const { shortlist, cart, isHydrated } = useTrip();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { isSignedIn, isLoaded } = useUser();
@@ -127,7 +127,7 @@ function HeaderContent() {
             >
               <Briefcase className="w-4 h-4" />
               <span>Trip Planner</span>
-              {cart.length > 0 && (
+              {isHydrated && cart.length > 0 && (
                 <span className="nav-badge">{cart.length}</span>
               )}
             </Link>
@@ -141,7 +141,7 @@ function HeaderContent() {
             >
               <Heart className="w-4 h-4" />
               <span className="hidden lg:inline">Saved</span>
-              {shortlist.length > 0 && (
+              {isHydrated && shortlist.length > 0 && (
                 <span className="nav-badge">{shortlist.length}</span>
               )}
             </button>
@@ -274,7 +274,7 @@ function HeaderContent() {
             >
               <Briefcase className="w-5 h-5" />
               <span className="font-medium">Trip Planner</span>
-              {cart.length > 0 && (
+              {isHydrated && cart.length > 0 && (
                 <span className="ml-auto w-5 h-5 bg-primary text-white rounded-full flex items-center justify-center text-[10px] font-bold">
                   {cart.length}
                 </span>
@@ -288,7 +288,7 @@ function HeaderContent() {
             >
               <Heart className="w-5 h-5" />
               <span className="font-medium">Saved</span>
-              {shortlist.length > 0 && (
+              {isHydrated && shortlist.length > 0 && (
                 <span className="ml-auto w-5 h-5 bg-primary text-white rounded-full flex items-center justify-center text-[10px] font-bold">
                   {shortlist.length}
                 </span>

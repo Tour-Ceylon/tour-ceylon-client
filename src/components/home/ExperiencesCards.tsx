@@ -31,7 +31,7 @@ function ExperienceStrip({ experiences }: { experiences: UiListing[] }) {
             className="snap-start shrink-0 w-[78vw] sm:w-[20rem] lg:w-[22rem]"
           >
             <Link
-              href={`/browse?tab=Experiences&listingId=${exp.id}`}
+              href={exp.id ? `/detail/${exp.id}` : "/browse?tab=Experiences"}
               className="group relative block h-[26rem] rounded-2xl overflow-hidden border border-accent/20 hover:shadow-2xl hover:shadow-black/30 transition-[box-shadow,transform] duration-300 ease-out hover:-translate-y-1 motion-reduce:transform-none"
             >
               {/* Image fills the whole tile — an editorial/streaming-tile

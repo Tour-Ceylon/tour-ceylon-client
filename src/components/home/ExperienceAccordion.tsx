@@ -134,7 +134,7 @@ export function ExperienceAccordion({
               panelRefs.current[index] = node;
             }}
             role="listitem"
-            href={`/browse?tab=Experiences&listingId=${exp.id}`}
+            href={exp.id ? `/detail/${exp.id}` : "/browse?tab=Experiences"}
             className="group relative block h-full min-w-0 overflow-hidden rounded-3xl border border-accent/20 outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-primary"
             style={{
               flexGrow: isActive ? 1 : 0,

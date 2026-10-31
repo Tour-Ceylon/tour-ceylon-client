@@ -6,9 +6,10 @@ import { useTrip } from "@/context/TripContext";
 import { FormAlert } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
 import { ArrowLeft, ShieldCheck, Loader2, CheckCircle, CreditCard, Clock } from "lucide-react";
-import { createBookingInquiry } from "@/lib/api/services";
+import { createBookingInquiry, getListingAvailability } from "@/lib/api/services";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { format } from "date-fns";
+import { calculateCartTotals, calculateCartItemTotal } from "@/lib/pricing/cartTotals";
 
 export function PaymentDetailsPage() {
   const router = useRouter();
@@ -37,10 +38,8 @@ export function PaymentDetailsPage() {
 
   const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
   const hasMixedCurrencies = cartCurrencies.length > 1;
-  const summaryCurrency = cartCurrencies[0];
-  const subtotal = cart.reduce((sum, item) => sum + item.price, 0);
-  const taxes = Math.round(subtotal * 0.12);
-  const total = subtotal + taxes;
+  const { subtotal, taxes, total, currency: summaryCurrency } = calculateCartTotals(cart);
+
 
   const handleSubmit = async () => {
     if (!contactDetails) return;
@@ -72,6 +71,35 @@ export function PaymentDetailsPage() {
         };
       });
 
+      // Pre-submit availability verification
+      for (const item of cartItems) {
+        if (item.listingId && item.travelDate) {
+          try {
+            let startDateStr = item.travelDate.split("T")[0];
+            let endDateStr = (item.travelDateEnd || item.travelDate).split("T")[0];
+            if (startDateStr.includes(" to ")) {
+              const parts = startDateStr.split(" to ");
+              startDateStr = parts[0].trim();
+              endDateStr = parts[1]?.trim() || endDateStr;
+            }
+            if (endDateStr.includes(" to ")) {
+              const parts = endDateStr.split(" to ");
+              endDateStr = parts[1]?.trim() || parts[0].trim();
+            }
+            if (/^\d{4}-\d{2}-\d{2}$/.test(startDateStr) && /^\d{4}-\d{2}-\d{2}$/.test(endDateStr)) {
+              const avail = await getListingAvailability(item.listingId, startDateStr, endDateStr);
+              if (avail?.nights?.some((n) => n.available_units <= 0 || n.status === "blocked")) {
+                throw new Error(`"${item.title}" is no longer available for ${startDateStr}. Please choose alternative dates.`);
+              }
+            }
+          } catch (availErr: any) {
+            if (availErr?.message?.includes("no longer available")) {
+              throw availErr;
+            }
+          }
+        }
+      }
+
       const inquiryResponse = await createBookingInquiry({
         firstName: contactDetails.firstName,
         lastName: contactDetails.lastName,
@@ -87,18 +115,23 @@ export function PaymentDetailsPage() {
         currency: summaryCurrency || "USD",
       });
 
+      if (!inquiryResponse.reference || !inquiryResponse.id) {
+        throw new Error("Booking inquiry submission failed: missing confirmation reference from server.");
+      }
+
       setBookingConfirmation({
-        reference: inquiryResponse.reference || `TRT-${Math.floor(100000 + Math.random() * 900000)}`,
+        reference: inquiryResponse.reference,
         createdAt: inquiryResponse.createdAt || new Date().toISOString(),
         items: cartItems.map((item) => ({
-          bookingId: inquiryResponse.id || `bkg_${Date.now()}`,
+          bookingId: inquiryResponse.id,
           listingId: item.listingId,
           title: item.title,
           status: "pending_payment" as any,
-          totalPriceMinor: Math.round(item.price * item.travelCount * 100),
+          totalPriceMinor: Math.round(calculateCartItemTotal(item as any) * 100),
           travelDate: item.travelDate,
         })),
       });
+
 
       clearCart();
       sessionStorage.removeItem("bookingContactDetails");

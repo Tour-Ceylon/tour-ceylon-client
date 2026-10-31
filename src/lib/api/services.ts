@@ -17,15 +17,12 @@ import type {
   ListingsPaginatedResponse,
   PackageResponse,
   ReviewMetricResponse,
-  SendVerificationRequest,
   StayPropertyResponse,
   TransportLocationSuggestion,
   TransportBookingRequest,
   TransportBookingResponse,
   TransportQuoteRequest,
   TransportQuoteResponse,
-  VerifyCodeRequest,
-  VerifyUsernameRequest,
 } from "@/lib/api/types";
 
 export async function searchListings(
@@ -436,34 +433,6 @@ export async function getClientTourPackageBySlug(
   slug: string
 ): Promise<any> {
   return await getClientPackageById(slug);
-}
-
-// Manual Auth Services
-export async function verifyUsername(
-  payload: VerifyUsernameRequest
-): Promise<AuthResponse> {
-  return apiRequest<AuthResponse>("/auth/verify-username/", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-}
-
-export async function sendVerificationCode(
-  payload: SendVerificationRequest
-): Promise<AuthResponse> {
-  return apiRequest<AuthResponse>("/auth/send-verification/", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-}
-
-export async function verifyCode(
-  payload: VerifyCodeRequest
-): Promise<AuthResponse> {
-  return apiRequest<AuthResponse>("/auth/verify-code/", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
 }
 
 // Client Notification Services

@@ -1139,7 +1139,7 @@ export function formatCurrencyUSD(amount: number) {
   }).format(amount / LKR_TO_USD_RATE);
 }
 
-export function formatCurrency(value: number, currency: CurrencyCode): string {
+export function formatCurrency(value: number, currency: CurrencyCode | string = "USD"): string {
   const normalized = Number.isInteger(value) ? value.toString() : value.toFixed(2);
   if (currency === "USD") return `$${normalized}`;
   return `${currency} ${normalized}`;
