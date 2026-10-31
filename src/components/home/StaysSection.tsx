@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { searchListings } from "@/lib/api/services";
+import { useReadySignal } from "@/context/SplashContext";
 import {
   formatCurrency,
   normalizeListing,
@@ -98,6 +99,7 @@ function toItem(stay: UiListing): StayShowcaseItem {
 export function StaysSection() {
   const [stays, setStays] = useState<UiListing[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const signalReady = useReadySignal("staysReady");
 
   useEffect(() => {
     async function fetchStays() {
@@ -115,11 +117,14 @@ export function StaysSection() {
         console.error("Failed to fetch stays:", error);
       } finally {
         setIsLoading(false);
+        /* In `finally`, so a FAILED fetch reports ready too - see the identical
+           note in PackagesSection. */
+        signalReady();
       }
     }
 
     fetchStays();
-  }, []);
+  }, [signalReady]);
 
   const items = useMemo(() => stays.map(toItem), [stays]);
 

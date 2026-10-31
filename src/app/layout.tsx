@@ -5,12 +5,45 @@ import { ClerkProvider } from "@clerk/nextjs";
 import { AuthSync } from "@/components/AuthSync";
 import { ApiTokenProvider } from "@/components/ApiTokenProvider";
 import { AuthModalProvider } from "@/components/auth/AuthModalProvider";
+import { SplashProvider } from "@/context/SplashContext";
+import { SplashScreen } from "@/components/SplashScreen";
+import { SplashReveal } from "@/components/SplashReveal";
+import { HERO_PRIMARY_IMAGE } from "@/components/home/heroImages";
 
 export const metadata: Metadata = {
   title: "Travel Ready Tours - Plan Sri Lanka with Confidence",
   description:
     "Build your perfect Sri Lanka trip in 3 simple steps. We'll match you with the best stays, experiences, and guides.",
 };
+
+/* Runs synchronously while <body> is still being parsed - i.e. before the
+   browser's first paint - and does two unrelated jobs that both have to happen
+   this early.
+
+   1. SCROLL. history.scrollRestoration = "manual" is the actual fix for landing
+      mid-page on a refresh. The homepage's pinned sections (SafariSequence,
+      StaysShowcase) size their wrappers in vh, so the document is already
+      thousands of pixels tall before any data arrives - which is precisely
+      what lets the browser restore a deep scroll offset. Then the section
+      loaders swap for real content, every height changes, and the restored
+      offset no longer points where the user was. Telling the browser to stop
+      restoring is the only reliable cure; doing it from a useEffect is too
+      late, because restoration happens before React runs.
+      Note the trade-off: the browser will no longer restore scroll on a
+      cross-document back/forward either. Next's App Router handles that itself
+      for in-app navigation, so what is given up is the native restore on a
+      hard back from an external page.
+
+   2. SPLASH. Reads sessionStorage and stamps data-trt-splash="show" on <html>
+      only on the first load of a session, so globals.css can decide pre-paint
+      whether the overlay is visible. sessionStorage, not localStorage: the flag
+      must die with the tab, so a fresh tab gets the splash again while
+      in-session navigation and refreshes do not. A throw (Safari private mode,
+      storage blocked) leaves the attribute unset, which fails safe - no splash
+      rather than a 2.9MB GIF on every page load. The scroll fix above is
+      deliberately OUTSIDE that try/catch and outside the flag check: a repeat
+      visitor who never sees the splash must still land at the top. */
+const BOOT = `(function(){try{if("scrollRestoration" in history){history.scrollRestoration="manual";}window.scrollTo(0,0);}catch(e){}try{var k="trt-splash-shown";if(!sessionStorage.getItem(k)){sessionStorage.setItem(k,"1");document.documentElement.setAttribute("data-trt-splash","show");}}catch(e){}})();`;
 
 export default function RootLayout({
   children,
@@ -19,19 +52,51 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" suppressHydrationWarning>
+      <head>
+        {/* 2.9MB of GIF: give it the earliest possible start so the overlay
+            never shows a blank frame over #091620. */}
+        <link
+          rel="preload"
+          as="image"
+          type="image/gif"
+          href="/images/splashscreen.gif"
+          fetchPriority="high"
+        />
+        {/* The hero's first photograph - the one thing behind the splash whose
+            absence would be visible the instant the overlay dissolves. The
+            splash also WAITS on this image (see ScrollHero's heroReady
+            signal), so preloading it shortens the hold as well as smoothing
+            the handoff. */}
+        <link
+          rel="preload"
+          as="image"
+          href={HERO_PRIMARY_IMAGE}
+          fetchPriority="high"
+        />
+      </head>
       <body>
-        <ClerkProvider
-          signInFallbackRedirectUrl="/"
-          signUpFallbackRedirectUrl="/"
-        >
-          <TripProvider>
-            <AuthModalProvider>
-              <ApiTokenProvider />
-              <AuthSync />
-              {children}
-            </AuthModalProvider>
-          </TripProvider>
-        </ClerkProvider>
+        <script dangerouslySetInnerHTML={{ __html: BOOT }} />
+        <SplashProvider>
+          {/* Mounted at the root, outside every other provider: it must paint
+              on whichever route the session happens to start on, and it must
+              not wait on Clerk/TripContext to resolve before covering the
+              screen. */}
+          <SplashScreen />
+          <SplashReveal>
+            <ClerkProvider
+              signInFallbackRedirectUrl="/"
+              signUpFallbackRedirectUrl="/"
+            >
+              <TripProvider>
+                <AuthModalProvider>
+                  <ApiTokenProvider />
+                  <AuthSync />
+                  {children}
+                </AuthModalProvider>
+              </TripProvider>
+            </ClerkProvider>
+          </SplashReveal>
+        </SplashProvider>
       </body>
     </html>
   );
