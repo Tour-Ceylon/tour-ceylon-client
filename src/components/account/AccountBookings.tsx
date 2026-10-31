@@ -15,7 +15,8 @@ import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/components/ui/utils";
-import { EmptyState, ErrorState, SkeletonList } from "@/components/states";
+import { EmptyState, ErrorState } from "@/components/states";
+import { AccountCardSkeletonList } from "@/components/account/AccountPageSkeleton";
 import { BookingStatusPill } from "@/components/account/BookingStatusPill";
 import { ApiError } from "@/lib/api/client";
 import { getMyBookings } from "@/lib/api/services";
@@ -46,7 +47,17 @@ function BookingCard({ booking }: { booking: BookingResponse }) {
   const panelId = `booking-detail-${booking.id}`;
 
   return (
-    <div className="bg-card rounded-2xl border border-border overflow-hidden transition-shadow hover:shadow-md">
+    <div
+      className={cn(
+        "group bg-card rounded-2xl border border-border overflow-hidden",
+        // Same lift-on-hover the package/stay cards use, at half the
+        // distance: this is a dense list, not a showcase grid.
+        "transition-[transform,box-shadow,border-color] duration-300 ease-out",
+        "hover:-translate-y-[3px] hover:shadow-xl hover:border-[color:var(--gold-deep)]/35",
+        "motion-reduce:transform-none motion-reduce:transition-none",
+        open && "shadow-xl border-[color:var(--gold-deep)]/35"
+      )}
+    >
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -58,7 +69,7 @@ function BookingCard({ booking }: { booking: BookingResponse }) {
           <div className="flex flex-wrap items-center gap-2.5 mb-3">
             <BookingStatusPill status={String(booking.status)} />
             {booking.booking_reference && (
-              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+              <span className="inline-flex items-center gap-1 rounded-full bg-muted/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground leading-none">
                 <Hash className="size-3" />
                 {booking.booking_reference}
               </span>
@@ -86,12 +97,18 @@ function BookingCard({ booking }: { booking: BookingResponse }) {
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
-          <span className="text-lg font-black text-foreground tabular-nums">
-            {formatBookingTotal(booking)}
-          </span>
+          <div className="text-right">
+            <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-0.5">
+              Total
+            </p>
+            <p className="text-xl font-bold text-primary tabular-nums leading-none">
+              {formatBookingTotal(booking)}
+            </p>
+          </div>
           <ChevronDown
             className={cn(
-              "size-5 text-muted-foreground transition-transform",
+              "size-5 text-muted-foreground transition-transform duration-300",
+              "group-hover:text-primary",
               open && "rotate-180"
             )}
           />
@@ -104,7 +121,7 @@ function BookingCard({ booking }: { booking: BookingResponse }) {
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: "auto" }}
           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-          className="border-t border-border bg-background/40 overflow-hidden"
+          className="border-t border-primary/10 bg-background/60 overflow-hidden"
         >
           <div className="p-5 sm:p-6 space-y-5">
             {items.map((item, index) => (
@@ -123,7 +140,7 @@ function BookingCard({ booking }: { booking: BookingResponse }) {
               </div>
             )}
 
-            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-border/60">
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-primary/10">
               <Detail label="Booked on" value={formatBookingDate(booking.booked_at ?? booking.created_at)} />
               <Detail label="Payment" value={String(booking.payment_method ?? "").replace(/_/g, " ")} />
               <Detail label="Payment status" value={String(booking.payment_status ?? "")} />
@@ -157,9 +174,9 @@ function BookingItemRow({
 }) {
   const date = formatBookingDate(item.travel_date);
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="flex flex-wrap items-start justify-between gap-3 [&:not(:first-child)]:pt-5 [&:not(:first-child)]:border-t [&:not(:first-child)]:border-primary/10">
       <div className="min-w-0">
-        <p className="text-sm font-bold text-foreground">
+        <p className="text-sm font-bold text-primary">
           Item {index + 1}
           {date && (
             <span className="font-normal text-muted-foreground"> · {date}</span>
@@ -184,7 +201,7 @@ function BookingItemRow({
 
       <Link
         href={`/detail/${item.listing_id}`}
-        className="text-xs font-bold uppercase tracking-widest text-primary hover:text-accent transition-colors shrink-0"
+        className="text-[11px] font-bold uppercase tracking-widest text-[color:var(--gold-deep-text)] hover:text-primary underline-offset-4 hover:underline transition-colors shrink-0 no-underline"
       >
         View listing
       </Link>
@@ -249,15 +266,16 @@ export function AccountBookings() {
     <section aria-labelledby="account-bookings-heading">
       <div className="flex flex-wrap items-end justify-between gap-3 mb-5">
         <div>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-[color:var(--gold-deep-text)] mb-1.5">
+            Your trips
+          </p>
           <h2
             id="account-bookings-heading"
-            className="text-2xl font-black tracking-tight text-foreground"
+            className="text-2xl sm:text-3xl font-black tracking-tight text-primary"
           >
             My bookings
           </h2>
-          <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mt-1 opacity-70">
-            Your trips, past and upcoming
-          </p>
+          <span className="mt-2 block h-px w-12 bg-[color:var(--gold-deep)]" />
         </div>
 
         {!isLoading && !error && counts.all > 0 && (
@@ -276,7 +294,7 @@ export function AccountBookings() {
         )}
       </div>
 
-      {isLoading && <SkeletonList rows={3} />}
+      {isLoading && <AccountCardSkeletonList rows={3} />}
 
       {!isLoading && error && (
         <ErrorState
@@ -306,8 +324,8 @@ export function AccountBookings() {
       {!isLoading && !error && counts.all > 0 && (
         <div className="space-y-4">
           {visible.length === 0 ? (
-            <p className="text-sm text-muted-foreground py-8 text-center">
-              Nothing in this group.
+            <p className="rounded-2xl border border-dashed border-border bg-card/60 py-10 text-center text-[11px] font-bold uppercase tracking-widest text-muted-foreground opacity-70">
+              Nothing in this group
             </p>
           ) : (
             visible.map((booking) => (

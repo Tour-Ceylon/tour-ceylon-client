@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { TripProvider } from "@/context/TripContext";
 import { ClerkProvider } from "@clerk/nextjs";
+import { clerkAppearance } from "@/lib/auth/clerkAppearance";
 import { AuthSync } from "@/components/AuthSync";
 import { ApiTokenProvider } from "@/components/ApiTokenProvider";
 import { AuthModalProvider } from "@/components/auth/AuthModalProvider";
@@ -20,7 +21,11 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <body>
+        {/* One appearance config for every Clerk surface - sign-in, sign-up,
+            the UserButton popover and the Manage account modal all inherit it.
+            See src/lib/auth/clerkAppearance.ts. */}
         <ClerkProvider
+          appearance={clerkAppearance}
           signInFallbackRedirectUrl="/"
           signUpFallbackRedirectUrl="/"
         >

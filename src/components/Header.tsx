@@ -4,14 +4,12 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
   Heart, Globe, DollarSign, User, Compass, LogOut,
-  Home, Navigation, Star, Car, X, Menu, ChevronDown, Briefcase, Package, Luggage
+  Home, Navigation, Star, Car, X, Menu, ChevronDown, Package, Luggage
 } from "lucide-react";
-import { useTrip } from "@/context/TripContext";
 import { useUser, UserButton, useClerk } from '@clerk/nextjs';
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ShortlistSheet } from "@/components/ShortlistSheet";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { motion } from "framer-motion";
 import { useNavbarMetrics } from "@/components/hero/HeroScrollContext";
@@ -25,7 +23,6 @@ const navItems = [
 ];
 
 function HeaderContent() {
-  const { shortlist, cart } = useTrip();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { isSignedIn, isLoaded } = useUser();
@@ -34,7 +31,6 @@ function HeaderContent() {
   const router = useRouter();
   const activeTab = searchParams.get("tab");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [shortlistOpen, setShortlistOpen] = useState(false);
 
   /* Shared with the hero pill — see HeroScrollContext. Never call useScroll here:
      a second observer would drift a frame behind the pill's dock offset.
@@ -119,34 +115,19 @@ function HeaderContent() {
               <ChevronDown className="w-3 h-3 opacity-60" />
             </button>
 
-            {/* Trip Planner link */}
+            {/* Saved — the signed-in user's wishlist, served by /saved.
+                No badge: the count would have to come from the wishlist API on
+                every page, and it is a different dataset from the local
+                shortlist this button used to open. */}
             <Link
-              href="/cart"
-              id="trip-planner-link"
+              href="/saved"
+              id="saved-link"
               className="nav-util-btn relative hidden sm:flex items-center gap-1.5 no-underline"
-            >
-              <Briefcase className="w-4 h-4" />
-              <span>Trip Planner</span>
-              {cart.length > 0 && (
-                <span className="nav-badge">{cart.length}</span>
-              )}
-            </Link>
-
-            {/* Shortlist / Wishlist */}
-            <button
-              id="shortlist-btn"
-              onClick={() => setShortlistOpen(true)}
-              className="nav-util-btn relative hidden sm:flex"
-              aria-label="Open shortlist"
+              aria-label="Saved items"
             >
               <Heart className="w-4 h-4" />
               <span className="hidden lg:inline">Saved</span>
-              {shortlist.length > 0 && (
-                <span className="nav-badge">{shortlist.length}</span>
-              )}
-            </button>
-
-            <ShortlistSheet open={shortlistOpen} onOpenChange={setShortlistOpen} />
+            </Link>
 
             {/* Notifications */}
             <NotificationBell />
@@ -194,17 +175,15 @@ function HeaderContent() {
                 </div>
               )}
 
+              {/* No per-surface `appearance` on the UserButton below, on
+                  purpose: the popover, its menu items and the avatar are all
+                  styled by the single config on <ClerkProvider>
+                  (src/lib/auth/clerkAppearance.ts). A local appearance prop
+                  would override it and let the two drift apart. Only the
+                  avatar size, which is specific to this header, stays local. */}
               {isLoaded && isSignedIn && (
                 <UserButton
-                  appearance={{
-                    elements: {
-                      avatarBox: "w-9 h-9 ring-2 ring-primary/20 border-2 border-white shadow-sm",
-                      userButtonPopoverCard: "border border-border rounded-xl shadow-lg bg-card",
-                      userButtonPopoverActionButton: "hover:bg-muted text-foreground",
-                      userButtonPopoverActionButtonText: "text-foreground",
-                      userButtonPopoverFooter: "hidden"
-                    }
-                  }}
+                  appearance={{ elements: { userButtonAvatarBox: "w-9 h-9" } }}
                 >
                   {/* Clerk's own "Manage account" covers credentials and
                       profile, so this is labelled for what is actually behind
@@ -278,34 +257,15 @@ function HeaderContent() {
               );
             })}
 
-            {/* Mobile Trip Planner */}
+            {/* Mobile Saved */}
             <Link
-              href="/cart"
+              href="/saved"
               onClick={() => setMobileMenuOpen(false)}
               className="flex items-center gap-3 px-4 py-3 rounded-lg no-underline text-muted-foreground hover:bg-primary/8 hover:text-primary transition-all"
             >
-              <Briefcase className="w-5 h-5" />
-              <span className="font-medium">Trip Planner</span>
-              {cart.length > 0 && (
-                <span className="ml-auto w-5 h-5 bg-primary text-white rounded-full flex items-center justify-center text-[10px] font-bold">
-                  {cart.length}
-                </span>
-              )}
-            </Link>
-
-            {/* Mobile Saved */}
-            <button
-              onClick={() => { setShortlistOpen(true); setMobileMenuOpen(false); }}
-              className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-muted-foreground hover:bg-primary/8 hover:text-primary transition-all"
-            >
               <Heart className="w-5 h-5" />
               <span className="font-medium">Saved</span>
-              {shortlist.length > 0 && (
-                <span className="ml-auto w-5 h-5 bg-primary text-white rounded-full flex items-center justify-center text-[10px] font-bold">
-                  {shortlist.length}
-                </span>
-              )}
-            </button>
+            </Link>
 
             {/* Mobile Auth */}
             {isLoaded && !isSignedIn && (

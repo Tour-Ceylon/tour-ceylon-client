@@ -6,7 +6,10 @@ import Link from "next/link";
 import { Heart, Loader2, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { EmptyState, ErrorState, SkeletonCardGrid } from "@/components/states";
+import { cn } from "@/components/ui/utils";
+import { EmptyState, ErrorState } from "@/components/states";
+import { AccountTileSkeletonGrid } from "@/components/account/AccountPageSkeleton";
+import { cardImageZoomClass } from "@/components/motion/Reveal";
 import { ApiError } from "@/lib/api/client";
 import { getWishlist, toggleWishlistItem } from "@/lib/api/services";
 import { packageToCardView } from "@/lib/mappers/packages";
@@ -190,19 +193,20 @@ export function AccountWishlist() {
 
   return (
     <section aria-labelledby="account-wishlist-heading">
-      <div className="mb-5">
+      <div className="mb-6">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-[color:var(--gold-deep-text)] mb-1.5">
+          Your wishlist
+        </p>
         <h2
           id="account-wishlist-heading"
-          className="text-2xl font-black tracking-tight text-foreground"
+          className="text-2xl sm:text-3xl font-black tracking-tight text-primary"
         >
           Saved items
         </h2>
-        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mt-1 opacity-70">
-          Packages and listings you have wishlisted
-        </p>
+        <span className="mt-2 block h-px w-12 bg-[color:var(--gold-deep)]" />
       </div>
 
-      {isLoading && <SkeletonCardGrid count={3} />}
+      {isLoading && <AccountTileSkeletonGrid count={3} />}
 
       {!isLoading && error && (
         <ErrorState
@@ -234,20 +238,27 @@ export function AccountWishlist() {
           {removeError && (
             <p
               role="alert"
-              className="mb-4 text-sm text-destructive bg-destructive/10 border border-destructive/30 rounded-xl px-4 py-3"
+              className="mb-5 rounded-2xl border border-destructive/30 bg-destructive/8 px-4 py-3 text-sm font-medium text-destructive"
             >
               {removeError}
             </p>
           )}
 
-          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 list-none p-0 m-0">
+          <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 list-none p-0 m-0">
             {items.map((item) => {
               const price = formatPrice(item.price, item.currency);
               const isRemoving = removingId === item.id;
               return (
                 <li
                   key={`${item.itemType}-${item.id}`}
-                  className="bg-card rounded-2xl border border-border overflow-hidden group"
+                  className={cn(
+                    "group bg-card rounded-2xl border border-border overflow-hidden",
+                    // Mirrors the package/stay card hover: lift, deepen the
+                    // shadow, warm the border.
+                    "transition-[transform,box-shadow,border-color] duration-300 ease-out",
+                    "hover:-translate-y-[3px] hover:shadow-xl hover:border-[color:var(--gold-deep)]/35",
+                    "motion-reduce:transform-none motion-reduce:transition-none"
+                  )}
                 >
                   <Link href={item.href} className="block no-underline">
                     <div className="relative aspect-[4/3] overflow-hidden bg-muted">
@@ -256,30 +267,35 @@ export function AccountWishlist() {
                         alt={item.name}
                         fill
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                        className={cn("object-cover", cardImageZoomClass)}
                         unoptimized
                       />
                     </div>
-                    <div className="p-4">
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-1 opacity-70">
+                    <div className="p-5">
+                      <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-1.5">
                         {item.subtitle}
                       </p>
-                      <p className="font-black text-foreground leading-snug line-clamp-2">
+                      <h3 className="text-primary text-lg font-bold leading-tight line-clamp-2">
                         {item.name}
-                      </p>
+                      </h3>
                       {price && (
-                        <p className="mt-2 text-sm font-bold text-primary tabular-nums">
-                          From {price}
-                        </p>
+                        <div className="mt-4 pt-3 border-t border-primary/10">
+                          <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-0.5">
+                            From
+                          </p>
+                          <p className="text-xl font-bold text-primary tabular-nums leading-none">
+                            {price}
+                          </p>
+                        </div>
                       )}
                     </div>
                   </Link>
 
-                  <div className="px-4 pb-4">
+                  <div className="px-5 pb-5">
                     <Button
                       variant="outline"
                       size="sm"
-                      className="w-full"
+                      className="w-full border-border text-muted-foreground hover:text-destructive hover:border-destructive/40 hover:bg-destructive/5 hover:translate-y-0 font-bold uppercase tracking-widest text-[10px]"
                       onClick={() => void remove(item)}
                       disabled={isRemoving}
                       aria-label={`Remove ${item.name} from saved items`}
