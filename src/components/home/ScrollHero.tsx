@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { HERO_IMAGES } from "@/components/home/heroImages";
+import { useReadySignal } from "@/context/SplashContext";
 import {
   motion,
   useTransform,
@@ -40,13 +42,6 @@ import { format, isValid, parse } from "date-fns";
 const HERO_PILL_TOP_AT_REST =
   "calc(var(--navbar-top-expanded) + var(--navbar-cat-expanded) + var(--hero-image-height))";
 
-// Reuse images that look like packages (safari, beach, etc.)
-const FALLBACK_IMAGES = [
-  "https://res.cloudinary.com/dzpcned7u/image/upload/v1784113538/wilpattu_sj3dj5.jpg",
-  "https://res.cloudinary.com/dzpcned7u/image/upload/v1784135081/Tangalle_m2trtv.jpg",
-  "https://res.cloudinary.com/dzpcned7u/image/upload/v1784139061/Hill_Country_ladg1f.jpg",
-  "https://res.cloudinary.com/dzpcned7u/image/upload/v1784007943/WELIGAMA_BAY_frf70p.jpg",
-];
 
 /**
  * Hero scrim strength: the composited alpha at the BOTTOM-LEFT corner of the
@@ -107,8 +102,33 @@ const HERO_TEXT_SHADOW =
  */
 const HERO_GOLD = "#E6C877";
 
-function HeroCarousel({ images }: { images: string[] }) {
+function HeroCarousel({
+  images,
+  onReady,
+}: {
+  images: readonly string[];
+  onReady?: () => void;
+}) {
   const [index, setIndex] = useState(0);
+
+  /* The splash screen waits on this image, so "loaded" has to be detected in
+     all three ways it can happen:
+       - onLoad, the normal case;
+       - a `complete` check in the ref callback, because the <link rel="preload">
+         in the root layout means the image can already be decoded by the time
+         React attaches onLoad, and that event then never fires at all;
+       - onError, so a dead CDN costs the splash its 700ms handoff rather than
+         the full 7s timeout cap.
+     Only the FIRST slide reports; by the time the carousel rotates, the splash
+     is long gone. */
+  const reportFirst = index === 0 ? onReady : undefined;
+
+  const checkComplete = useCallback(
+    (el: HTMLImageElement | null) => {
+      if (el?.complete) reportFirst?.();
+    },
+    [reportFirst]
+  );
 
   useEffect(() => {
     if (images.length < 2) return;
@@ -127,6 +147,9 @@ function HeroCarousel({ images }: { images: string[] }) {
       <AnimatePresence mode="sync">
         <motion.img
           key={index}
+          ref={checkComplete}
+          onLoad={reportFirst}
+          onError={reportFirst}
           src={images[index]}
           alt="Sri Lanka destination"
           className="absolute inset-0 w-full h-full object-cover"
@@ -519,6 +542,11 @@ export function ScrollHero() {
      collapse here instead of the plain-scroll fallback used on other pages. */
   useEffect(() => registerHero(), [registerHero]);
 
+  /* Reports the "heroReady" key the homepage declared, once the first hero
+     photograph is actually on screen. Passed down to HeroCarousel, which owns
+     the <img> and therefore the only honest signal. */
+  const signalHeroReady = useReadySignal("heroReady");
+
   /* The search pill's behaviour. Entirely independent of the motion values
      below — see useHeroSearch. */
   const search = useHeroSearch();
@@ -841,7 +869,7 @@ export function ScrollHero() {
             scaleX: atRest(imageScaleX, 1),
           }}
         >
-          <HeroCarousel images={FALLBACK_IMAGES} />
+          <HeroCarousel images={HERO_IMAGES} onReady={signalHeroReady} />
 
           {/* Fading overlay content inside the image */}
           <motion.div

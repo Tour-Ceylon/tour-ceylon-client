@@ -934,3 +934,84 @@ button:focus-visible svg {
     display: none;
   }
 }
+
+/* ── Splash screen ──────────────────────────────────────────────────
+   The overlay (src/components/SplashScreen.tsx) is in the SSR'd HTML so that
+   #091620 is the first thing painted, with no frame of the page showing
+   through first. Visibility is gated here instead of in React: the blocking
+   inline script at the top of <body> stamps data-trt-splash="show" on <html>
+   only on the first load of a session, and this stylesheet is render-blocking,
+   so on every other load the overlay is display:none before the first paint.
+   Gating in CSS (not in a useEffect) is what makes "no flash" and "no
+   hydration mismatch" true at the same time. */
+html:not([data-trt-splash="show"]) #trt-splash {
+  display: none;
+}
+
+/* Small, per the brief. Native ratio is 800x1422, and height:auto keeps it —
+   the GIF is never stretched. 180px -> 320px tall on mobile,
+   240px -> 427px tall from the md breakpoint up. */
+#trt-splash-img {
+  width: 180px;
+  height: auto;
+  max-width: 60vw;
+  max-height: 80vh;
+  object-fit: contain;
+}
+
+@media (min-width: 768px) {
+  #trt-splash-img {
+    width: 240px;
+  }
+}
+
+/* ── The handoff ────────────────────────────────────────────────────
+   The overlay does not just switch off, and the page underneath does not just
+   appear: they cross-fade through each other over one shared 700ms window.
+
+   #trt-splash goes opacity 1 -> 0 and scale 1 -> 1.04 (the inline style in
+   SplashScreen, so the duration can follow the reduced-motion decision the
+   provider already made) — it dissolves outward instead of vanishing.
+
+   #trt-reveal — the wrapper around the entire app — travels the other way over
+   the same window. Its START state lives HERE rather than in React, keyed on
+   data-trt-splash="show", and that is the whole trick: on a load where the
+   splash is not showing, the attribute is absent, this rule never applies, and
+   the page paints at full opacity on its first frame. Driving the start state
+   from React state would dim every repeat visit for one frame. */
+html[data-trt-splash="show"] #trt-reveal {
+  opacity: 0.85;
+  transform: translateY(8px);
+  will-change: opacity, transform;
+}
+
+html[data-trt-splash="show"] #trt-reveal.trt-revealing {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Both of the above stop applying the moment the attribute flips to "done",
+   which is also the moment the animations land on these same values — so the
+   transform (and with it the containing block it creates for the sticky navbar
+   and the pinned sections) is GONE in steady state, not merely zeroed. */
+
+/* REDUCED MOTION: cross-fade only. No scale on the way out, no y-move on the
+   way in, and ~200ms instead of 700. The GIF's own animation is not ours to
+   stop, but every transition around it is. */
+@media (prefers-reduced-motion: reduce) {
+  #trt-splash.trt-splash-revealing {
+    transform: none !important;
+  }
+
+  html[data-trt-splash="show"] #trt-reveal {
+    transform: none;
+  }
+
+  html[data-trt-splash="show"] #trt-reveal.trt-revealing {
+    transform: none;
+    transition: opacity 200ms ease-out;
+  }
+}
