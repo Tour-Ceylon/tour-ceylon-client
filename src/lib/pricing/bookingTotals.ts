@@ -82,7 +82,28 @@ export function cartItemNights(item: unknown): number {
 }
 
 /**
- * What one cart line costs before tax: its stored price times its nights.
+ * How many people a tour, safari or experience line is priced for.
+ *
+ * Those prices are PER PERSON, so the line costs `price x travelers`. Stay
+ * lines return 1: their `price` already covers every room (see below) and their
+ * `travelCount` is the room count, not a headcount. The server prices the same
+ * way (`_validate_pricing` and the payment pricing), so the two cannot drift.
+ */
+export function cartItemQuantity(item: unknown): number {
+  const line = item as {
+    checkInDate?: string | null;
+    checkOutDate?: string | null;
+    selectedRooms?: unknown[] | null;
+    travelCount?: number;
+  } | null;
+  if (line?.checkInDate || line?.checkOutDate || (line?.selectedRooms?.length ?? 0) > 0) return 1;
+  const count = Math.floor(Number(line?.travelCount));
+  return Number.isFinite(count) && count >= 1 ? count : 1;
+}
+
+/**
+ * What one cart line costs before tax: its stored price times its nights
+ * times, for tours, safaris and experiences, the number of travelers.
  *
  * `price` on a stay line is the per-night room subtotal — `unit price x rooms`,
  * summed over the rooms the guest chose. It is NOT multiplied by `travelCount`:
@@ -92,7 +113,7 @@ export function cartItemDisplayTotal(item: unknown): number {
   const line = item as { price?: number } | null;
   const price = Number(line?.price);
   if (!Number.isFinite(price)) return 0;
-  return roundMoney(price * cartItemNights(item));
+  return roundMoney(price * cartItemNights(item) * cartItemQuantity(item));
 }
 
 export interface BookingDisplayTotals {

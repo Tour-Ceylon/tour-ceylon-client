@@ -8,7 +8,7 @@ import { Stepper } from "@/components/Stepper";
 import { ArrowRight, ArrowLeft, ShieldCheck, Sparkles } from "lucide-react";
 import { createBookingInquiry, getListingAvailability } from "@/lib/api/services";
 import { formatCurrency } from "@/lib/mappers/listings";
-import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal } from "@/lib/pricing/bookingTotals";
+import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal, cartItemQuantity } from "@/lib/pricing/bookingTotals";
 import type { BookingInquiryResponse } from "@/lib/api/types";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
@@ -44,7 +44,8 @@ export function CheckoutPage() {
      notes handed over with this change. */
   const { hasMixedCurrencies, summaryCurrency, subtotal, taxes, total } =
     cartDisplayTotals(cart);
-  const payloadSubtotal = cart.reduce((sum, item) => sum + item.price, 0);
+  // Tours, safaris and experiences are priced per person; a stay's price already covers its rooms (per night).
+  const payloadSubtotal = cart.reduce((sum, item) => sum + item.price * cartItemQuantity(item), 0);
   const payloadTotal = payloadSubtotal + Math.round(payloadSubtotal * 0.12);
 
   const initialTravelers = useMemo(() => {
@@ -170,7 +171,10 @@ export function CheckoutPage() {
           travelDate: rawDate,
           travelDateEnd: endDate,
           travelDateRaw: rawDate,
-          travelCount: item.travelCount || travelers || 1,
+          // Stays send their room count; everything else sends the headcount it is priced for.
+          travelCount: (item as any).selectedRooms?.length || (item as any).checkInDate
+            ? item.travelCount || travelers || 1
+            : cartItemQuantity(item),
           price: item.price,
           baseCurrency: item.baseCurrency,
           selectedRooms: (item as any).selectedRooms,

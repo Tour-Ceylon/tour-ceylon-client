@@ -9,7 +9,7 @@ import { ArrowLeft, ShieldCheck, Loader2, CheckCircle, CreditCard, Clock } from 
 import { createBookingInquiry, createPaymentCheckout, getListingAvailability } from "@/lib/api/services";
 import { ONLINE_PAYMENTS_ENABLED, redirectToGateway, savePendingPayment } from "@/lib/payments";
 import { formatCurrency } from "@/lib/mappers/listings";
-import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal } from "@/lib/pricing/bookingTotals";
+import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal, cartItemQuantity } from "@/lib/pricing/bookingTotals";
 import { format } from "date-fns";
 
 /* Stay lines store their date as "check-in to check-out"; new Date() on that is
@@ -26,7 +26,7 @@ export function PaymentDetailsPage() {
   const searchParams = useSearchParams();
   const typeParam = searchParams.get("type");
 
-  const { cart, dates, travelers, clearCart, setBookingConfirmation } = useTrip();
+  const { cart, dates, travelers, clearCart, removeFromCart, isHydrated, setBookingConfirmation } = useTrip();
 
   const [contactDetails, setContactDetails] = useState<any>(null);
   const [paymentMethod, setPaymentMethod] = useState<"pay_at_property" | "bank_transfer" | "online">(
@@ -64,8 +64,14 @@ export function PaymentDetailsPage() {
      notes handed over with this change. */
   const { hasMixedCurrencies, summaryCurrency, subtotal, taxes, total } =
     cartDisplayTotals(cart);
-  const payloadSubtotal = cart.reduce((sum, item) => sum + item.price, 0);
+  // Tours, safaris and experiences are priced per person; a stay's price already covers its rooms (per night).
+  const payloadSubtotal = cart.reduce((sum, item) => sum + item.price * cartItemQuantity(item), 0);
   const payloadTotal = payloadSubtotal + Math.round(payloadSubtotal * 0.12);
+
+  // Removing the last item leaves nothing to book, so go back to the cart.
+  useEffect(() => {
+    if (isHydrated && cart.length === 0 && !createdInquiry.current) router.replace("/cart");
+  }, [isHydrated, cart.length, router]);
 
   const handleSubmit = async () => {
     if (!contactDetails) return;
@@ -90,7 +96,10 @@ export function PaymentDetailsPage() {
           travelDate: rawDate,
           travelDateEnd: endDate,
           travelDateRaw: rawDate,
-          travelCount: item.travelCount || travelers || 1,
+          // Stays send their room count; everything else sends the headcount it is priced for.
+          travelCount: (item as any).selectedRooms?.length || (item as any).checkInDate
+            ? item.travelCount || travelers || 1
+            : cartItemQuantity(item),
           price: item.price,
           baseCurrency: item.baseCurrency,
           selectedRooms: (item as any).selectedRooms,
@@ -255,15 +264,35 @@ export function PaymentDetailsPage() {
       <div className="bg-muted/50 rounded-2xl p-6 border border-border">
         <h3 className="font-black text-lg text-slate-900 mb-4 tracking-tight">Booking Summary</h3>
         <div className="space-y-4 text-sm font-medium text-slate-600">
-          {cart.map((item) => (
-             <div key={item.id} className="flex justify-between border-b border-border/50 pb-3 last:border-0 last:pb-0">
-                <div className="pr-4">
+          {cart.map((item) => {
+            const quantity = cartItemQuantity(item);
+            return (
+              <div key={item.id} className="flex justify-between gap-3 border-b border-border/50 pb-3 last:border-0 last:pb-0">
+                <div className="pr-2 min-w-0">
                   <div className="line-clamp-2 font-bold text-slate-800">{item.title}</div>
                   {renderCartItemDetails(item, typeParam || item.type || "unknown")}
+                  {quantity > 1 && (
+                    <div className="text-xs text-slate-500 mt-1">
+                      {formatCurrency(item.price, item.baseCurrency)} x {quantity} travelers
+                    </div>
+                  )}
                 </div>
-                <span className="text-slate-900 font-bold shrink-0">{formatCurrency(item.price, item.baseCurrency)}</span>
-             </div>
-          ))}
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span className="text-slate-900 font-bold">{formatCurrency(cartItemDisplayTotal(item), item.baseCurrency)}</span>
+                  <button
+                    type="button"
+                    onClick={() => removeFromCart(item.id)}
+                    disabled={isSubmitting || Boolean(createdInquiry.current)}
+                    aria-label={`Remove ${item.title} from your booking`}
+                    title={createdInquiry.current ? "Your request has been sent, so items can no longer be removed" : "Remove this item"}
+                    className="text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-slate-400"
+                  >
+                    Remove
+                  </button>
+                </div>
+              </div>
+            );
+          })}
           <div className="border-t border-border pt-4 space-y-2">
             <div className="flex justify-between">
               <span>Subtotal</span>
