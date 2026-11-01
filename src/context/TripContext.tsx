@@ -97,6 +97,27 @@ export function TripProvider({ children }: { children: ReactNode }) {
   const [bookingConfirmation, setBookingConfirmation] =
     useState<BookingConfirmationState | null>(null);
 
+  /* Kept in sessionStorage so the confirmation survives the round trip to the
+     payment page, which reloads the app. */
+  React.useEffect(() => {
+    try {
+      const stored = sessionStorage.getItem("bookingConfirmation");
+      if (stored) setBookingConfirmation(JSON.parse(stored));
+    } catch {
+      /* storage can be unavailable; the confirmation then only lives in memory */
+    }
+  }, []);
+
+  React.useEffect(() => {
+    try {
+      if (bookingConfirmation) {
+        sessionStorage.setItem("bookingConfirmation", JSON.stringify(bookingConfirmation));
+      }
+    } catch {
+      /* nothing to persist to */
+    }
+  }, [bookingConfirmation]);
+
   const toggleInterest = (interest: string) => {
     setInterests((prev) =>
       prev.includes(interest) ? prev.filter((i) => i !== interest) : [...prev, interest]

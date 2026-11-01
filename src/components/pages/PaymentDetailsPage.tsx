@@ -1,15 +1,25 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { FormAlert } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
 import { ArrowLeft, ShieldCheck, Loader2, CheckCircle, CreditCard, Clock } from "lucide-react";
-import { createBookingInquiry, getListingAvailability } from "@/lib/api/services";
+import { createBookingInquiry, createPaymentCheckout, getListingAvailability } from "@/lib/api/services";
+import { ONLINE_PAYMENTS_ENABLED, redirectToGateway, savePendingPayment } from "@/lib/payments";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal } from "@/lib/pricing/bookingTotals";
 import { format } from "date-fns";
+
+/* Stay lines store their date as "check-in to check-out"; new Date() on that is
+   Invalid Date and date-fns throws, which used to blank this whole page. Show
+   the first date, or TBD if it cannot be read. */
+function formatCartDate(value: string | undefined, pattern: string): string {
+  const first = (value || "").split(" to ")[0].trim();
+  const parsed = new Date(first);
+  return first && !Number.isNaN(parsed.getTime()) ? format(parsed, pattern) : "TBD";
+}
 
 export function PaymentDetailsPage() {
   const router = useRouter();
@@ -19,7 +29,12 @@ export function PaymentDetailsPage() {
   const { cart, dates, travelers, clearCart, setBookingConfirmation } = useTrip();
 
   const [contactDetails, setContactDetails] = useState<any>(null);
-  const [paymentMethod, setPaymentMethod] = useState<"pay_at_property" | "bank_transfer">("pay_at_property");
+  const [paymentMethod, setPaymentMethod] = useState<"pay_at_property" | "bank_transfer" | "online">(
+    ONLINE_PAYMENTS_ENABLED ? "online" : "pay_at_property"
+  );
+  // Set once the server has the booking request, so retrying a failed payment never creates a second one.
+  const createdInquiry = useRef<{ id: string; reference: string; createdAt?: string } | null>(null);
+  const payingOnline = ONLINE_PAYMENTS_ENABLED && paymentMethod === "online";
   const [isLoaded, setIsLoaded] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -83,7 +98,7 @@ export function PaymentDetailsPage() {
       });
 
       // Pre-submit availability verification
-      for (const item of cartItems) {
+      for (const item of createdInquiry.current ? [] : cartItems) {
         if (item.listingId && item.travelDate) {
           try {
             let startDateStr = item.travelDate.split("T")[0];
@@ -111,7 +126,9 @@ export function PaymentDetailsPage() {
         }
       }
 
-      const inquiryResponse = await createBookingInquiry({
+      const inquiryResponse = createdInquiry.current
+        ? { id: createdInquiry.current.id, reference: createdInquiry.current.reference, createdAt: createdInquiry.current.createdAt }
+        : await createBookingInquiry({
         firstName: contactDetails.firstName,
         lastName: contactDetails.lastName,
         email: contactDetails.email,
@@ -129,6 +146,11 @@ export function PaymentDetailsPage() {
       if (!inquiryResponse.reference || !inquiryResponse.id) {
         throw new Error("Booking inquiry submission failed: missing confirmation reference from server.");
       }
+      createdInquiry.current = {
+        id: inquiryResponse.id,
+        reference: inquiryResponse.reference,
+        createdAt: inquiryResponse.createdAt,
+      };
 
       setBookingConfirmation({
         reference: inquiryResponse.reference || `TRT-${Math.floor(100000 + Math.random() * 900000)}`,
@@ -148,6 +170,39 @@ export function PaymentDetailsPage() {
           travelDate: item.travelDate,
         })),
       });
+
+      if (payingOnline) {
+        try {
+          const checkout = await createPaymentCheckout({
+            target_type: "booking_inquiry",
+            target_id: inquiryResponse.id,
+            booking_reference: inquiryResponse.reference,
+            customer_email: contactDetails.email,
+            expected_amount: hasMixedCurrencies ? undefined : total,
+          });
+          savePendingPayment({
+            paymentId: checkout.payment_id,
+            reference: inquiryResponse.reference,
+            email: contactDetails.email,
+            amount: Number(checkout.amount),
+            currency: checkout.currency,
+          });
+          clearCart();
+          sessionStorage.removeItem("bookingContactDetails");
+          redirectToGateway(checkout.url, checkout.method, checkout.fields);
+          return; // the browser leaves for the payment page
+        } catch (paymentError) {
+          // The request is saved already; keep the cart so the customer can retry the payment.
+          console.error("Could not start online payment", paymentError);
+          const reason =
+            paymentError instanceof Error && paymentError.message ? ` ${paymentError.message}` : "";
+          setSubmitError(
+            `Your booking request ${inquiryResponse.reference} is saved, but we couldn't start the payment.${reason} ` +
+              `Press the button to try again, or choose another payment method and we will contact you.`
+          );
+          return;
+        }
+      }
 
       clearCart();
       sessionStorage.removeItem("bookingContactDetails");
@@ -181,14 +236,14 @@ export function PaymentDetailsPage() {
         case "stay":
           return (
             <div className="text-xs text-slate-500 mt-1">
-              Stay • {travelers || 1} Guests • Check-in: {item.travelDate ? format(new Date(item.travelDate), "MMM d") : "TBD"}
+              Stay • {travelers || 1} Guests • Check-in: {item.travelDate ? formatCartDate(item.travelDate, "MMM d") : "TBD"}
             </div>
           );
         case "safari":
         case "experience":
           return (
             <div className="text-xs text-slate-500 mt-1">
-              {type === "safari" ? "Safari" : "Experience"} • {travelers || 1} Guests • Date: {item.travelDate ? format(new Date(item.travelDate), "MMM d, h:mm a") : "TBD"}
+              {type === "safari" ? "Safari" : "Experience"} • {travelers || 1} Guests • Date: {item.travelDate ? formatCartDate(item.travelDate, "MMM d, h:mm a") : "TBD"}
             </div>
           );
         default:
@@ -240,7 +295,9 @@ export function PaymentDetailsPage() {
         <div className="lg:col-span-2 space-y-8">
           <div>
             <h1 className="text-3xl font-black text-slate-900 tracking-tight">Review & Payment</h1>
-            <p className="text-slate-500 font-medium mt-2">Verify your details and complete the booking request.</p>
+            <p className="text-slate-500 font-medium mt-2">
+              {payingOnline ? "Verify your details, then continue to our secure payment page." : "Verify your details and complete the booking request."}
+            </p>
           </div>
 
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 md:p-8 space-y-8">
@@ -280,7 +337,26 @@ export function PaymentDetailsPage() {
             <div>
               <h3 className="text-lg font-black text-slate-900 tracking-tight mb-4">Payment Method Selection</h3>
               
-              <div className="grid sm:grid-cols-2 gap-4 mb-4">
+              <div className={`grid gap-4 mb-4 ${ONLINE_PAYMENTS_ENABLED ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+                {ONLINE_PAYMENTS_ENABLED && (
+                  <button
+                    type="button"
+                    onClick={() => setPaymentMethod("online")}
+                    className={`p-4 rounded-2xl border-2 text-left transition-all ${
+                      paymentMethod === "online"
+                        ? "border-[#051f36] bg-[#051f36]/[0.02]"
+                        : "border-slate-200 hover:border-slate-300"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="font-bold text-slate-900 text-sm">Pay Online Now</span>
+                      <span className={`w-4 h-4 rounded-full border-2 ${
+                        paymentMethod === "online" ? "border-[#051f36] bg-[#051f36]" : "border-slate-300"
+                      }`} />
+                    </div>
+                    <p className="text-xs text-slate-500 font-medium">Secure card payment on PayHere. We never see your card details.</p>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setPaymentMethod("pay_at_property")}
@@ -334,9 +410,9 @@ export function PaymentDetailsPage() {
                   className="flex-1 h-14 bg-[#051f36] hover:bg-[#0a2e4c] disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed rounded-xl flex items-center justify-center gap-2 font-black text-xs uppercase tracking-widest text-white shadow-xl shadow-[#051f36]/20 transition-all group"
                 >
                   {isSubmitting ? (
-                    <><Loader2 className="w-4 h-4 animate-spin" /> Processing...</>
+                    <><Loader2 className="w-4 h-4 animate-spin" /> {payingOnline ? "Preparing Payment..." : "Processing..."}</>
                   ) : (
-                    <><CheckCircle className="w-4 h-4 group-hover:scale-110 transition-transform" /> Confirm Booking Request</>
+                    <><CheckCircle className="w-4 h-4 group-hover:scale-110 transition-transform" /> {payingOnline ? "Continue to Payment" : "Confirm Booking Request"}</>
                   )}
                 </button>
             </div>
