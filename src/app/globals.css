@@ -399,6 +399,13 @@
 }
 
 @theme inline {
+  --color-gold: var(--gold);
+  --color-gold-deep: var(--gold-deep);
+  --color-gold-deep-text: var(--gold-deep-text);
+  --color-navy-dark: var(--navy-dark);
+  --color-navy-medium: var(--navy-medium);
+  --color-cream: var(--cream);
+  --color-forest-green: var(--forest-green);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);

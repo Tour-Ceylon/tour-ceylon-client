@@ -131,9 +131,9 @@ function SignUpContent() {
   // Suppress rendering while navigating away
   if (isLoaded && isSignedIn) {
     return (
-      <div className="min-h-screen bg-slate-100 flex items-center justify-center">
+      <div className="min-h-screen bg-background flex items-center justify-center">
         <div className="text-center">
-          <p className="text-slate-600">Redirecting...</p>
+          <p className="text-muted-foreground">Redirecting...</p>
         </div>
       </div>
     );
@@ -339,13 +339,13 @@ function SignUpContent() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div className="min-h-screen bg-background">
       <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col lg:flex-row">
         <section className="flex w-full items-center px-6 py-10 sm:px-10 lg:w-1/2 lg:px-12">
           <div className="w-full max-w-md">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-700">Travel Ready Tours</p>
-            <h1 className="mt-3 text-3xl font-semibold leading-tight text-slate-900 sm:text-4xl">Create Your Account</h1>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--gold-deep-text)]">Travel Ready Tours</p>
+            <h1 className="mt-3 text-3xl font-semibold leading-tight text-foreground sm:text-4xl">Create Your Account</h1>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
               Start planning your Sri Lanka getaway with personalized tours, trusted stays, and seamless travel support.
             </p>
 
@@ -355,7 +355,7 @@ function SignUpContent() {
                 type="button"
                 onClick={handleGoogleSignUp}
                 disabled={isGoogleLoading || isSubmitting || !isLoaded}
-                className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-input bg-white px-4 text-sm font-semibold text-foreground transition hover:bg-primary/5 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground/60"
               >
                 {isGoogleLoading ? (
                   "Redirecting to Google..."
@@ -387,10 +387,10 @@ function SignUpContent() {
               {/* Divider */}
               <div className="relative">
                 <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-300" />
+                  <div className="w-full border-t border-input" />
                 </div>
                 <div className="relative flex justify-center text-sm">
-                  <span className="bg-slate-100 px-3 text-slate-500">or</span>
+                  <span className="bg-background px-3 text-muted-foreground">or</span>
                 </div>
               </div>
             </div>
@@ -398,7 +398,7 @@ function SignUpContent() {
             <form onSubmit={handleSubmit} className="space-y-5">
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="space-y-2">
-                  <label htmlFor="firstName" className="text-sm font-medium text-slate-700">
+                  <label htmlFor="firstName" className="text-sm font-medium text-foreground">
                     First name
                   </label>
                   <input
@@ -409,14 +409,14 @@ function SignUpContent() {
                     required
                     value={firstName}
                     onChange={(event) => setFirstName(event.target.value)}
-                    className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-900 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-200"
+                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                     placeholder="First name"
                     disabled={isSubmitting}
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <label htmlFor="lastName" className="text-sm font-medium text-slate-700">
+                  <label htmlFor="lastName" className="text-sm font-medium text-foreground">
                     Last name
                   </label>
                   <input
@@ -426,7 +426,7 @@ function SignUpContent() {
                     autoComplete="family-name"
                     value={lastName}
                     onChange={(event) => setLastName(event.target.value)}
-                    className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-900 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-200"
+                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                     placeholder="Last name"
                     disabled={isSubmitting}
                   />
@@ -434,7 +434,7 @@ function SignUpContent() {
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="email" className="text-sm font-medium text-slate-700">
+                <label htmlFor="email" className="text-sm font-medium text-foreground">
                   Email address
                 </label>
                 <input
@@ -446,14 +446,14 @@ function SignUpContent() {
                   required
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-900 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-200"
+                  className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                   placeholder="you@example.com"
                   disabled={isSubmitting}
                 />
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="password" className="text-sm font-medium text-slate-700">
+                <label htmlFor="password" className="text-sm font-medium text-foreground">
                   Password
                 </label>
                 <input
@@ -465,14 +465,14 @@ function SignUpContent() {
                   required
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-900 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-200"
+                  className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                   placeholder="Create a password"
                   disabled={isSubmitting}
                 />
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="confirmPassword" className="text-sm font-medium text-slate-700">
+                <label htmlFor="confirmPassword" className="text-sm font-medium text-foreground">
                   Confirm password
                 </label>
                 <input
@@ -484,7 +484,7 @@ function SignUpContent() {
                   required
                   value={confirmPassword}
                   onChange={(event) => setConfirmPassword(event.target.value)}
-                  className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-900 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-200"
+                  className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                   placeholder="Re-enter your password"
                   disabled={isSubmitting}
                 />
@@ -499,41 +499,41 @@ function SignUpContent() {
               <button
                 type="submit"
                 disabled={isSubmitting || !isLoaded || !isCaptchaReady}
-                className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+                className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-white transition hover:bg-[color:var(--navy-medium)] disabled:cursor-not-allowed disabled:bg-muted-foreground/40"
               >
                 {isSubmitting ? "Creating account..." : "Create Account"}
               </button>
             </form>
 
-            <p className="mt-6 text-sm text-slate-600">
+            <p className="mt-6 text-sm text-muted-foreground">
               Already have an account?{" "}
-              <Link href="/sign-in" className="font-semibold text-cyan-700 hover:text-cyan-800">
+              <Link href="/sign-in" className="font-semibold text-[color:var(--gold-deep-text)] hover:text-primary">
                 Sign in here
               </Link>
             </p>
           </div>
         </section>
 
-        <aside className="relative hidden w-full overflow-hidden bg-slate-900 p-10 text-slate-100 lg:block lg:w-1/2">
-          <div className="absolute -left-20 top-10 h-72 w-72 rounded-full bg-cyan-500/20 blur-3xl" />
-          <div className="absolute -right-20 bottom-10 h-72 w-72 rounded-full bg-emerald-400/20 blur-3xl" />
+        <aside className="relative hidden w-full overflow-hidden bg-primary p-10 text-[color:var(--cream)] lg:block lg:w-1/2">
+          <div className="absolute -left-20 top-10 h-72 w-72 rounded-full bg-[color:var(--gold)]/20 blur-3xl" />
+          <div className="absolute -right-20 bottom-10 h-72 w-72 rounded-full bg-[color:var(--gold-light)]/20 blur-3xl" />
           <div className="relative z-10 flex h-full flex-col justify-between rounded-3xl border border-white/10 bg-white/5 p-8 backdrop-blur-sm">
             <div>
-              <p className="text-xs uppercase tracking-[0.22em] text-cyan-200">Start Your Journey</p>
+              <p className="text-xs uppercase tracking-[0.22em] text-[color:var(--gold)]">Start Your Journey</p>
               <h2 className="mt-4 max-w-sm text-3xl font-semibold leading-snug">
                 Build your ideal itinerary with local insight and dependable travel planning.
               </h2>
             </div>
 
-            <div className="space-y-4 text-sm text-slate-200/90">
+            <div className="space-y-4 text-sm text-[color:var(--cream)]/90">
               <p>From coastlines to cultural cities, every route is tailored to your travel style.</p>
               <p>Manage bookings, preferences, and trip progress from one secure account.</p>
             </div>
           </div>
         </aside>
       </div>
-      <div className="bg-slate-900 px-6 py-8 text-slate-100 lg:hidden">
-        <p className="text-sm text-slate-200">
+      <div className="bg-primary px-6 py-8 text-[color:var(--cream)] lg:hidden">
+        <p className="text-sm text-[color:var(--cream)]">
           Create an account to unlock curated Sri Lanka tours, stays, and trusted local guidance.
         </p>
       </div>
