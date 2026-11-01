@@ -20,8 +20,30 @@ import { CountUp, RevealGroup, RevealItem, Reveal } from "@/components/motion/Re
  * its block lands rather than all three firing at once.
  */
 
+/* Mirrors <RevealGroup>'s own cascade (delayChildren 0.05 +
+   staggerChildren 0.1) so each figure starts as its block lands. These
+   deliberately do NOT read STAGGER_S from motion/easings: RevealGroup's
+   0.1 is what they have to match, and RevealGroup is shared with the
+   Safari section, so it is not ours to retune. */
 const STAGGER = 0.1;
 const FIRST_DELAY = 0.05;
+
+/**
+ * How long the number waits after its block has landed before it starts
+ * counting. <RevealItem>'s own fade-and-rise runs 0.5s, so a lead of about
+ * half that puts the eyebrow and the note in place first and lets the
+ * figure be the last thing to move - which is the order the eye wants,
+ * since the numeral is the thing being announced.
+ */
+const COUNT_LEAD_S = 0.25;
+
+/**
+ * Count length. At the short end of the 1.2-1.5s band: these are small
+ * figures (15, 10, 100) and a longer tick starts to feel like a loading
+ * spinner rather than a flourish.
+ */
+const COUNT_DURATION_S = 1.3;
+
 
 const STATS = [
   {
@@ -70,7 +92,8 @@ export function WhyChooseUs() {
                 <CountUp
                   value={stat.value}
                   suffix={stat.suffix}
-                  delay={FIRST_DELAY + i * STAGGER}
+                  duration={COUNT_DURATION_S}
+                  delay={FIRST_DELAY + i * STAGGER + COUNT_LEAD_S}
                 />
               </p>
 

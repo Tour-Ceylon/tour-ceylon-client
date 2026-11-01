@@ -103,21 +103,32 @@ export async function apiRequest<T>(
   });
 
   if (!response.ok) {
-    // Handle 401 Unauthorized - only force redirect when this request required auth.
+    // Handle 401 Unauthorized.
+    //
+    // This deliberately does NOT navigate to /sign-in. It used to, and that
+    // caused an infinite redirect loop on every authenticated page:
+    //
+    //   1. Reaching this branch means a token WAS obtained — the two
+    //      "no session" cases above (no provider / getToken() returned null)
+    //      throw before the fetch is even made. So a 401 here means Clerk has
+    //      an active session and the BACKEND rejected the token (issuer or
+    //      audience mismatch, clock skew, a route the server has not deployed
+    //      yet), not that the user is signed out.
+    //   2. The old code hard-navigated to /sign-in?redirectTo=<current path>.
+    //   3. The sign-in page redirects an already-signed-in user straight back
+    //      to redirectTo (see its "Redirect already signed-in users" effect).
+    //   4. That page refetches, 401s again, and the cycle repeats forever.
+    //
+    // In other words the redirect was unreachable in the one case it would
+    // have been correct for (genuinely no session) and only reachable in the
+    // case where it loops. Surfacing the error lets each caller render its own
+    // inline failure state, and pages that actually need a signed-in user
+    // still gate on Clerk's own isLoaded/isSignedIn.
     if (response.status === 401) {
-      const onAuthPage =
-        typeof window !== "undefined" &&
-        (window.location.pathname.startsWith("/sign-in") ||
-          window.location.pathname.startsWith("/sign-up"));
-      if (requiresAuth && typeof window !== "undefined" && !onAuthPage) {
-        const currentPath = window.location.pathname + window.location.search;
-        window.location.href = `/sign-in?redirectTo=${encodeURIComponent(currentPath)}`;
-      }
-
       throw new ApiError(
         401,
         requiresAuth
-          ? "Session expired. Please sign in to continue."
+          ? "Your session could not be verified. Please try again or sign in."
           : "Unauthorized request. Please sign in and try again."
       );
     }

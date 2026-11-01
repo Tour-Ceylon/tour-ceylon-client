@@ -1,9 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import { Playfair_Display } from "next/font/google";
 import { Star } from "lucide-react";
 import { REVIEWS, initialsOf, type Review } from "@/components/home/reviewsData";
+import {
+  ENTRANCE_VIEWPORT,
+  STAGGER_S,
+  fadeRise,
+} from "@/components/motion/easings";
 
 /**
  * Playfair Display, SCOPED TO THIS SECTION.
@@ -94,6 +100,7 @@ const CARD_W_MOBILE = "82vw";
  * since a wide-but-short window is exactly the case that was breaking.
  */
 const SECTION_PAD_Y = "clamp(28px, 6vh, 64px)";
+
 const HEADING_MB = "clamp(20px, 3.6vh, 42px)";
 
 const CARD_PAD = "clamp(16px, 2.2vh, 24px)";
@@ -331,6 +338,7 @@ function ReviewRow({
  * carries on from exactly where it stopped, with no jump.
  */
 export function TravelerReviews() {
+  const reduced = Boolean(useReducedMotion());
   const sectionRef = useRef<HTMLElement>(null);
   const [onScreen, setOnScreen] = useState(true);
 
@@ -378,16 +386,36 @@ export function TravelerReviews() {
           at 18ch was the only reason it ever wrapped to two lines — and two
           lines of display serif was 55px of height the section could not
           spare. */}
-      <h2
+      {/* The heading arrives first, then the rows behind it — so the section
+          introduces itself instead of appearing already mid-marquee. Both use
+          the shared curve and the shared stagger; nothing about the sideways
+          scroll, its speed, or its hover/focus pause is touched. */}
+      <motion.h2
         className="rv-serif px-6 text-center font-medium leading-[1.15] text-primary"
         style={{ fontSize: HEADING_SIZE, marginBottom: HEADING_MB }}
+        variants={fadeRise(reduced, { y: 28 })}
+        initial="hidden"
+        whileInView="visible"
+        viewport={ENTRANCE_VIEWPORT}
       >
         What Our Travelers Say...
-      </h2>
+      </motion.h2>
 
       {/* Hovering, tabbing into, or pressing anywhere in here pauses both rows.
           `rv-offscreen` is the IntersectionObserver's doing. */}
-      <div className={`rv-rows ${onScreen ? "" : "rv-offscreen"}`}>
+      <motion.div
+        className={`rv-rows ${onScreen ? "" : "rv-offscreen"}`}
+        /* motion goes on the EXISTING .rv-rows element rather than a new
+           wrapper: the pause rules in globals.css are
+           `.rv-rows:hover .rv-track` and friends, and splitting the class off
+           onto a child would leave hover pausing nothing. Framer clears the
+           transform once settled, so the marquee runs on an untransformed
+           parent exactly as before. */
+        variants={fadeRise(reduced, { y: 16, delay: STAGGER_S * 2 })}
+        initial="hidden"
+        whileInView="visible"
+        viewport={ENTRANCE_VIEWPORT}
+      >
         <ReviewRow
           reviews={REVIEWS}
           direction={ROW_DIRECTIONS[0]}
@@ -401,7 +429,7 @@ export function TravelerReviews() {
           speedS={ROW_SPEEDS_S[1]}
           delayS={ROW_2_DELAY_S}
         />
-      </div>
+      </motion.div>
     </section>
   );
 }

@@ -43,14 +43,41 @@ export function NotificationBell({ className = "" }: NotificationBellProps) {
       setNotifications(response.items);
       setUnreadCount(response.unreadCount);
     } catch (err: any) {
+      // The notifications API is only partly implemented on the backend: the
+      // list route is a stub and /read + /read-all do not exist, so a 404 here
+      // means "not deployed yet", not "something is broken for this user".
+      // Degrade silently in that case - an empty bell with no error chrome -
+      // and keep it to a console warning. This fetch runs on every page (the
+      // bell lives in the header), so a visible failure would follow the user
+      // around the whole site for a backend gap they can do nothing about.
+      const status = err?.status;
+      const message = String(err?.message ?? "");
+      const endpointMissing =
+        status === 404 || status === 405 || /not found/i.test(message);
+
+      if (endpointMissing) {
+        console.warn(
+          "[notifications] endpoint unavailable (%s) - treating as empty:",
+          status ?? "no status",
+          message
+        );
+        setNotifications([]);
+        setUnreadCount(0);
+        setError(null);
+        setIsAuthError(false);
+        return;
+      }
+
       console.error("Failed to fetch notifications:", err);
-      
+
       // Check if this is a Clerk token issue
-      const isClerkTokenError = err?.message?.includes("unable to obtain Clerk token") || 
-                               err?.message?.includes("token provider is not configured") ||
-                               err?.message?.includes("Session expired") ||
-                               (err?.status === 401);
-      
+      const isClerkTokenError =
+        message.includes("unable to obtain Clerk token") ||
+        message.includes("token provider is not configured") ||
+        message.includes("session could not be verified") ||
+        message.includes("Session expired") ||
+        status === 401;
+
       if (isClerkTokenError) {
         console.warn("Unable to fetch Clerk token for notifications - user may need to sign in again");
         setError("Could not load travel updates. Please refresh or sign in again.");

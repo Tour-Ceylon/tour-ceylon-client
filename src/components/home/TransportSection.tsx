@@ -75,12 +75,30 @@ const T = {
 /**
  * THE VEHICLES' SCROLL WINDOW — what makes their arrival reversible.
  *
- * ["start 0.9", "start 0.25"]: progress 0 when the section's top edge is 90%
- * of the way down the viewport (the section is just appearing from below), and
- * 1 when it is 25% down. That is ~65vh of scroll, which at 1080p puts the
- * search card in the lower-middle of the screen as the vehicles finish — they
- * arrive while the card they flank is clearly visible, rather than completing
- * off the bottom of the fold or still crawling in at the top.
+ * MEASURED AGAINST THE CARD, NOT THE SECTION, and that is the fix for them
+ * arriving early. The window used to be ["start 0.9", "start 0.25"] against
+ * the <section>, so it both began and ENDED relative to the section's TOP
+ * edge — but the vehicles are anchored to the card's BOTTOM (see VEHICLE_TOP),
+ * which sits roughly 600px further down: ~145px of section padding at xl, plus
+ * ~220px of eyebrow/heading/subtitle, plus the card's own height. Progress
+ * therefore hit 1 while the card was still at or below the fold on any viewport
+ * shorter than ~1080px, so the vehicles finished their glide entirely unseen
+ * and were already parked by the time the card scrolled into view.
+ *
+ * Targeting the card's own box removes the guesswork: the window is now
+ * expressed against the element the vehicles are attached to.
+ *
+ * ["start 0.95", "center 0.55"]: progress 0 when the card's top edge is 95% of
+ * the way down the viewport — the card is a sliver at the very bottom and the
+ * vehicles are still fully off-screen — and 1 when the card's CENTRE reaches
+ * 55% of the viewport, i.e. the card is sitting just above the middle of the
+ * screen, unambiguously in view and readable. That is ~40vh plus half the
+ * card's height of scrolling, about 590px at 1080p, so the glide is a
+ * deliberate half-screen movement rather than a twitch.
+ *
+ * The end edge is `center` rather than `start` on purpose: `start` says nothing
+ * about how much of the card is on screen, which is precisely how the old
+ * window went wrong.
  *
  * Because `x` is a pure function of this progress rather than a triggered
  * animation, scrolling back up runs the whole thing backwards and the vehicles
@@ -95,7 +113,7 @@ const T = {
  * stagger is ever wanted again it belongs here, as two named ranges, not as a
  * delay — a delay would be time-based and would break the reversal.
  */
-const VEHICLE_SCROLL_OFFSET = ["start 0.9", "start 0.25"] as const;
+const VEHICLE_SCROLL_OFFSET = ["start 0.95", "center 0.55"] as const;
 
 /** The whole window, for both vehicles. 0 is fully off-screen, 1 is parked. */
 const VEHICLE_PROGRESS = [0, 1] as const;
@@ -152,7 +170,7 @@ const VEHICLE_NATURAL_H = 1601;
  *  have it build a srcset for a 2400px-wide slot and ship a multi-megabyte
  *  source for a 500px vehicle. One value, the widest the vehicle ever paints, so
  *  the fetched source is never smaller than the box at any width in the taper. */
-const VEHICLE_SIZES = "(min-width: 1280px) 560px, 0px";
+const VEHICLE_SIZES = "(min-width: 1280px) 650px, 0px";
 
 /**
  * THE VEHICLES' RESTING GEOMETRY — anchored to the CARD's own box.
@@ -193,7 +211,12 @@ const VEHICLE_SIZES = "(min-width: 1280px) 560px, 0px";
  * was no scale-down at the narrow widths at all. The fitted line is what makes
  * the taper real, which is why this one is written the same way.
  */
-const VEHICLE_WIDTH = "clamp(480px, calc(12.5vw + 320px), 560px)";
+/* +15%: every term of the previous clamp(480px, calc(12.5vw + 320px), 560px)
+   multiplied by 1.15, so the taper keeps exactly the same shape — it still
+   pins to the minimum at 1280 and to the maximum at 1920, and still ramps
+   linearly between. Scaling the fitted line rather than refitting it is what
+   keeps the note above true. */
+const VEHICLE_WIDTH = "clamp(552px, calc(14.4vw + 368px), 644px)";
 
 /**
  * How far each vehicle laps ONTO the card. Fixed, not a share of anything, so
@@ -219,7 +242,13 @@ const VEHICLE_WIDTH = "clamp(480px, calc(12.5vw + 320px), 560px)";
  *     160px      53x28px       81x55px
  *     180px      35x26px       76x53px
  */
-const VEHICLE_OVERLAP_PX = 150;
+/* SCALED WITH THE FRAME, 150 -> 173 (x1.15). It has to be: the opaque bonnet
+   begins a fixed FRACTION of the way in from the frame's edge, so a frame 15%
+   wider at an unchanged 150px overlap would put 15% less vehicle on the card
+   and visibly reduce the very overlap the sweep below was tuned to maximise.
+   Scaling both together reproduces the measured composition at the new size:
+   the on-card slices become ~71x37px (car) and ~95x64px (van). */
+const VEHICLE_OVERLAP_PX = 173;
 
 /**
  * THE CARD'S BOTTOM PLINTH — the band the vehicles actually park on, and the one
@@ -290,7 +319,12 @@ const VEHICLE_SAFETY_PX = 6;
  * single px inset, solved against all four widths at once, clears every control
  * at every width with ~8px to spare at the tightest (1280).
  */
-const VEHICLE_BONNET_INSET_PX = 96;
+/* SCALED WITH THE FRAME, 96 -> 110 (x1.15). This inset is a painted-pixel
+   distance from the frame's top edge down to the bonnet, so it is the one
+   number here that MUST move when the frame grows — left at 96 the whole
+   vehicle would ride 14px higher relative to the card and eat into the
+   control clearance the measurement below was solved for. */
+const VEHICLE_BONNET_INSET_PX = 110;
 
 /**
  * THE VERTICAL PLACEMENT: the vehicles sit on the card's bottom plinth.
@@ -467,9 +501,12 @@ export function TransportSection() {
    * The hooks run unconditionally, as hooks must. Under reduced motion the
    * resulting motion values are simply never handed to an element.
    */
-  const sectionRef = useRef<HTMLElement>(null);
+  /* The vehicles' containing block, further down. Measuring the window
+     against THIS rather than the <section> is the whole of the timing fix —
+     see VEHICLE_SCROLL_OFFSET. */
+  const cardRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({
-    target: sectionRef,
+    target: cardRef,
     offset: [...VEHICLE_SCROLL_OFFSET],
   });
 
@@ -567,8 +604,7 @@ export function TransportSection() {
        measured; it starts at xl because that is where the vehicles render, so
        nothing narrower gains a pixel of height. */
     <section
-      ref={sectionRef}
-      className="relative overflow-hidden bg-primary px-8 py-20 lg:py-[calc(5rem+6vh)] xl:pb-[calc(5rem+6vh+60px)]"
+      className="relative overflow-hidden bg-primary px-8 py-20 lg:py-[calc(5rem+6vh)] xl:pb-[calc(5rem+6vh+90px)]"
     >
       {/* `max-w-5xl`, as it was. The previous pass grew this to `xl:max-w-6xl`
           with `xl:px-24` on the card to make room for the vehicles in FRONT of
@@ -629,7 +665,10 @@ export function TransportSection() {
             This wrapper is also the vehicles' containing block — it holds the
             card and nothing else, so its box IS the card's box, which is what
             lets VEHICLE_TOP be written against `100%`. */}
-        <div className="relative">
+        {/* ...and, for the same reason, it is what the vehicles' scroll window
+            is measured against: this box IS the card, so `start`/`center` in
+            VEHICLE_SCROLL_OFFSET refer to the card's own edges. */}
+        <div ref={cardRef} className="relative">
           <motion.div
             variants={cardVariants(reduced)}
             aria-hidden="true"

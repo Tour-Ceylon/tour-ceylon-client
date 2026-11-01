@@ -82,8 +82,8 @@ function VerifyEmailContent() {
 
   if (isLoaded && isSignedIn) {
     return (
-      <div className="min-h-screen bg-slate-100 flex items-center justify-center">
-        <p className="text-slate-600">You are already signed in. Redirecting...</p>
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <p className="text-muted-foreground">You are already signed in. Redirecting...</p>
       </div>
     );
   }
@@ -155,13 +155,13 @@ function VerifyEmailContent() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div className="min-h-screen bg-background">
       <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col lg:flex-row">
         <section className="flex w-full items-center px-6 py-10 sm:px-10 lg:w-1/2 lg:px-12">
           <div className="w-full max-w-md">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-700">Travel Ready Tours</p>
-            <h1 className="mt-3 text-3xl font-semibold leading-tight text-slate-900 sm:text-4xl">Verify Email</h1>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--gold-deep-text)]">Travel Ready Tours</p>
+            <h1 className="mt-3 text-3xl font-semibold leading-tight text-foreground sm:text-4xl">Verify Email</h1>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
               We've sent a verification code to your email. Enter it below to complete your sign-up.
             </p>
 
@@ -176,7 +176,7 @@ function VerifyEmailContent() {
 
             <form onSubmit={handleVerify} className="mt-8 space-y-5">
               <div className="space-y-2">
-                <label htmlFor="code" className="text-sm font-medium text-slate-700">
+                <label htmlFor="code" className="text-sm font-medium text-foreground">
                   Verification Code
                 </label>
                 <input
@@ -187,7 +187,7 @@ function VerifyEmailContent() {
                   onChange={(e) => setCode(e.target.value)}
                   autoComplete="off"
                   required
-                  className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-900 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-200"
+                  className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                   disabled={isVerifying}
                 />
               </div>
@@ -203,7 +203,7 @@ function VerifyEmailContent() {
               <button
                 type="submit"
                 disabled={isVerifying || !isLoaded || !signUp}
-                className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+                className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-white transition hover:bg-[color:var(--navy-medium)] disabled:cursor-not-allowed disabled:bg-muted-foreground/40"
               >
                 {isVerifying ? "Verifying..." : "Verify Email"}
               </button>
@@ -214,7 +214,7 @@ function VerifyEmailContent() {
                     type="button"
                     onClick={handleResendCode}
                     disabled={resendCooldown > 0 || isVerifying}
-                    className="text-xs font-semibold text-cyan-700 hover:text-cyan-800 disabled:text-slate-400 disabled:cursor-not-allowed"
+                    className="text-xs font-semibold text-[color:var(--gold-deep-text)] hover:text-primary disabled:text-muted-foreground/60 disabled:cursor-not-allowed"
                   >
                     {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : "Didn't receive a code? Resend"}
                   </button>
@@ -225,7 +225,7 @@ function VerifyEmailContent() {
                 <button
                   type="button"
                   onClick={() => router.push(`/sign-up?redirect_url=${encodeURIComponent(redirectUrl)}`)}
-                  className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                  className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-input bg-white px-4 text-sm font-semibold text-foreground transition hover:bg-primary/5"
                 >
                   Go back to sign up
                 </button>
@@ -234,10 +234,10 @@ function VerifyEmailContent() {
           </div>
         </section>
 
-        <section className="hidden flex-col items-center justify-center bg-linear-to-br from-cyan-600 to-cyan-800 px-6 py-10 text-white sm:px-10 lg:flex lg:w-1/2 lg:px-12">
+        <section className="hidden flex-col items-center justify-center bg-linear-to-br from-[color:var(--navy-medium)] to-[color:var(--navy-dark)] px-6 py-10 text-white sm:px-10 lg:flex lg:w-1/2 lg:px-12">
           <div className="max-w-md text-center">
             <h2 className="text-4xl font-bold">One Step Away</h2>
-            <p className="mt-4 text-cyan-50">
+            <p className="mt-4 text-[color:var(--cream)]">
               Verifying your email ensures we can reach you with booking confirmations and travel updates.
             </p>
           </div>

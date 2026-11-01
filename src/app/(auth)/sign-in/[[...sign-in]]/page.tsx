@@ -8,7 +8,6 @@ import { useTrip } from "@/context/TripContext";
 import { getAuthSyncErrorMessage, syncAuthenticatedUserWithRetry } from "@/lib/auth/auth-completion";
 import { finalizeClientSignIn, getSafeRedirectTarget } from "@/lib/auth/clerk-flow";
 
-
 function getClerkErrorText(error: unknown): string {
   const clerkError = error as { errors?: Array<{ longMessage?: string; message?: string }> };
   const first = clerkError.errors?.[0];
@@ -83,12 +82,12 @@ function SignInContent() {
   // Suppress rendering while navigating away (covers both just-signed-in and already-signed-in cases)
   if (isLoaded && (isSignedIn || Boolean(clerk.session) || Boolean(clerk.user))) {
     return (
-      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
         <div className="flex flex-col items-center gap-4 text-center">
-          <div className="h-10 w-10 animate-spin rounded-full border-2 border-cyan-600 border-t-transparent shadow-sm" />
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-[color:var(--gold-deep)] border-t-transparent shadow-sm" />
           <div>
-            <p className="text-sm font-semibold text-slate-800">Taking you to your journey...</p>
-            <p className="text-xs text-slate-500 mt-0.5">Please wait while we finalize your session</p>
+            <p className="text-sm font-semibold text-foreground">Taking you to your journey...</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Please wait while we finalize your session</p>
           </div>
         </div>
       </div>
@@ -275,13 +274,13 @@ function SignInContent() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100">
+    <div className="min-h-screen bg-background">
       <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col lg:flex-row">
         <section className="flex w-full items-center px-6 py-10 sm:px-10 lg:w-1/2 lg:px-12">
           <div className="w-full max-w-md">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-cyan-700">Travel Ready Tours</p>
-            <h1 className="mt-3 text-3xl font-semibold leading-tight text-slate-900 sm:text-4xl">Welcome Back</h1>
-            <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--gold-deep-text)]">Travel Ready Tours</p>
+            <h1 className="mt-3 text-3xl font-semibold leading-tight text-foreground sm:text-4xl">Welcome Back</h1>
+            <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
               Sign in to continue planning your Sri Lanka journey with curated stays, activities, and local guides.
             </p>
 
@@ -291,7 +290,7 @@ function SignInContent() {
                 type="button"
                 onClick={handleGoogleSignIn}
                 disabled={isGoogleLoading || isSubmitting || !isLoaded}
-                className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400"
+                className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-input bg-white px-4 text-sm font-semibold text-foreground transition hover:bg-primary/5 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground/60"
               >
                 {isGoogleLoading ? (
                   "Redirecting to Google..."
@@ -323,10 +322,10 @@ function SignInContent() {
               {/* Divider */}
               <div className="relative">
                 <div className="absolute inset-0 flex items-center">
-                  <div className="w-full border-t border-slate-300" />
+                  <div className="w-full border-t border-input" />
                 </div>
                 <div className="relative flex justify-center text-sm">
-                  <span className="bg-slate-100 px-3 text-slate-500">or</span>
+                  <span className="bg-background px-3 text-muted-foreground">or</span>
                 </div>
               </div>
             </div>
@@ -340,7 +339,7 @@ function SignInContent() {
             {isResetMode ? (
               <form onSubmit={handleResetPasswordSubmit} className="space-y-5">
                 <div className="space-y-2">
-                  <label htmlFor="resetCode" className="text-sm font-medium text-slate-700">
+                  <label htmlFor="resetCode" className="text-sm font-medium text-foreground">
                     Verification Code
                   </label>
                   <input
@@ -350,14 +349,14 @@ function SignInContent() {
                     required
                     value={resetCode}
                     onChange={(e) => setResetCode(e.target.value)}
-                    className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-900 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-200"
+                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                     placeholder="Enter 6-digit code"
                     disabled={isSubmitting}
                   />
                 </div>
 
                 <div className="space-y-2">
-                  <label htmlFor="newPassword" className="text-sm font-medium text-slate-700">
+                  <label htmlFor="newPassword" className="text-sm font-medium text-foreground">
                     New Password
                   </label>
                   <input
@@ -367,7 +366,7 @@ function SignInContent() {
                     required
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-900 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-200"
+                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                     placeholder="Enter new password"
                     disabled={isSubmitting}
                   />
@@ -378,7 +377,7 @@ function SignInContent() {
                 <button
                   type="submit"
                   disabled={isSubmitting || !isLoaded}
-                  className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+                  className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-white transition hover:bg-[color:var(--navy-medium)] disabled:cursor-not-allowed disabled:bg-muted-foreground/40"
                 >
                   {isSubmitting ? "Resetting Password..." : "Set New Password"}
                 </button>
@@ -390,7 +389,7 @@ function SignInContent() {
                     setResetCodeSent(false);
                     setErrorMessage(null);
                   }}
-                  className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                  className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-input bg-white px-4 text-sm font-semibold text-foreground transition hover:bg-primary/5"
                 >
                   Back to Sign In
                 </button>
@@ -398,7 +397,7 @@ function SignInContent() {
             ) : (
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div className="space-y-2">
-                  <label htmlFor="email" className="text-sm font-medium text-slate-700">
+                  <label htmlFor="email" className="text-sm font-medium text-foreground">
                     Email address
                   </label>
                   <input
@@ -410,7 +409,7 @@ function SignInContent() {
                     required
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-900 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-200"
+                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                     placeholder="you@example.com"
                     disabled={isSubmitting}
                   />
@@ -418,13 +417,13 @@ function SignInContent() {
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <label htmlFor="password" className="text-sm font-medium text-slate-700">
+                    <label htmlFor="password" className="text-sm font-medium text-foreground">
                       Password
                     </label>
                     <button
                       type="button"
                       onClick={handleRequestPasswordReset}
-                      className="text-xs font-semibold text-cyan-700 hover:text-cyan-800"
+                      className="text-xs font-semibold text-[color:var(--gold-deep-text)] hover:text-primary"
                     >
                       Forgot password?
                     </button>
@@ -438,7 +437,7 @@ function SignInContent() {
                     required
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    className="h-11 w-full rounded-xl border border-slate-300 bg-white px-3 text-slate-900 outline-none transition focus:border-cyan-600 focus:ring-2 focus:ring-cyan-200"
+                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                     placeholder="Enter your password"
                     disabled={isSubmitting}
                   />
@@ -449,42 +448,42 @@ function SignInContent() {
                 <button
                   type="submit"
                   disabled={isSubmitting || !isLoaded}
-                  className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-400"
+                  className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-white transition hover:bg-[color:var(--navy-medium)] disabled:cursor-not-allowed disabled:bg-muted-foreground/40"
                 >
                   {isSubmitting ? "Signing in..." : "Sign In"}
                 </button>
               </form>
             )}
 
-            <p className="mt-6 text-sm text-slate-600">
+            <p className="mt-6 text-sm text-muted-foreground">
               New to Travel Ready Tours?{" "}
-              <Link href="/sign-up" className="font-semibold text-cyan-700 hover:text-cyan-800">
+              <Link href="/sign-up" className="font-semibold text-[color:var(--gold-deep-text)] hover:text-primary">
                 Create an account
               </Link>
             </p>
           </div>
         </section>
 
-        <aside className="relative hidden w-full overflow-hidden bg-slate-900 p-10 text-slate-100 lg:block lg:w-1/2">
-          <div className="absolute -left-20 top-10 h-72 w-72 rounded-full bg-cyan-500/20 blur-3xl" />
-          <div className="absolute -right-20 bottom-10 h-72 w-72 rounded-full bg-emerald-400/20 blur-3xl" />
+        <aside className="relative hidden w-full overflow-hidden bg-primary p-10 text-[color:var(--cream)] lg:block lg:w-1/2">
+          <div className="absolute -left-20 top-10 h-72 w-72 rounded-full bg-[color:var(--gold)]/20 blur-3xl" />
+          <div className="absolute -right-20 bottom-10 h-72 w-72 rounded-full bg-[color:var(--gold-light)]/20 blur-3xl" />
           <div className="relative z-10 flex h-full flex-col justify-between rounded-3xl border border-white/10 bg-white/5 p-8 backdrop-blur-sm">
             <div>
-              <p className="text-xs uppercase tracking-[0.22em] text-cyan-200">Explore With Confidence</p>
+              <p className="text-xs uppercase tracking-[0.22em] text-[color:var(--gold)]">Explore With Confidence</p>
               <h2 className="mt-4 max-w-sm text-3xl font-semibold leading-snug">
                 Every itinerary is designed for smooth, unforgettable travel days.
               </h2>
             </div>
 
-            <div className="space-y-4 text-sm text-slate-200/90">
+            <div className="space-y-4 text-sm text-[color:var(--cream)]/90">
               <p>Flexible planning across beaches, highlands, wildlife, and heritage destinations.</p>
               <p>Local expertise and dependable coordination from arrival to departure.</p>
             </div>
           </div>
         </aside>
       </div>
-      <div className="bg-slate-900 px-6 py-8 text-slate-100 lg:hidden">
-        <p className="text-sm text-slate-200">
+      <div className="bg-primary px-6 py-8 text-[color:var(--cream)] lg:hidden">
+        <p className="text-sm text-[color:var(--cream)]">
           Discover trusted stays, unforgettable activities, and local experts across Sri Lanka.
         </p>
       </div>
