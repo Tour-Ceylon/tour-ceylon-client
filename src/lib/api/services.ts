@@ -20,6 +20,7 @@ import type {
   StayPropertyResponse,
   TransportLocationSuggestion,
   TransportBookingRequest,
+  PayLinkSummary,
   PaymentCheckoutRequest,
   PaymentCheckoutResponse,
   PaymentStatusResponse,
@@ -272,6 +273,19 @@ export async function createPaymentCheckout(
     method: "POST",
     requiresAuth: false,
     body: JSON.stringify(payload),
+  });
+}
+
+export async function getPayLink(token: string): Promise<PayLinkSummary> {
+  return apiRequest<PayLinkSummary>(`/payments/pay-link/${encodeURIComponent(token)}`, {
+    requiresAuth: false,
+  });
+}
+
+export async function startPayLinkCheckout(token: string): Promise<PaymentCheckoutResponse> {
+  return apiRequest<PaymentCheckoutResponse>(`/payments/pay-link/${encodeURIComponent(token)}/checkout`, {
+    method: "POST",
+    requiresAuth: false,
   });
 }
 

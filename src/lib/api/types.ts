@@ -707,6 +707,30 @@ export interface PaymentStatusResponse {
   currency: string;
 }
 
+export interface PayLinkLine {
+  title: string;
+  start: string;
+  end?: string | null;
+  nights: number;
+  rooms: { name: string; qty: number }[];
+  travelers: number;
+  total: number | string;
+}
+
+/** What the emailed "pay for your stay" page shows. `state` says whether it can be paid right now. */
+export interface PayLinkSummary {
+  reference: string;
+  customer_name: string;
+  customer_email: string;
+  state: "ready" | "paid" | "cancelled" | "not_approved" | "unavailable";
+  message?: string | null;
+  amount?: number | string | null;
+  currency?: string | null;
+  subtotal?: number | string | null;
+  taxes?: number | string | null;
+  lines: PayLinkLine[];
+}
+
 export interface TransportQuoteResponse {
   pickup_location: string;
   destination_location: string;

@@ -84,10 +84,17 @@ export function PaymentReturnPage() {
           <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
           <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Payment received</h1>
           <p className="mt-2 text-muted-foreground">
-            Thank you. We have received your payment for {reference ? <strong>{reference}</strong> : "your booking"} and emailed you a receipt. Our team will be in touch with the next steps.
+            {pending?.kind === "pay-link" ? (
+              <>Thank you. Your stay {reference ? <strong>{reference}</strong> : ""} is paid and confirmed. We have emailed you a receipt.</>
+            ) : (
+              <>Thank you. We have received your payment for {reference ? <strong>{reference}</strong> : "your booking"} and emailed you a receipt. Our team will be in touch with the next steps.</>
+            )}
           </p>
-          <Link href="/confirmation" className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground">
-            View Booking
+          <Link
+            href={pending?.kind === "pay-link" ? "/" : "/confirmation"}
+            className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground"
+          >
+            {pending?.kind === "pay-link" ? "Back to Home" : "View Booking"}
           </Link>
         </>
       )}

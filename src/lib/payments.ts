@@ -8,6 +8,8 @@ export interface PendingPayment {
   email: string;
   amount: number;
   currency: string;
+  /** "pay-link" when the guest paid from the emailed link for an approved stay. */
+  kind?: "pay-link";
 }
 
 export function savePendingPayment(pending: PendingPayment) {
