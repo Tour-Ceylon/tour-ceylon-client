@@ -8,6 +8,7 @@ import {
   animate,
   type Variants,
 } from "framer-motion";
+import { ENTRANCE_EASE } from "@/components/motion/easings";
 
 /**
  * Shared viewport-triggered motion primitives for the homepage sections below
@@ -231,7 +232,12 @@ export function CountUp({
     const controls = animate(0, value, {
       duration,
       delay,
-      ease: "easeOut",
+      /* The shared entrance curve, not framer's generic "easeOut". A count-up
+         on the same curve as the block it sits in reads as one movement: the
+         figure decelerates into place as its card settles. CountUp is imported
+         only by WhyChooseUs, so this retiming cannot reach the Safari or
+         Gallery sections that use this file's other exports. */
+      ease: ENTRANCE_EASE,
       onUpdate: (latest) => setDisplay(latest.toFixed(decimals)),
     });
     return () => controls.stop();

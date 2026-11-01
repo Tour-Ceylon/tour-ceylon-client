@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense } from "react";
+import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { Header } from "@/components/Header";
 import { HeroScrollProvider } from "@/components/hero/HeroScrollContext";
@@ -8,8 +9,11 @@ import { HelpWidget } from "@/components/HelpWidget";
 import { NetworkStatusBanners } from "@/components/states";
 import { Instagram, Facebook, Linkedin } from "lucide-react";
 import { SiTripadvisor } from "react-icons/si";
+import { ENTRANCE_VIEWPORT, fadeRise } from "@/components/motion/easings";
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
+  const reduced = Boolean(useReducedMotion());
+
   return (
     <HeroScrollProvider>
     <div className="min-h-screen bg-background">
@@ -30,7 +34,18 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
       <HelpWidget />
 
       <footer className="bg-primary border-t-0 pt-20 pb-10">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        {/* A LANDING, not another showcase moment. One gentle fade-and-rise on
+            the whole content block - deliberately the shared curve at a modest
+            20px, so after all the motion above it the page settles rather than
+            stopping dead. It sits in SiteShell, so every route's footer lands
+            the same way. */}
+        <motion.div
+          className="max-w-7xl mx-auto px-4 sm:px-6"
+          variants={fadeRise(reduced, { y: 20 })}
+          initial="hidden"
+          whileInView="visible"
+          viewport={ENTRANCE_VIEWPORT}
+        >
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-12 lg:gap-8 mb-20">
             {/* Brand Section */}
             <div className="space-y-6">
@@ -154,7 +169,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
                 <a href="#" className="text-[10px] font-black uppercase tracking-[0.2em] text-primary-foreground/70/60 hover:text-accent transition-colors">COOKIES</a>
             </div>
           </div>
-        </div>
+        </motion.div>
       </footer>
     </div>
     </HeroScrollProvider>
