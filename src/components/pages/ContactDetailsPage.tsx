@@ -7,6 +7,7 @@ import { FieldError, FormAlert, INVALID_FIELD } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
 import { ArrowRight, ArrowLeft, Info, Sparkles } from "lucide-react";
 import { formatCurrency } from "@/lib/mappers/listings";
+import { TAX_LABEL, cartDisplayTotals } from "@/lib/pricing/bookingTotals";
 import { format } from "date-fns";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
@@ -173,9 +174,9 @@ export function ContactDetailsPage() {
   const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
   const hasMixedCurrencies = cartCurrencies.length > 1;
   const summaryCurrency = cartCurrencies[0];
-  const subtotal = cart.reduce((sum, item) => sum + item.price, 0);
-  const taxes = Math.round(subtotal * 0.12);
-  const total = subtotal + taxes;
+  /* Same shared calculation as the cart and the stay page: `price x nights`
+     per line, then the 12% the checkout adds. */
+  const { subtotal, taxes, total } = cartDisplayTotals(cart);
 
   const renderBookingSummary = () => {
     // Base Cart Summary Logic (for generic or mixed cart)
@@ -225,7 +226,7 @@ export function ContactDetailsPage() {
               <span>{summaryCurrency && !hasMixedCurrencies ? formatCurrency(subtotal, summaryCurrency) : "Mixed"}</span>
             </div>
             <div className="flex justify-between">
-              <span>Taxes & fees</span>
+              <span>{TAX_LABEL}</span>
               <span>{summaryCurrency && !hasMixedCurrencies ? formatCurrency(taxes, summaryCurrency) : "Calculated later"}</span>
             </div>
           </div>

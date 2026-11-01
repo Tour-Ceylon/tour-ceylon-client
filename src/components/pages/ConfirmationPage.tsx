@@ -4,6 +4,8 @@ import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { CheckCircle, Headphones, FileQuestion } from "lucide-react";
 import { EmptyState, SuccessState } from "@/components/states";
+import { formatCurrency } from "@/lib/mappers/listings";
+import type { CurrencyCode } from "@/lib/api/types";
 
 export function ConfirmationPage() {
   const router = useRouter();
@@ -75,8 +77,13 @@ export function ConfirmationPage() {
                 >
                   {item.status === "pay_at_property" ? "Pay at Property" : "Pending Confirmation"}
                 </span>
+                {/* Was `${(totalPriceMinor / 100).toFixed(2)}` — a literal
+                    dollar sign on an amount that is usually LKR. */}
                 <p style={{ fontSize: "0.8125rem", fontWeight: 600 }}>
-                  ${(item.totalPriceMinor / 100).toFixed(2)}
+                  {formatCurrency(
+                    item.totalPriceMinor / 100,
+                    (item.currency as CurrencyCode) ?? "USD"
+                  )}
                 </p>
               </div>
             </div>

@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { HERO_IMAGES } from "@/components/home/heroImages";
+import { useReadySignal } from "@/context/SplashContext";
 import {
   motion,
   useTransform,
@@ -8,12 +10,31 @@ import {
   AnimatePresence,
   type MotionStyle,
 } from "framer-motion";
-import Link from "next/link";
-import { Globe, Calendar, Users, Search } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import type { DateRange } from "react-day-picker";
+import { Globe, Calendar, Minus, Plus, Users, Search } from "lucide-react";
+import { Calendar as CalendarPicker } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   useHeroScrollProgress,
   useNavbarMetrics,
 } from "@/components/hero/HeroScrollContext";
+import {
+  EMPTY_PACKAGE_SEARCH,
+  SEARCH_DATE_FORMAT,
+  formatDateRangeLabel,
+  formatTravelersLabel,
+  getPackageDestinations,
+  packageSearchHref,
+  parsePackageSearch,
+  suggestDestinations,
+  type PackageSearchCriteria,
+} from "@/lib/search/packageSearch";
+import { format, isValid, parse } from "date-fns";
 
 /* pillStickyTop at scroll progress 0, reduced by hand: the at-rest navbar total
    plus a full --hero-image-height. Rendered until hydration completes so the
@@ -21,16 +42,93 @@ import {
 const HERO_PILL_TOP_AT_REST =
   "calc(var(--navbar-top-expanded) + var(--navbar-cat-expanded) + var(--hero-image-height))";
 
-// Reuse images that look like packages (safari, beach, etc.)
-const FALLBACK_IMAGES = [
-  "https://res.cloudinary.com/dzpcned7u/image/upload/v1784113538/wilpattu_sj3dj5.jpg",
-  "https://res.cloudinary.com/dzpcned7u/image/upload/v1784135081/Tangalle_m2trtv.jpg",
-  "https://res.cloudinary.com/dzpcned7u/image/upload/v1784139061/Hill_Country_ladg1f.jpg",
-  "https://res.cloudinary.com/dzpcned7u/image/upload/v1784007943/WELIGAMA_BAY_frf70p.jpg",
-];
 
-function HeroCarousel({ images }: { images: string[] }) {
+/**
+ * Hero scrim strength: the composited alpha at the BOTTOM-LEFT corner of the
+ * photograph, which is exactly where the eyebrow, the headline and the
+ * subheading sit. THIS IS THE ONE NUMBER TO TURN when tuning the hero's
+ * readability by eye — every value below is derived from it.
+ *
+ * Why two gradients and not one: the design wants the darkness weighted into a
+ * CORNER, and a linear gradient only has one axis. So one layer darkens toward
+ * the bottom and a second darkens toward the left. Two translucent layers
+ * composite to 1 - (1 - a)(1 - b), so the vertical layer takes the larger share
+ * and the horizontal layer is SOLVED from it, which is what makes the corner
+ * land on HERO_SCRIM_ALPHA exactly rather than approximately.
+ */
+const HERO_SCRIM_ALPHA = 0.57;
+
+/** The vertical layer's share of that corner; the horizontal layer makes up the
+ *  remainder. Raise it to push the darkness along the bottom edge, lower it to
+ *  push the darkness up the left edge. */
+const HERO_SCRIM_VERTICAL_SHARE = 0.74;
+
+const scrimVerticalAlpha = HERO_SCRIM_ALPHA * HERO_SCRIM_VERTICAL_SHARE;
+const scrimHorizontalAlpha =
+  1 - (1 - HERO_SCRIM_ALPHA) / (1 - scrimVerticalAlpha);
+
+/* The scrim's one colour, at a given alpha. Note that the transparent ends are
+   written as alpha 0 of THIS colour rather than the `transparent` keyword:
+   `transparent` is rgba(0,0,0,0), so interpolating to it drags the midpoints
+   toward black and leaves a grey cast across the photograph. */
+const scrimNavy = (alpha: number) => `rgba(8, 15, 35, ${alpha.toFixed(3)})`;
+
+/* Bottom-weighted first, then left-weighted. Both layers are fully transparent
+   well before the top and the right edges, so the bright half of the beach
+   photograph is left exactly as it was. */
+const HERO_SCRIM_BACKGROUND = [
+  `linear-gradient(to top, ${scrimNavy(scrimVerticalAlpha)} 0%, ${scrimNavy(
+    scrimVerticalAlpha * 0.52
+  )} 38%, ${scrimNavy(0)} 72%)`,
+  `linear-gradient(to right, ${scrimNavy(scrimHorizontalAlpha)} 0%, ${scrimNavy(
+    scrimHorizontalAlpha * 0.35
+  )} 55%, ${scrimNavy(0)} 85%)`,
+].join(", ");
+
+/**
+ * Lifts the hero copy off the photograph. Replaces the drop-shadow-* filters
+ * that used to sit on these three elements — running a blur filter and a text
+ * shadow over the same glyphs just thickens them.
+ */
+const HERO_TEXT_SHADOW =
+  "0 2px 12px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.5)";
+
+/**
+ * The hero's gold, a lighter one than the --accent token used in the cream
+ * sections below. Against the scrimmed photograph --accent (#c9a961) measures
+ * about 2.6:1, under the 3:1 that large text needs; this clears it at ~3.6:1.
+ * Shared by the eyebrow and the "Travel Ready Tours." line so the two cannot
+ * drift apart.
+ */
+const HERO_GOLD = "#E6C877";
+
+function HeroCarousel({
+  images,
+  onReady,
+}: {
+  images: readonly string[];
+  onReady?: () => void;
+}) {
   const [index, setIndex] = useState(0);
+
+  /* The splash screen waits on this image, so "loaded" has to be detected in
+     all three ways it can happen:
+       - onLoad, the normal case;
+       - a `complete` check in the ref callback, because the <link rel="preload">
+         in the root layout means the image can already be decoded by the time
+         React attaches onLoad, and that event then never fires at all;
+       - onError, so a dead CDN costs the splash its 700ms handoff rather than
+         the full 7s timeout cap.
+     Only the FIRST slide reports; by the time the carousel rotates, the splash
+     is long gone. */
+  const reportFirst = index === 0 ? onReady : undefined;
+
+  const checkComplete = useCallback(
+    (el: HTMLImageElement | null) => {
+      if (el?.complete) reportFirst?.();
+    },
+    [reportFirst]
+  );
 
   useEffect(() => {
     if (images.length < 2) return;
@@ -49,6 +147,9 @@ function HeroCarousel({ images }: { images: string[] }) {
       <AnimatePresence mode="sync">
         <motion.img
           key={index}
+          ref={checkComplete}
+          onLoad={reportFirst}
+          onError={reportFirst}
           src={images[index]}
           alt="Sri Lanka destination"
           className="absolute inset-0 w-full h-full object-cover"
@@ -128,6 +229,300 @@ function useHeroCollapseEnabled() {
   return enabled;
 }
 
+/** Default party size offered when the user has never touched the field. Kept
+ *  here rather than in the criteria so that an untouched Travelers field stays
+ *  absent from the URL — only a deliberate choice is carried. */
+const DEFAULT_ADULTS = 2;
+
+/** Suggestions stay a short list: this is a nudge toward a known destination,
+ *  not a browsable index. */
+const MAX_SUGGESTIONS = 6;
+
+function isoToDate(iso: string | null): Date | undefined {
+  if (!iso) return undefined;
+  const parsed = parse(iso, SEARCH_DATE_FORMAT, new Date());
+  return isValid(parsed) ? parsed : undefined;
+}
+
+/**
+ * The hero search pill's behaviour, kept out of the layout below.
+ *
+ * It holds the three fields, pre-fills them from the URL (so coming back to the
+ * homepage from a search shows what was searched for), and turns Search into a
+ * real navigation to /packages carrying the criteria in the query string. An
+ * empty search is allowed and navigates to a bare /packages.
+ *
+ * Nothing in here touches the scroll choreography: the collapse is driven
+ * entirely by the motion values in ScrollHero and this hook shares no state
+ * with them.
+ */
+function useHeroSearch() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const fromUrl = useMemo(
+    () => parsePackageSearch(searchParams),
+    [searchParams]
+  );
+
+  const [location, setLocation] = useState(fromUrl.location);
+  const [range, setRange] = useState<DateRange | undefined>(() =>
+    fromUrl.start || fromUrl.end
+      ? { from: isoToDate(fromUrl.start), to: isoToDate(fromUrl.end) }
+      : undefined
+  );
+  const [adults, setAdults] = useState<number | null>(fromUrl.adults);
+  const [children, setChildren] = useState<number | null>(fromUrl.children);
+
+  /* Re-sync when the URL changes under us — e.g. the browser's back button
+     returning to the homepage with different params. */
+  useEffect(() => {
+    setLocation(fromUrl.location);
+    setRange(
+      fromUrl.start || fromUrl.end
+        ? { from: isoToDate(fromUrl.start), to: isoToDate(fromUrl.end) }
+        : undefined
+    );
+    setAdults(fromUrl.adults);
+    setChildren(fromUrl.children);
+  }, [fromUrl]);
+
+  /* Destination suggestions, derived from the route summaries of the packages
+     the listing search already returns — see getPackageDestinations. */
+  const [destinations, setDestinations] = useState<string[]>([]);
+  useEffect(() => {
+    let active = true;
+    getPackageDestinations().then((list) => {
+      if (active) setDestinations(list);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const criteria: PackageSearchCriteria = useMemo(
+    () => ({
+      ...EMPTY_PACKAGE_SEARCH,
+      location,
+      start: range?.from ? format(range.from, SEARCH_DATE_FORMAT) : null,
+      end: range?.to ? format(range.to, SEARCH_DATE_FORMAT) : null,
+      adults,
+      children,
+    }),
+    [location, range, adults, children]
+  );
+
+  const submit = useCallback(() => {
+    router.push(packageSearchHref(criteria));
+  }, [criteria, router]);
+
+  return {
+    location,
+    setLocation,
+    range,
+    setRange,
+    adults,
+    setAdults,
+    children,
+    setChildren,
+    destinations,
+    criteria,
+    submit,
+  };
+}
+
+/**
+ * The location field: a text input with a small suggestion listbox.
+ *
+ * Keyboard-complete on purpose — ArrowDown/ArrowUp move the active option,
+ * Enter takes it (or submits the search when nothing is highlighted), Escape
+ * closes the list without changing the text. The wiring is the ARIA combobox
+ * pattern so the active option is announced rather than only outlined.
+ */
+function HeroLocationField({
+  value,
+  onChange,
+  destinations,
+  onSubmit,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  destinations: string[];
+  onSubmit: () => void;
+}) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const matches = useMemo(
+    () => suggestDestinations(destinations, value, MAX_SUGGESTIONS),
+    [destinations, value]
+  );
+  const showList = isOpen && matches.length > 0;
+
+  useEffect(() => {
+    return () => {
+      if (blurTimer.current) clearTimeout(blurTimer.current);
+    };
+  }, []);
+
+  const take = (name: string) => {
+    onChange(name);
+    setIsOpen(false);
+    setActiveIndex(-1);
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "Escape") {
+      setIsOpen(false);
+      setActiveIndex(-1);
+      return;
+    }
+    if (event.key === "ArrowDown" && showList) {
+      event.preventDefault();
+      setActiveIndex((current) => (current + 1) % matches.length);
+      return;
+    }
+    if (event.key === "ArrowUp" && showList) {
+      event.preventDefault();
+      setActiveIndex((current) =>
+        current <= 0 ? matches.length - 1 : current - 1
+      );
+      return;
+    }
+    if (event.key === "Enter") {
+      event.preventDefault();
+      if (showList && activeIndex >= 0) {
+        take(matches[activeIndex]);
+        return;
+      }
+      setIsOpen(false);
+      onSubmit();
+    }
+  };
+
+  return (
+    /* The listbox is absolutely positioned against this wrapper, which is the
+       only thing `relative` is for — it adds no size, so the pill's own width
+       arithmetic is untouched. */
+    <div className="relative w-full">
+      <label
+        htmlFor="hero-search-location"
+        className="block text-[11px] uppercase tracking-wider text-muted-foreground font-bold mb-1"
+      >
+        Location
+      </label>
+      <input
+        id="hero-search-location"
+        type="text"
+        role="combobox"
+        aria-expanded={showList}
+        aria-controls="hero-search-location-list"
+        aria-autocomplete="list"
+        aria-activedescendant={
+          showList && activeIndex >= 0
+            ? `hero-search-location-option-${activeIndex}`
+            : undefined
+        }
+        autoComplete="off"
+        placeholder="Search destinations..."
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value);
+          setIsOpen(true);
+          setActiveIndex(-1);
+        }}
+        onFocus={() => setIsOpen(true)}
+        onBlur={() => {
+          /* Deferred so a click on an option lands before the list unmounts. */
+          blurTimer.current = setTimeout(() => setIsOpen(false), 120);
+        }}
+        onKeyDown={handleKeyDown}
+        className="bg-transparent border-none outline-none text-sm font-bold text-foreground placeholder:text-muted-foreground w-full"
+      />
+
+      {showList && (
+        <ul
+          id="hero-search-location-list"
+          role="listbox"
+          aria-label="Destination suggestions"
+          className="absolute left-0 top-full z-50 mt-2 w-[14rem] max-w-[80vw] overflow-hidden rounded-2xl border border-border bg-white py-1 shadow-2xl"
+        >
+          {matches.map((name, index) => (
+            <li
+              key={name}
+              id={`hero-search-location-option-${index}`}
+              role="option"
+              aria-selected={index === activeIndex}
+            >
+              <button
+                type="button"
+                tabIndex={-1}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => take(name)}
+                onMouseEnter={() => setActiveIndex(index)}
+                className={`block w-full px-4 py-2 text-left text-sm font-bold text-foreground transition-colors ${
+                  index === activeIndex ? "bg-muted" : "bg-transparent"
+                }`}
+              >
+                {name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** One stepper row in the Travelers popover. */
+function TravelerStepper({
+  label,
+  hint,
+  value,
+  min,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  value: number;
+  min: number;
+  onChange: (next: number) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between">
+      <div>
+        <p className="font-bold text-sm text-foreground uppercase tracking-wide">
+          {label}
+        </p>
+        <p className="text-xs text-muted-foreground mt-1">{hint}</p>
+      </div>
+      <div className="flex items-center gap-4">
+        <button
+          type="button"
+          onClick={() => onChange(Math.max(min, value - 1))}
+          disabled={value <= min}
+          aria-label={`Decrease ${label.toLowerCase()}`}
+          className="h-10 w-10 rounded-2xl border border-border flex items-center justify-center hover:bg-muted transition-colors disabled:opacity-30"
+        >
+          <Minus className="h-4 w-4" />
+        </button>
+        <span aria-live="polite" className="w-5 text-center font-bold text-sm">
+          {value}
+        </span>
+        <button
+          type="button"
+          onClick={() => onChange(value + 1)}
+          aria-label={`Increase ${label.toLowerCase()}`}
+          className="h-10 w-10 rounded-2xl border border-border flex items-center justify-center hover:bg-muted transition-colors"
+        >
+          <Plus className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function ScrollHero() {
   /* The scroll progress now lives in HeroScrollProvider so the navbar can read
      the identical value. This component supplies the element being measured and
@@ -146,6 +541,20 @@ export function ScrollHero() {
   /* Tells the provider a hero is mounted, so the navbar follows the hero
      collapse here instead of the plain-scroll fallback used on other pages. */
   useEffect(() => registerHero(), [registerHero]);
+
+  /* Reports the "heroReady" key the homepage declared, once the first hero
+     photograph is actually on screen. Passed down to HeroCarousel, which owns
+     the <img> and therefore the only honest signal. */
+  const signalHeroReady = useReadySignal("heroReady");
+
+  /* The search pill's behaviour. Entirely independent of the motion values
+     below — see useHeroSearch. */
+  const search = useHeroSearch();
+  const dateLabel = formatDateRangeLabel(
+    search.criteria.start,
+    search.criteria.end
+  );
+  const travelersLabel = formatTravelersLabel(search.adults, search.children);
 
   // Vertical: layout height animates --hero-image-height -> 0. This is the one
   // that matters structurally — it is what makes the search pill (which sits in
@@ -281,13 +690,11 @@ export function ScrollHero() {
                 className="hero-pill-text flex-1 min-w-0"
                 style={{ opacity: atRest(locationTextOpacity, 1) }}
               >
-                <label className="block text-[11px] uppercase tracking-wider text-muted-foreground font-bold mb-1">
-                  Location
-                </label>
-                <input
-                  type="text"
-                  placeholder="Search destinations..."
-                  className="bg-transparent border-none outline-none text-sm font-bold text-foreground placeholder:text-muted-foreground w-full"
+                <HeroLocationField
+                  value={search.location}
+                  onChange={search.setLocation}
+                  destinations={search.destinations}
+                  onSubmit={search.submit}
                 />
               </motion.div>
             </div>
@@ -301,14 +708,41 @@ export function ScrollHero() {
                 className="hero-pill-text flex-1 min-w-0"
                 style={{ opacity: atRest(whenTextOpacity, 1) }}
               >
-                <label className="block text-[11px] uppercase tracking-wider text-muted-foreground font-bold mb-1">
+                <span className="block text-[11px] uppercase tracking-wider text-muted-foreground font-bold mb-1">
                   When
-                </label>
-                <input
-                  type="text"
-                  placeholder="Select dates"
-                  className="bg-transparent border-none outline-none text-sm font-bold text-foreground placeholder:text-muted-foreground w-full"
-                />
+                </span>
+                {/* A range picker rather than the free-text input this used to
+                    be. The panel is PORTALLED by Popover, so it adds nothing to
+                    the pill's own box and the hand-computed
+                    --hero-pill-compact-width is untouched. */}
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className="block w-full truncate bg-transparent border-none outline-none text-left text-sm font-bold text-foreground"
+                    >
+                      {dateLabel ?? (
+                        <span className="text-muted-foreground">
+                          Select dates
+                        </span>
+                      )}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="start"
+                    sideOffset={12}
+                    className="w-auto overflow-hidden rounded-[2rem] border-none p-0 shadow-2xl"
+                  >
+                    <CalendarPicker
+                      initialFocus
+                      mode="range"
+                      selected={search.range}
+                      onSelect={search.setRange}
+                      numberOfMonths={2}
+                      className="p-4"
+                    />
+                  </PopoverContent>
+                </Popover>
               </motion.div>
             </div>
 
@@ -321,19 +755,57 @@ export function ScrollHero() {
                 className="hero-pill-text flex-1 min-w-0"
                 style={{ opacity: atRest(travelersTextOpacity, 1) }}
               >
-                <label className="block text-[11px] uppercase tracking-wider text-muted-foreground font-bold mb-1">
+                <span className="block text-[11px] uppercase tracking-wider text-muted-foreground font-bold mb-1">
                   Travelers
-                </label>
-                <input
-                  type="text"
-                  placeholder="2 adults"
-                  className="bg-transparent border-none outline-none text-sm font-bold text-foreground placeholder:text-muted-foreground w-full"
-                />
+                </span>
+                {/* Steppers rather than free text: "2 adults" typed into an
+                    input is not something a URL contract can rely on parsing.
+                    Portalled like the calendar above, for the same reason. */}
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      className="block w-full truncate bg-transparent border-none outline-none text-left text-sm font-bold text-foreground"
+                    >
+                      {travelersLabel ?? (
+                        <span className="text-muted-foreground">2 adults</span>
+                      )}
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="start"
+                    sideOffset={12}
+                    className="w-80 rounded-[2rem] border-none p-6 shadow-2xl"
+                  >
+                    <div className="space-y-6">
+                      <TravelerStepper
+                        label="Adults"
+                        hint="Ages 13+"
+                        value={search.adults ?? DEFAULT_ADULTS}
+                        min={1}
+                        onChange={search.setAdults}
+                      />
+                      <TravelerStepper
+                        label="Children"
+                        hint="Ages 2–12"
+                        value={search.children ?? 0}
+                        min={0}
+                        onChange={search.setChildren}
+                      />
+                    </div>
+                  </PopoverContent>
+                </Popover>
               </motion.div>
             </div>
 
-            <Link
-              href="/packages"
+            {/* A button now, not a Link: the destination depends on what the
+                fields hold, so it is built at click time. Same element name,
+                same data attribute and the same .hero-pill-btn class, so the
+                pill's collapse CSS is unaffected. */}
+            <button
+              type="button"
+              onClick={search.submit}
+              aria-label="Search packages"
               data-hero-pill-btn
               className="hero-pill-btn w-full lg:w-auto bg-primary text-primary-foreground rounded-full flex items-center justify-center hover:bg-primary/90 transition-colors shrink-0 font-bold text-sm uppercase tracking-widest"
             >
@@ -347,7 +819,7 @@ export function ScrollHero() {
               >
                 Search
               </motion.span>
-            </Link>
+            </button>
           </div>
         </div>
       </motion.div>
@@ -397,20 +869,45 @@ export function ScrollHero() {
             scaleX: atRest(imageScaleX, 1),
           }}
         >
-          <HeroCarousel images={FALLBACK_IMAGES} />
+          <HeroCarousel images={HERO_IMAGES} onReady={signalHeroReady} />
 
           {/* Fading overlay content inside the image */}
           <motion.div
             className="absolute inset-0 flex flex-col justify-end pb-8 sm:pb-12 md:pb-16 px-5 sm:px-6 md:px-12 z-20 text-center sm:text-left"
             style={{ opacity: atRest(contentOpacity, 1) }}
           >
-            <div className="max-w-7xl mx-auto w-full">
-              <p className="text-[11px] sm:text-sm uppercase tracking-[0.2em] sm:tracking-[0.25em] text-accent font-bold mb-2 sm:mb-4 drop-shadow-md">
+            {/* Readability scrim. It lives INSIDE this element on purpose: the
+                parent is the one already driven by contentOpacity, so the
+                darkness fades out on the very same motion value as the words it
+                exists for and no dark rectangle can be left behind when the
+                hero shrinks.
+
+                It paints UNDER the copy by document order, not by z-index — the
+                content wrapper below is `relative` so that both are positioned
+                and the later one wins. A negative z-index here would be wrong:
+                at opacity 1 this parent establishes no stacking context, so the
+                scrim would escape it and fall behind the carousel's own z-10
+                gradients.
+
+                sm:block keeps phones untouched — HeroCarousel already carries a
+                deliberate sm:hidden full-frame scrim for that case, and
+                stacking this on top of it would crush the photograph. */}
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 hidden sm:block"
+              style={{ background: HERO_SCRIM_BACKGROUND }}
+            />
+            <div className="relative max-w-7xl mx-auto w-full">
+              <p
+                className="text-[11px] sm:text-sm uppercase tracking-[0.2em] sm:tracking-[0.25em] font-semibold mb-2 sm:mb-4"
+                style={{ color: HERO_GOLD, textShadow: HERO_TEXT_SHADOW }}
+              >
                 Discover Sri Lanka
               </p>
               <h1
-                className="text-primary-foreground mb-2 sm:mb-4 drop-shadow-lg"
+                className="text-primary-foreground mb-2 sm:mb-4"
                 style={{
+                  textShadow: HERO_TEXT_SHADOW,
                   /* The floor was 2.5rem, so at 375px this still rendered at
                      40px and two lines of it swallowed the photograph. The
                      ceiling and the 5vw ramp are unchanged, so the desktop
@@ -422,9 +919,12 @@ export function ScrollHero() {
               >
                 Ayubowan! Welcome to
                 <br />
-                <span className="text-accent">Travel Ready Tours.</span>
+                <span style={{ color: HERO_GOLD }}>Travel Ready Tours.</span>
               </h1>
-              <p className="text-primary-foreground/90 text-sm sm:text-lg md:text-xl font-medium max-w-2xl mx-auto sm:mx-0 drop-shadow-md">
+              <p
+                className="text-primary-foreground/90 text-sm sm:text-lg md:text-xl font-medium max-w-2xl mx-auto sm:mx-0"
+                style={{ textShadow: HERO_TEXT_SHADOW }}
+              >
                 Plan unforgettable Sri Lankan journeys with trusted local
                 experts.
               </p>
