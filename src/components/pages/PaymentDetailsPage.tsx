@@ -29,12 +29,20 @@ export function PaymentDetailsPage() {
   const { cart, dates, travelers, clearCart, removeFromCart, isHydrated, setBookingConfirmation } = useTrip();
 
   const [contactDetails, setContactDetails] = useState<any>(null);
+  // Stays are confirmed by our team first and paid from an emailed link, so online payment at
+  // checkout is only offered when the cart has no stay in it.
+  const hasStay = cart.some((item) => Boolean((item as any).selectedRooms?.length || (item as any).checkInDate));
+  const onlineAtCheckout = ONLINE_PAYMENTS_ENABLED && !hasStay;
   const [paymentMethod, setPaymentMethod] = useState<"pay_at_property" | "bank_transfer" | "online">(
     ONLINE_PAYMENTS_ENABLED ? "online" : "pay_at_property"
   );
   // Set once the server has the booking request, so retrying a failed payment never creates a second one.
-  const createdInquiry = useRef<{ id: string; reference: string; createdAt?: string } | null>(null);
-  const payingOnline = ONLINE_PAYMENTS_ENABLED && paymentMethod === "online";
+  // If a stay is in the cart the online option is not offered, so fall back to a request.
+  useEffect(() => {
+    if (!onlineAtCheckout && paymentMethod === "online") setPaymentMethod("pay_at_property");
+  }, [onlineAtCheckout, paymentMethod]);
+    const createdInquiry = useRef<{ id: string; reference: string; createdAt?: string } | null>(null);
+  const payingOnline = onlineAtCheckout && paymentMethod === "online";
   const [isLoaded, setIsLoaded] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -366,8 +374,13 @@ export function PaymentDetailsPage() {
             <div>
               <h3 className="text-lg font-black text-slate-900 tracking-tight mb-4">Payment Method Selection</h3>
               
-              <div className={`grid gap-4 mb-4 ${ONLINE_PAYMENTS_ENABLED ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
-                {ONLINE_PAYMENTS_ENABLED && (
+              {ONLINE_PAYMENTS_ENABLED && hasStay && (
+                <p className="mb-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm font-medium text-slate-600">
+                  Stays are confirmed by our team first. After you send this request we check availability and email you the price with a secure link to pay online.
+                </p>
+              )}
+              <div className={`grid gap-4 mb-4 ${onlineAtCheckout ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+                {onlineAtCheckout && (
                   <button
                     type="button"
                     onClick={() => setPaymentMethod("online")}
