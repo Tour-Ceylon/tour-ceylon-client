@@ -7,7 +7,8 @@ import { Stepper } from "@/components/Stepper";
 import { TransportSummaryCard } from "@/components/transport/TransportSummaryCard";
 import { useTrip } from "@/context/TripContext";
 import type { BookingConfirmationItem } from "@/context/TripContext";
-import { createTransportBooking } from "@/lib/api/services";
+import { createPaymentCheckout, createTransportBooking } from "@/lib/api/services";
+import { ONLINE_PAYMENTS_ENABLED, redirectToGateway, savePendingPayment } from "@/lib/payments";
 import { cn } from "@/components/ui/utils";
 import { format, parseISO } from "date-fns";
 
@@ -110,6 +111,9 @@ export function TransportReviewPage() {
   const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
   const [isLoaded, setIsLoaded] = React.useState(false);
+  const [payOnline, setPayOnline] = React.useState(ONLINE_PAYMENTS_ENABLED);
+  // Set once the booking exists, so a payment retry never creates a second booking.
+  const createdBooking = React.useRef<{ id: string; reference: string } | null>(null);
 
   React.useEffect(() => {
     try {
@@ -197,7 +201,9 @@ export function TransportReviewPage() {
     const total = round2(draft.totalPrice);
 
     try {
-      const response = await createTransportBooking({
+      const response = createdBooking.current
+        ? { id: createdBooking.current.id, booking_reference: createdBooking.current.reference }
+        : await createTransportBooking({
         vehicle_category_id: draft.vehicle.category_id,
         customer_name: `${form.firstName.trim()} ${form.lastName.trim()}`,
         customer_email: form.email.trim(),
@@ -225,6 +231,7 @@ export function TransportReviewPage() {
         total_price: total,
         currency: "USD",
       });
+      createdBooking.current = { id: response.id, reference: response.booking_reference };
 
       const item: BookingConfirmationItem = {
         bookingId: response.id,
@@ -243,12 +250,48 @@ export function TransportReviewPage() {
         items: [item],
       });
 
-      try {
-        sessionStorage.removeItem("transportBookingDraft");
-        sessionStorage.removeItem(CONTACT_STORAGE_KEY);
-      } catch {
-        /* nothing to clean up */
+      const clearDraft = () => {
+        try {
+          sessionStorage.removeItem("transportBookingDraft");
+          sessionStorage.removeItem(CONTACT_STORAGE_KEY);
+        } catch {
+          /* nothing to clean up */
+        }
+      };
+
+      if (ONLINE_PAYMENTS_ENABLED && payOnline) {
+        try {
+          const checkout = await createPaymentCheckout({
+            target_type: "transport_booking",
+            target_id: response.id,
+            booking_reference: response.booking_reference,
+            customer_email: form.email.trim(),
+          });
+          savePendingPayment({
+            paymentId: checkout.payment_id,
+            reference: response.booking_reference,
+            email: form.email.trim(),
+            amount: total,
+            currency: "USD",
+          });
+          clearDraft();
+          redirectToGateway(checkout.url, checkout.method, checkout.fields);
+          return; // the browser leaves for the payment page
+        } catch (paymentError) {
+          // The booking already exists, so keep the form and let the customer retry the payment.
+          console.error("Could not start online payment", paymentError);
+          const reason =
+            paymentError instanceof Error && paymentError.message ? ` (${paymentError.message})` : "";
+          setSubmitError(
+            `Your booking ${response.booking_reference} is saved, but we couldn't start the payment${reason}. ` +
+              `Press the button to try again, or choose "Send a request only" and we will contact you.`
+          );
+          setIsSubmitting(false);
+          return;
+        }
       }
+
+      clearDraft();
       router.push("/confirmation");
     } catch (error) {
       setSubmitError(
@@ -273,7 +316,9 @@ export function TransportReviewPage() {
           <div>
             <h1 className="text-3xl font-black tracking-tight text-foreground text-balance">Review & Request</h1>
             <p className="mt-2 max-w-prose text-muted-foreground">
-              Check your transfer, tell us who is travelling, and send your request. Nothing is charged today.
+              {ONLINE_PAYMENTS_ENABLED && payOnline
+                ? "Check your transfer, tell us who is travelling, and continue to our secure payment page."
+                : "Check your transfer, tell us who is travelling, and send your request. Nothing is charged today."}
             </p>
           </div>
 
@@ -400,6 +445,36 @@ export function TransportReviewPage() {
             </fieldset>
             </div>
 
+            {ONLINE_PAYMENTS_ENABLED && (
+              <fieldset className="space-y-3 border-t border-border pt-8">
+                <legend className="mb-1 text-lg font-black tracking-tight text-foreground">Payment</legend>
+                {[
+                  { value: true, title: "Pay online now", body: "Secure card payment on PayHere. Your transfer is confirmed as soon as it goes through." },
+                  { value: false, title: "Send a request only", body: "Nothing is charged today. We confirm availability by email first." },
+                ].map((option) => (
+                  <label
+                    key={String(option.value)}
+                    className={cn(
+                      "flex cursor-pointer gap-3 rounded-2xl border p-4 transition-colors focus-within:ring-2 focus-within:ring-ring",
+                      payOnline === option.value ? "border-primary bg-primary/5" : "border-border hover:bg-muted/50"
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="payment-choice"
+                      checked={payOnline === option.value}
+                      onChange={() => setPayOnline(option.value)}
+                      className="mt-1 h-4 w-4 accent-[var(--primary)]"
+                    />
+                    <span>
+                      <span className="block text-sm font-bold text-foreground">{option.title}</span>
+                      <span className="block text-sm leading-relaxed text-muted-foreground">{option.body}</span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+
             <div className="flex flex-col gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
               <button
                 type="button"
@@ -415,11 +490,12 @@ export function TransportReviewPage() {
               >
                 {isSubmitting ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Sending Request…
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />{" "}
+                    {ONLINE_PAYMENTS_ENABLED && payOnline ? "Preparing Payment…" : "Sending Request…"}
                   </>
                 ) : (
                   <>
-                    Send Booking Request
+                    {ONLINE_PAYMENTS_ENABLED && payOnline ? "Continue to Payment" : "Send Booking Request"}
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0" aria-hidden />
                   </>
                 )}
@@ -477,7 +553,9 @@ export function TransportReviewPage() {
             }}
           >
             <p className="text-center text-xs text-muted-foreground">
-              This is a booking request. Nothing is charged today.
+              {ONLINE_PAYMENTS_ENABLED && payOnline
+                ? "You will pay on PayHere's secure page. We never see your card details."
+                : "This is a booking request. Nothing is charged today."}
             </p>
           </TransportSummaryCard>
         </div>

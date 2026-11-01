@@ -20,6 +20,9 @@ import type {
   StayPropertyResponse,
   TransportLocationSuggestion,
   TransportBookingRequest,
+  PaymentCheckoutRequest,
+  PaymentCheckoutResponse,
+  PaymentStatusResponse,
   TransportBookingResponse,
   TransportQuoteRequest,
   TransportQuoteResponse,
@@ -260,6 +263,30 @@ export async function createTransportBooking(
     requiresAuth: false,
     body: JSON.stringify(payload),
   });
+}
+
+export async function createPaymentCheckout(
+  payload: PaymentCheckoutRequest
+): Promise<PaymentCheckoutResponse> {
+  return apiRequest<PaymentCheckoutResponse>("/payments/checkout", {
+    method: "POST",
+    requiresAuth: false,
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getPaymentStatus(
+  paymentId: string,
+  email?: string
+): Promise<PaymentStatusResponse> {
+  const params = new URLSearchParams();
+  if (email) params.set("email", email);
+  const query = params.toString();
+
+  return apiRequest<PaymentStatusResponse>(
+    `/payments/${encodeURIComponent(paymentId)}/status${query ? `?${query}` : ""}`,
+    { requiresAuth: false }
+  );
 }
 
 export async function searchTransportLocations(

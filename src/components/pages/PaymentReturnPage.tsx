@@ -1,0 +1,150 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { CheckCircle2, Clock, Loader2, XCircle } from "lucide-react";
+import { getPaymentStatus } from "@/lib/api/services";
+import type { PaymentStatusValue } from "@/lib/api/types";
+import { clearPendingPayment, readPendingPayment } from "@/lib/payments";
+import type { PendingPayment } from "@/lib/payments";
+
+const POLL_INTERVAL_MS = 3000;
+const POLL_LIMIT = 20; // about a minute; PayHere's notification usually arrives within seconds
+
+type View = "checking" | "paid" | "failed" | "cancelled" | "waiting" | "unknown";
+
+function viewFor(status: PaymentStatusValue): View | null {
+  if (status === "succeeded") return "paid";
+  if (status === "failed" || status === "chargedback") return "failed";
+  if (status === "cancelled") return "cancelled";
+  return null; // initiated or pending: keep polling
+}
+
+export function PaymentReturnPage() {
+  const [pending, setPending] = React.useState<PendingPayment | null>(null);
+  const [view, setView] = React.useState<View>("checking");
+  const [attempt, setAttempt] = React.useState(0);
+
+  React.useEffect(() => {
+    const stored = readPendingPayment();
+    setPending(stored);
+    if (!stored) setView("unknown");
+  }, []);
+
+  React.useEffect(() => {
+    if (!pending) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    let count = 0;
+
+    const poll = async () => {
+      try {
+        const result = await getPaymentStatus(pending.paymentId, pending.email);
+        const next = viewFor(result.status);
+        if (cancelled) return;
+        if (next) {
+          setView(next);
+          if (next === "paid") clearPendingPayment();
+          return;
+        }
+      } catch {
+        /* a failed poll just tries again */
+      }
+      count += 1;
+      if (cancelled) return;
+      if (count >= POLL_LIMIT) {
+        setView("waiting");
+        return;
+      }
+      timer = setTimeout(poll, POLL_INTERVAL_MS);
+    };
+
+    setView("checking");
+    poll();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [pending, attempt]);
+
+  const reference = pending?.reference;
+
+  return (
+    <div className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-4 py-16 text-center">
+      {view === "checking" && (
+        <>
+          <Loader2 className="h-10 w-10 animate-spin text-primary" aria-hidden />
+          <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Checking your payment…</h1>
+          <p className="mt-2 text-muted-foreground">This usually takes a few seconds. Please keep this page open.</p>
+        </>
+      )}
+
+      {view === "paid" && (
+        <>
+          <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
+          <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Payment received</h1>
+          <p className="mt-2 text-muted-foreground">
+            Thank you. We have received your payment for {reference ? <strong>{reference}</strong> : "your booking"} and emailed you a receipt. Our team will be in touch with the next steps.
+          </p>
+          <Link href="/confirmation" className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground">
+            View Booking
+          </Link>
+        </>
+      )}
+
+      {view === "failed" && (
+        <>
+          <XCircle className="h-12 w-12 text-destructive" aria-hidden />
+          <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Payment didn&apos;t go through</h1>
+          <p className="mt-2 text-muted-foreground">
+            Your card was not charged. Your booking {reference ? <strong>{reference}</strong> : ""} is still saved, so you can contact us to try again.
+          </p>
+          <Link href="/contact" className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground">
+            Contact Us
+          </Link>
+        </>
+      )}
+
+      {view === "cancelled" && (
+        <>
+          <XCircle className="h-12 w-12 text-muted-foreground" aria-hidden />
+          <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Payment cancelled</h1>
+          <p className="mt-2 text-muted-foreground">You were not charged. Your booking request is still saved.</p>
+          <Link href="/" className="mt-8 inline-flex h-12 items-center rounded-xl border border-border px-8 text-sm font-bold text-foreground">
+            Back to Home
+          </Link>
+        </>
+      )}
+
+      {view === "waiting" && (
+        <>
+          <Clock className="h-12 w-12 text-muted-foreground" aria-hidden />
+          <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Still waiting for confirmation</h1>
+          <p className="mt-2 text-muted-foreground">
+            We haven&apos;t heard back from the payment provider yet. If you were charged, we will email you as soon as it clears.
+          </p>
+          <button
+            type="button"
+            onClick={() => setAttempt((n) => n + 1)}
+            className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground"
+          >
+            Check Again
+          </button>
+        </>
+      )}
+
+      {view === "unknown" && (
+        <>
+          <Clock className="h-12 w-12 text-muted-foreground" aria-hidden />
+          <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">We couldn&apos;t find your payment</h1>
+          <p className="mt-2 text-muted-foreground">
+            This page only works in the browser where you started the payment. Check your email for a receipt.
+          </p>
+          <Link href="/" className="mt-8 inline-flex h-12 items-center rounded-xl border border-border px-8 text-sm font-bold text-foreground">
+            Back to Home
+          </Link>
+        </>
+      )}
+    </div>
+  );
+}

@@ -672,6 +672,41 @@ export interface TransportBookingResponse {
   payment_status: string;
 }
 
+export interface PaymentCheckoutRequest {
+  target_type: "transport_booking" | "booking_inquiry";
+  target_id: string;
+  booking_reference?: string;
+  customer_email?: string;
+  /** What the customer was shown; the server rejects the checkout if its own price differs. */
+  expected_amount?: number;
+}
+
+export interface PaymentCheckoutResponse {
+  payment_id: string;
+  order_id: string;
+  url: string;
+  method: string;
+  fields: Record<string, string>;
+  amount: number | string;
+  currency: string;
+}
+
+export type PaymentStatusValue =
+  | "initiated"
+  | "pending"
+  | "succeeded"
+  | "failed"
+  | "cancelled"
+  | "chargedback";
+
+export interface PaymentStatusResponse {
+  payment_id: string;
+  order_id: string;
+  status: PaymentStatusValue;
+  amount: number | string;
+  currency: string;
+}
+
 export interface TransportQuoteResponse {
   pickup_location: string;
   destination_location: string;
