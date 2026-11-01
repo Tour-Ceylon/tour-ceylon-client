@@ -242,19 +242,11 @@ function SignUpContent() {
     setIsSubmitting(true);
 
     try {
-      console.info("[auth][sign-up] starting email sign-up create", {
-        flow: "email_password",
-        email,
-      });
       const createResult = await signUp.password({
         emailAddress: email,
         firstName: firstName.trim() || undefined,
         lastName: lastName.trim() || undefined,
         password,
-      });
-      console.info("[auth][sign-up] email sign-up create completed", {
-        flow: "email_password",
-        status: signUp.status,
       });
       const createCode = getFirstClerkErrorCode(createResult);
 

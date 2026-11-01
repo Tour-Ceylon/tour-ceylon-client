@@ -1,7 +1,5 @@
 export type ApiErrorDetail = string | string[];
 
-import { dispatchOpenAuthModal } from "@/components/auth/AuthModalProvider";
-
 export class ApiError extends Error {
   status: number;
   detail: ApiErrorDetail;

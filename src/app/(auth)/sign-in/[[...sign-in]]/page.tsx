@@ -6,21 +6,7 @@ import { FormEvent, useMemo, useState, useEffect, useRef } from "react";
 import { useAuth, useClerk, useSignIn } from "@clerk/nextjs";
 import { useTrip } from "@/context/TripContext";
 import { getAuthSyncErrorMessage, syncAuthenticatedUserWithRetry } from "@/lib/auth/auth-completion";
-import { finalizeClientSignIn } from "@/lib/auth/clerk-flow";
-
-function getSafeRedirectTarget(rawTarget: string | null): string {
-  if (!rawTarget) {
-    return "/";
-  }
-
-  const trimmed = rawTarget.trim();
-
-  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("://")) {
-    return "/";
-  }
-
-  return trimmed;
-}
+import { finalizeClientSignIn, getSafeRedirectTarget } from "@/lib/auth/clerk-flow";
 
 function getClerkErrorText(error: unknown): string {
   const clerkError = error as { errors?: Array<{ longMessage?: string; message?: string }> };
@@ -57,6 +43,11 @@ function SignInContent() {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isRedirecting, setIsRedirecting] = useState(false);
+  const [isResetMode, setIsResetMode] = useState(false);
+  const [resetCodeSent, setResetCodeSent] = useState(false);
+  const [resetCode, setResetCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
 
   const completeAuthentication = (destination: string) => {
     // Run backend user sync in the background without blocking navigation
@@ -91,9 +82,13 @@ function SignInContent() {
   // Suppress rendering while navigating away (covers both just-signed-in and already-signed-in cases)
   if (isLoaded && (isSignedIn || Boolean(clerk.session) || Boolean(clerk.user))) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-muted-foreground">Redirecting...</p>
+      <div className="min-h-screen bg-background flex items-center justify-center p-4">
+        <div className="flex flex-col items-center gap-4 text-center">
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-[color:var(--gold-deep)] border-t-transparent shadow-sm" />
+          <div>
+            <p className="text-sm font-semibold text-foreground">Taking you to your journey...</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Please wait while we finalize your session</p>
+          </div>
         </div>
       </div>
     );
@@ -206,6 +201,78 @@ function SignInContent() {
     }
   };
 
+  const handleRequestPasswordReset = async () => {
+    if (!email) {
+      setErrorMessage("Please enter your email address first so we can send a reset code.");
+      return;
+    }
+    if (!signIn) return;
+    setIsSubmitting(true);
+    setErrorMessage(null);
+    setResetNotice(null);
+    try {
+      const signInObj = signIn as any;
+      if (signInObj.resetPasswordEmailCode?.sendCode) {
+        await signInObj.create({ identifier: email });
+        await signInObj.resetPasswordEmailCode.sendCode();
+      } else {
+        await signInObj.create({
+          strategy: "reset_password_email_code",
+          identifier: email,
+        });
+      }
+      setResetCodeSent(true);
+      setIsResetMode(true);
+      setResetNotice("A verification code has been sent to your email.");
+    } catch (err: unknown) {
+      setErrorMessage(getClerkErrorText(err) || "Failed to send reset code. Please check your email.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleResetPasswordSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!signIn) return;
+    setIsSubmitting(true);
+    setErrorMessage(null);
+    setResetNotice(null);
+    try {
+      const signInObj = signIn as any;
+      let result: any;
+      if (signInObj.resetPasswordEmailCode?.verifyCode) {
+        await signInObj.resetPasswordEmailCode.verifyCode({ code: resetCode });
+        result = await signInObj.resetPasswordEmailCode.submitPassword({ password: newPassword });
+      } else if (signInObj.attemptFirstFactor) {
+        result = await signInObj.attemptFirstFactor({
+          strategy: "reset_password_email_code",
+          code: resetCode,
+          password: newPassword,
+        });
+      }
+      if (result?.status === "complete" || signIn.status === "complete") {
+        let finalizedDestination = redirectTo;
+        await finalizeClientSignIn({
+          fallbackTo: redirectTo,
+          routerReplace: (to) => {
+            finalizedDestination = getSafeRedirectTarget(to);
+          },
+          signIn,
+        });
+        await completeAuthentication(finalizedDestination);
+        return;
+      }
+      setResetNotice("Password updated successfully. Please sign in with your new password.");
+      setIsResetMode(false);
+      setResetCodeSent(false);
+      setPassword("");
+    } catch (err: unknown) {
+      setErrorMessage(getClerkErrorText(err) || "Failed to reset password. Please verify the code.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background">
       <div className="mx-auto flex min-h-screen w-full max-w-6xl flex-col lg:flex-row">
@@ -263,56 +330,130 @@ function SignInContent() {
               </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-5">
-              <div className="space-y-2">
-                <label htmlFor="email" className="text-sm font-medium text-foreground">
-                  Email address
-                </label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  autoComplete="email"
-                  aria-invalid={errorMessage ? "true" : "false"}
-                  required
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
-                  placeholder="you@example.com"
-                  disabled={isSubmitting}
-                />
+            {resetNotice && (
+              <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                {resetNotice}
               </div>
+            )}
 
-              <div className="space-y-2">
-                <label htmlFor="password" className="text-sm font-medium text-foreground">
-                  Password
-                </label>
-                <input
+            {isResetMode ? (
+              <form onSubmit={handleResetPasswordSubmit} className="space-y-5">
+                <div className="space-y-2">
+                  <label htmlFor="resetCode" className="text-sm font-medium text-foreground">
+                    Verification Code
+                  </label>
+                  <input
+                    id="resetCode"
+                    name="resetCode"
+                    type="text"
+                    required
+                    value={resetCode}
+                    onChange={(e) => setResetCode(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
+                    placeholder="Enter 6-digit code"
+                    disabled={isSubmitting}
+                  />
+                </div>
 
-                  id="password"
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  aria-invalid={errorMessage ? "true" : "false"}
-                  required
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
-                  placeholder="Enter your password"
-                  disabled={isSubmitting}
-                />
-              </div>
+                <div className="space-y-2">
+                  <label htmlFor="newPassword" className="text-sm font-medium text-foreground">
+                    New Password
+                  </label>
+                  <input
+                    id="newPassword"
+                    name="newPassword"
+                    type="password"
+                    required
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
+                    placeholder="Enter new password"
+                    disabled={isSubmitting}
+                  />
+                </div>
 
-              <FormAlert message={errorMessage} />
+                <FormAlert message={errorMessage} />
 
-              <button
-                type="submit"
-                disabled={isSubmitting || !isLoaded}
-                className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-white transition hover:bg-[color:var(--navy-medium)] disabled:cursor-not-allowed disabled:bg-muted-foreground/40"
-              >
-                {isSubmitting ? "Signing in..." : "Sign In"}
-              </button>
-            </form>
+                <button
+                  type="submit"
+                  disabled={isSubmitting || !isLoaded}
+                  className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-white transition hover:bg-[color:var(--navy-medium)] disabled:cursor-not-allowed disabled:bg-muted-foreground/40"
+                >
+                  {isSubmitting ? "Resetting Password..." : "Set New Password"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsResetMode(false);
+                    setResetCodeSent(false);
+                    setErrorMessage(null);
+                  }}
+                  className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-input bg-white px-4 text-sm font-semibold text-foreground transition hover:bg-primary/5"
+                >
+                  Back to Sign In
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-5">
+                <div className="space-y-2">
+                  <label htmlFor="email" className="text-sm font-medium text-foreground">
+                    Email address
+                  </label>
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    aria-invalid={errorMessage ? "true" : "false"}
+                    required
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
+                    placeholder="you@example.com"
+                    disabled={isSubmitting}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="password" className="text-sm font-medium text-foreground">
+                      Password
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleRequestPasswordReset}
+                      className="text-xs font-semibold text-[color:var(--gold-deep-text)] hover:text-primary"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <input
+                    id="password"
+                    name="password"
+                    type="password"
+                    autoComplete="current-password"
+                    aria-invalid={errorMessage ? "true" : "false"}
+                    required
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
+                    placeholder="Enter your password"
+                    disabled={isSubmitting}
+                  />
+                </div>
+
+                <FormAlert message={errorMessage} />
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting || !isLoaded}
+                  className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-white transition hover:bg-[color:var(--navy-medium)] disabled:cursor-not-allowed disabled:bg-muted-foreground/40"
+                >
+                  {isSubmitting ? "Signing in..." : "Sign In"}
+                </button>
+              </form>
+            )}
 
             <p className="mt-6 text-sm text-muted-foreground">
               New to Travel Ready Tours?{" "}

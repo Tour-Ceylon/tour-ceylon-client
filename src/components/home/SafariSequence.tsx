@@ -367,7 +367,7 @@ const RESTING_GEOMETRY: Geometry = {
 };
 
 function listingHref(safari: UiListing) {
-  return `/browse?tab=Safaris&listingId=${safari.id}`;
+  return safari.id ? `/detail/${safari.id}` : "/browse?tab=Safaris";
 }
 
 /** One entrance: in from the right, after `delay`. `distance` 0 for reduced

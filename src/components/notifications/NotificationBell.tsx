@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Bell, RotateCcw, Check } from "lucide-react";
 import { useUser } from "@clerk/nextjs";
 import { formatDistanceToNow } from "date-fns";
@@ -26,10 +26,14 @@ export function NotificationBell({ className = "" }: NotificationBellProps) {
   const [error, setError] = useState<string | null>(null);
   const [isAuthError, setIsAuthError] = useState(false);
   const [selectedNotification, setSelectedNotification] = useState<ClientNotification | null>(null);
+  const lastFetchedRef = useRef<number>(0);
 
   // Fetch notifications
-  const fetchNotifications = async () => {
+  const fetchNotifications = async (force = false) => {
     if (!isSignedIn) return;
+    const now = Date.now();
+    if (!force && now - lastFetchedRef.current < 20000) return;
+    lastFetchedRef.current = now;
     
     try {
       setIsLoading(true);
@@ -193,7 +197,7 @@ export function NotificationBell({ className = "" }: NotificationBellProps) {
                 <div className="p-4 text-center">
                   <p className="text-sm text-muted-foreground mb-3">{error}</p>
                   <button
-                    onClick={fetchNotifications}
+                    onClick={() => fetchNotifications(true)}
                     className="text-xs text-primary hover:underline flex items-center gap-1 mx-auto"
                   >
                     <RotateCcw className="w-3 h-3" />

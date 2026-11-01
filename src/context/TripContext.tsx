@@ -172,6 +172,11 @@ export function TripProvider({ children }: { children: ReactNode }) {
         const parsed = Number(savedTravelers);
         if (!isNaN(parsed) && parsed > 0) setTravelers(parsed);
       }
+      const savedConfirmation = sessionStorage.getItem("tripConfirmation");
+      if (savedConfirmation) {
+        const parsed = JSON.parse(savedConfirmation);
+        if (parsed?.reference) setBookingConfirmation(parsed);
+      }
     } catch {
       /* storage might be disabled in private browsing */
     } finally {
@@ -200,6 +205,17 @@ export function TripProvider({ children }: { children: ReactNode }) {
       localStorage.setItem("tripTravelers", String(travelers));
     } catch {}
   }, [travelers]);
+
+  const setBookingConfirmationWithStorage = (conf: BookingConfirmationState | null) => {
+    setBookingConfirmation(conf);
+    try {
+      if (conf) {
+        sessionStorage.setItem("tripConfirmation", JSON.stringify(conf));
+      } else {
+        sessionStorage.removeItem("tripConfirmation");
+      }
+    } catch {}
+  };
 
   const clearCart = () => {
     setCart([]);
@@ -236,7 +252,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
         reorderCart,
         clearCart,
         setBackendUserId,
-        setBookingConfirmation,
+        setBookingConfirmation: setBookingConfirmationWithStorage,
       }}
     >
       {children}

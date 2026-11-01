@@ -34,6 +34,29 @@ function VerifyEmailContent() {
   const [code, setCode] = useState("");
   const [isVerifying, setIsVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendNotice, setResendNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const interval = setInterval(() => {
+      setResendCooldown((prev) => prev - 1);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [resendCooldown]);
+
+  const handleResendCode = async () => {
+    if (!signUp || resendCooldown > 0) return;
+    setError(null);
+    setResendNotice(null);
+    try {
+      await signUp.verifications.sendEmailCode();
+      setResendNotice("A new verification code has been sent to your email.");
+      setResendCooldown(30);
+    } catch (err: any) {
+      setError(err?.errors?.[0]?.message || "Failed to resend code. Please wait a moment.");
+    }
+  };
 
   const completeAuthentication = async (destination: string) => {
     setError("Finalizing session...");
@@ -171,6 +194,12 @@ function VerifyEmailContent() {
 
               <FormAlert message={error} />
 
+              {resendNotice && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                  {resendNotice}
+                </div>
+              )}
+
               <button
                 type="submit"
                 disabled={isVerifying || !isLoaded || !signUp}
@@ -178,6 +207,19 @@ function VerifyEmailContent() {
               >
                 {isVerifying ? "Verifying..." : "Verify Email"}
               </button>
+
+              {isLoaded && signUp && (
+                <div className="text-center pt-2">
+                  <button
+                    type="button"
+                    onClick={handleResendCode}
+                    disabled={resendCooldown > 0 || isVerifying}
+                    className="text-xs font-semibold text-[color:var(--gold-deep-text)] hover:text-primary disabled:text-muted-foreground/60 disabled:cursor-not-allowed"
+                  >
+                    {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : "Didn't receive a code? Resend"}
+                  </button>
+                </div>
+              )}
 
               {isLoaded && !signUp && (
                 <button

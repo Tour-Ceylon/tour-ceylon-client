@@ -19,7 +19,9 @@ async function handleRequest(req: NextRequest, props: { params: Promise<{ path: 
   };
 
   const executeFetch = async (targetUrl: string) => {
-    console.log(`[Proxy] ${req.method} -> ${targetUrl}`);
+    if (process.env.NODE_ENV === "development") {
+      console.log(`[Proxy] ${req.method} -> ${targetUrl}`);
+    }
     const headers = new Headers();
     const contentType = req.headers.get("content-type");
     const authorization = req.headers.get("authorization");
@@ -54,7 +56,9 @@ async function handleRequest(req: NextRequest, props: { params: Promise<{ path: 
 
     // If it fails with 404, 502, 405, or if we got a 307 redirect (to avoid extra hops), try the alternative
     if (response.status === 404 || response.status === 502 || response.status === 405 || response.status === 307) {
-      console.log(`[Proxy] Retrying with alternative slash (Status: ${response.status})...`);
+      if (process.env.NODE_ENV === "development") {
+        console.log(`[Proxy] Retrying with alternative slash (Status: ${response.status})...`);
+      }
       const retryResponse = await executeFetch(getTargetUrl(!hasTrailingSlash));
       if (retryResponse.ok) {
         response = retryResponse;

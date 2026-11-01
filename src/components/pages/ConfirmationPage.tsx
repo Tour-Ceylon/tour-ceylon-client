@@ -44,41 +44,39 @@ export function ConfirmationPage() {
           <span className="text-muted-foreground" style={{ fontSize: "0.8125rem" }}>
             Inquiry reference:{" "}
           </span>
-          <span className="text-foreground" style={{ fontSize: "0.9375rem", fontWeight: 600 }}>
+          <span className="font-mono font-bold" style={{ fontSize: "0.8125rem" }}>
             {bookingConfirmation.reference}
           </span>
         </div>
         </SuccessState>
       </div>
 
-      <div className="bg-white rounded-2xl border border-border p-6 mb-6">
-        <h2 className="mb-5" style={{ fontSize: "1.125rem", fontWeight: 500 }}>
-          Booking summary
+      <div className="p-6 bg-card border border-border rounded-2xl mb-8">
+        <h2 className="mb-4" style={{ fontSize: "1.0625rem", fontWeight: 700 }}>
+          Items requested
         </h2>
         <div className="space-y-3">
           {bookingConfirmation.items.map((item, index) => (
-            <div key={`${item.bookingId}-${index}`} className="flex items-center gap-4">
-              <div className="w-8 h-8 rounded-full bg-secondary text-secondary-foreground flex items-center justify-center shrink-0" style={{ fontSize: "0.75rem", fontWeight: 500 }}>
-                {index + 1}
-              </div>
-              <div className="flex-1 py-2 border-b border-border last:border-0">
-                <p style={{ fontSize: "0.875rem" }}>{item.title}</p>
+            <div
+              key={index}
+              className="flex items-center justify-between py-2 border-b border-border/40 last:border-0"
+            >
+              <div>
+                <p style={{ fontSize: "0.875rem", fontWeight: 600 }}>{item.title}</p>
                 <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
-                  Booking ID: {item.bookingId}
+                  {item.travelDate}
                 </p>
               </div>
               <div className="text-right">
                 <span
-                  className={`inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
-                    item.status === "pay_at_property"
-                      ? "bg-emerald-100 text-emerald-700"
-                      : "bg-blue-100 text-blue-700"
-                  }`}
+                  className="inline-block px-2 py-0.5 rounded-full text-xs font-medium mb-1 capitalize"
+                  style={{
+                    background: item.status === "pay_at_property" ? "rgba(234, 179, 8, 0.1)" : "rgba(59, 130, 246, 0.1)",
+                    color: item.status === "pay_at_property" ? "#ca8a04" : "#3b82f6",
+                  }}
                 >
                   {item.status === "pay_at_property" ? "Pay at Property" : "Pending Confirmation"}
                 </span>
-                {/* Was `${(totalPriceMinor / 100).toFixed(2)}` — a literal
-                    dollar sign on an amount that is usually LKR. */}
                 <p style={{ fontSize: "0.8125rem", fontWeight: 600 }}>
                   {formatCurrency(
                     item.totalPriceMinor / 100,
@@ -91,16 +89,19 @@ export function ConfirmationPage() {
         </div>
       </div>
 
-      <div className="flex gap-3">
+      <div className="flex flex-col sm:flex-row gap-3">
         <button
-          onClick={() => router.push("/")}
-          className="flex-1 py-3 rounded-xl bg-primary text-primary-foreground"
+          onClick={() => router.push("/browse")}
+          className="flex-1 py-3 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-secondary transition-colors"
         >
-          View trips
+          Explore More Tours
         </button>
-        <button className="flex-1 py-3 rounded-xl border border-border hover:bg-muted flex items-center justify-center gap-2">
-          <Headphones className="w-4 h-4" /> Contact support
-        </button>
+        <a
+          href={`mailto:support@travelreadytours.com?subject=Inquiry%20Support%20-%20${encodeURIComponent(bookingConfirmation.reference)}`}
+          className="flex-1 py-3 rounded-xl border border-border hover:bg-muted flex items-center justify-center gap-2 font-semibold text-slate-800 transition-colors"
+        >
+          <Headphones className="w-4 h-4 text-cyan-700" /> Contact Support
+        </a>
       </div>
     </div>
   );
