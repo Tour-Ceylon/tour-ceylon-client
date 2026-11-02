@@ -111,10 +111,6 @@ export function BrowsePage() {
       setIsLoading(true);
       setError(null);
       try {
-        if (activeTab === "Guides") {
-          setResults([]);
-          return;
-        }
 
         const listingTypes: ListingResponse["listing_type"][] =
           activeTab === "Experiences"

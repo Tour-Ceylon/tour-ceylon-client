@@ -12,7 +12,7 @@ import {
 } from "framer-motion";
 import { ArrowLeft, ArrowRight, Clock, MapPin } from "lucide-react";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
-import type { PackageCardView } from "@/lib/mappers/packages";
+import { packagePriceLabel, type PackageCardView } from "@/lib/mappers/packages";
 import {
   cardItemStage,
   STAGE,
@@ -553,7 +553,7 @@ export function FeaturedShowcase({ packages }: { packages: PackageCardView[] }) 
                   From
                 </p>
                 <p className="text-2xl font-extrabold leading-none text-white">
-                  ${active.basePrice.toLocaleString()}
+                  {packagePriceLabel(active.basePrice, active.currency)}
                 </p>
               </div>
               <Link

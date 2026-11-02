@@ -67,11 +67,6 @@ const TAB_CONFIG = {
     icon: Globe,
     showGuests: true,
   },
-  Guides: {
-    placeholder: "Search by location or guide name...",
-    icon: Globe,
-    showGuests: false,
-  }
 };
 
 export function SearchHeader({ 

@@ -400,6 +400,9 @@ export function TravelerReviews() {
       >
         What Our Travelers Say...
       </motion.h2>
+      <p className="px-6 -mt-2 mb-6 text-center text-xs uppercase tracking-widest text-muted-foreground">
+        Sample reviews shown for illustration. Reviews from real guests will appear here.
+      </p>
 
       {/* Hovering, tabbing into, or pressing anywhere in here pauses both rows.
           `rv-offscreen` is the IntersectionObserver's doing. */}

@@ -14,6 +14,8 @@ export interface PackageCardView {
   highlights: string[];
   destinationNames: string[];
   basePrice: number;
+  /** ISO currency of `basePrice`: the listing's own `base_currency` (DATA-2). */
+  currency: string;
   category: string;
   categoryLabel: string;
   tripStyle: string;
@@ -95,6 +97,7 @@ export function packageToCardView(pkg: any): PackageCardView {
       ? pkg.destinations.map((d: any) => d.name || d.destination_name || "") 
       : pkg.destination ? [pkg.destination.name] : [],
     basePrice: pkg.basePrice || pkg.base_price || pkg.from_price?.amount || 0,
+    currency: packageCurrency(pkg),
     category: pkg.category || pkg.listing_type || "",
     categoryLabel: formatCategoryLabel(pkg.category || pkg.listing_type || ""),
     tripStyle: pkg.tripStyle || pkg.trip_style || tourDetail.difficulty_level || "",
@@ -129,7 +132,7 @@ export function packageToTripItem(pkg: PackageResponse): any {
     location: normalized.route,
     price: normalized.basePrice,
     image: normalized.image,
-    baseCurrency: "USD", // Packages are usually in USD in this app based on previous views
+    baseCurrency: normalized.currency,
     bookingUnit: "per_package",
     unitPriceMinor: Math.round(normalized.basePrice * 100),
   };
@@ -143,4 +146,17 @@ function formatDurationDays(days: number): string {
 function formatNights(nights: number | null | undefined): string {
   if (!nights || nights <= 0) return "";
   return nights === 1 ? "1 night" : `${nights} nights`;
+}
+
+
+/** The currency a package is priced in: its listing's own currency, else USD (the app's previous assumption). */
+export function packageCurrency(pkg: any): string {
+  const code = pkg?.from_price?.currency || pkg?.base_currency || pkg?.baseCurrency || pkg?.currency;
+  return String(code || "USD").toUpperCase();
+}
+
+/** "$1,200" for USD, "LKR 90,000" otherwise. */
+export function packagePriceLabel(amount: number, currency: string): string {
+  const text = Number(amount || 0).toLocaleString();
+  return currency === "USD" ? `$${text}` : `${currency} ${text}`;
 }
