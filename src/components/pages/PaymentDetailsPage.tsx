@@ -59,22 +59,11 @@ export function PaymentDetailsPage() {
     setIsLoaded(true);
   }, [typeParam, router]);
 
-  /* TWO SETS OF NUMBERS, DELIBERATELY.
-
-     `subtotal` / `taxes` / `total` are what this screen DISPLAYS: every line
-     at `price x nights`, plus the 12%. They match the stay page and the cart
-     exactly, because all three call `cartDisplayTotals`.
-
-     `payloadSubtotal` / `payloadTotal` are what still goes to
-     createBookingInquiry: the old per-night sum, untouched. For a multi-night
-     stay the submitted figure is therefore LOWER than the figure shown. That
-     is a backend question, not something to quietly re-point — see the audit
-     notes handed over with this change. */
+  /* These are what this screen DISPLAYS: every line at `price x nights`, plus 12% tax.
+     The server works out the real totals itself from the cart lines (FLOW-3) and the
+     confirmation page shows its figure, so no totals are sent with the request. */
   const { hasMixedCurrencies, summaryCurrency, subtotal, taxes, total } =
     cartDisplayTotals(cart);
-  // Tours, safaris and experiences are priced per person; a stay's price already covers its rooms (per night).
-  const payloadSubtotal = cart.reduce((sum, item) => sum + item.price * cartItemQuantity(item), 0);
-  const payloadTotal = payloadSubtotal + Math.round(payloadSubtotal * 0.12);
 
   // Removing the last item leaves nothing to book, so go back to the cart.
   useEffect(() => {
@@ -154,9 +143,8 @@ export function PaymentDetailsPage() {
         emergencyContact: contactDetails.emergencyContact || undefined,
         numberOfTravelers: contactDetails.numberOfTravelers,
         specialRequests: contactDetails.specialRequests || undefined,
+        paymentMethod,
         cartItems,
-        subtotal: payloadSubtotal,
-        total: payloadTotal,
         currency: summaryCurrency || "USD",
       });
 
@@ -223,7 +211,7 @@ export function PaymentDetailsPage() {
 
       clearCart();
       sessionStorage.removeItem("bookingContactDetails");
-      router.push("/confirmation");
+      router.push(`/confirmation?ref=${encodeURIComponent(inquiryResponse.reference)}`);
     } catch (err) {
       // Never show a confirmation for a booking the server did not accept.
       console.error(err);

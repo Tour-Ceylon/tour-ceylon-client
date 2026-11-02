@@ -4,6 +4,10 @@ import type {
   BookingCreateRequest,
   BookingInquiryRequest,
   BookingInquiryResponse,
+  BookingInquiryPublicView,
+  MyBookingInquiry,
+  MyTransportBooking,
+  QuoteRequestPayload,
   BookingResponse,
   BookingConfirmationPreview,
   BookingReceiptRequest,
@@ -244,6 +248,52 @@ export async function createBookingInquiry(
     requiresAuth: false,
     body: JSON.stringify(payload),
   });
+}
+
+/** FLOW-7: load a request by its reference (confirmation page, email links). No contact details come back. */
+export async function getInquiryByReference(reference: string): Promise<BookingInquiryPublicView> {
+  return apiRequest<BookingInquiryPublicView>(
+    `/booking-inquiries/reference/${encodeURIComponent(reference)}`,
+    { requiresAuth: false }
+  );
+}
+
+/** FLOW-2: the signed-in customer's own requests. */
+export async function listMyInquiries(): Promise<MyBookingInquiry[]> {
+  return apiRequest<MyBookingInquiry[]>("/booking-inquiries/me", { requiresAuth: true });
+}
+
+/** FLOW-6: cancel a request. The email used to book proves ownership, so guests can cancel too. */
+export async function cancelInquiry(reference: string, email: string): Promise<BookingInquiryPublicView> {
+  return apiRequest<BookingInquiryPublicView>(
+    `/booking-inquiries/reference/${encodeURIComponent(reference)}/cancel`,
+    { method: "POST", requiresAuth: false, body: JSON.stringify({ email }) }
+  );
+}
+
+/** FLOW-4: a custom-quote request (no cart, no payment). */
+export async function createQuoteRequest(payload: QuoteRequestPayload): Promise<BookingInquiryResponse> {
+  return apiRequest<BookingInquiryResponse>("/booking-inquiries/quote-request", {
+    method: "POST",
+    requiresAuth: false,
+    body: JSON.stringify(payload),
+  });
+}
+
+/** FLOW-6: the signed-in customer's own transfers. */
+export async function listMyTransportBookings(): Promise<MyTransportBooking[]> {
+  return apiRequest<MyTransportBooking[]>("/transport/bookings/me", { requiresAuth: true });
+}
+
+export async function getTransportBookingByReference(reference: string): Promise<MyTransportBooking> {
+  return apiRequest<MyTransportBooking>(`/transport/bookings/${encodeURIComponent(reference)}`, { requiresAuth: false });
+}
+
+export async function cancelTransportBooking(reference: string, email: string): Promise<MyTransportBooking> {
+  return apiRequest<MyTransportBooking>(
+    `/transport/bookings/${encodeURIComponent(reference)}/cancel`,
+    { method: "POST", requiresAuth: false, body: JSON.stringify({ email }) }
+  );
 }
 
 export async function getTransportQuote(

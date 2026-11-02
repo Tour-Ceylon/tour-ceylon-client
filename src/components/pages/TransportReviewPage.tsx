@@ -292,7 +292,7 @@ export function TransportReviewPage() {
       }
 
       clearDraft();
-      router.push("/confirmation");
+      router.push(`/confirmation?ref=${encodeURIComponent(response.booking_reference)}`);
     } catch (error) {
       setSubmitError(
         error instanceof Error && error.message && !/failed to fetch|networkerror|load failed/i.test(error.message)

@@ -7,6 +7,7 @@ import { useClerk } from "@clerk/nextjs";
 
 import { Button } from "@/components/ui/button";
 import { AccountBookings } from "@/components/account/AccountBookings";
+import { MyRequests } from "@/components/account/MyRequests";
 import { AccountWishlist } from "@/components/account/AccountWishlist";
 import { AccountPageSkeleton } from "@/components/account/AccountPageSkeleton";
 import { useRequireSignedIn } from "@/hooks/useRequireSignedIn";
@@ -115,6 +116,17 @@ export function AccountPage() {
           Manage account
         </Button>
       </motion.header>
+
+      {/* ── Requests (inquiries and transfers, FLOW-2 / FLOW-6) ── */}
+      {email && (
+        <motion.div
+          {...entrance}
+          transition={{ ...entrance.transition, delay: reduced ? 0 : 0.06 }}
+          className="mt-12"
+        >
+          <MyRequests email={email} />
+        </motion.div>
+      )}
 
       {/* ── Bookings ── */}
       <motion.div

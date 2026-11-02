@@ -1,0 +1,82 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+
+import { EmptyState, ErrorState } from "@/components/states";
+import { AccountCardSkeletonList } from "@/components/account/AccountPageSkeleton";
+import { RequestCard } from "@/components/account/RequestCard";
+import { cancelInquiry, cancelTransportBooking, listMyInquiries, listMyTransportBookings } from "@/lib/api/services";
+import { inquiryRow, transferRow, type RequestRow } from "@/lib/account/requestRows";
+import { Inbox } from "lucide-react";
+
+/**
+ * "My requests" for a signed-in traveller: booking requests (which /bookings/me never
+ * showed, FLOW-2) and transfers, each with its status and a cancel button (FLOW-6).
+ */
+export function MyRequests({ email }: { email: string }) {
+  const [rows, setRows] = useState<RequestRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setError(null);
+    const [inquiries, transfers] = await Promise.allSettled([listMyInquiries(), listMyTransportBookings()]);
+    if (inquiries.status === "rejected" && transfers.status === "rejected") {
+      setError(inquiries.reason instanceof Error ? inquiries.reason.message : "We couldn't load your requests.");
+      setRows([]);
+      return;
+    }
+    const all = [
+      ...(inquiries.status === "fulfilled" ? inquiries.value.map(inquiryRow) : []),
+      ...(transfers.status === "fulfilled" ? transfers.value.map(transferRow) : []),
+    ];
+    setRows(all);
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  async function handleCancel(row: RequestRow) {
+    if (row.kind === "transfer") await cancelTransportBooking(row.reference, email);
+    else await cancelInquiry(row.reference, email);
+    await load();
+  }
+
+  return (
+    <section aria-labelledby="my-requests-heading">
+      <h2 id="my-requests-heading" className="text-2xl font-black tracking-tight mb-1">
+        My requests
+      </h2>
+      <p className="text-sm text-muted-foreground mb-5">
+        Booking requests and transfers you have sent us, with their current status.
+      </p>
+
+      {rows === null && <AccountCardSkeletonList />}
+      {error && (
+        <ErrorState
+          title="We couldn't load your requests"
+          description={error}
+          actions={
+            <button onClick={load} className="px-6 py-2 rounded-xl border border-border text-sm font-semibold hover:bg-muted">
+              Try again
+            </button>
+          }
+        />
+      )}
+      {rows !== null && !error && rows.length === 0 && (
+        <EmptyState
+          icon={Inbox}
+          title="No requests yet"
+          description="When you send a booking request or book a transfer, it will show up here."
+        />
+      )}
+      {rows !== null && rows.length > 0 && (
+        <div className="space-y-3">
+          {rows.map((row) => (
+            <RequestCard key={`${row.kind}-${row.reference}`} row={row} onCancel={handleCancel} />
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}

@@ -867,7 +867,7 @@ export function PackageDetailPage() {
                 </button>
                 <button
                   onClick={() => {
-                    router.push("/booking/contact?type=package_quote");
+                    router.push(`/quote?listingId=${encodeURIComponent(String(pkg.id))}&title=${encodeURIComponent(pkg.name)}`);
                   }}
                   className="w-full min-h-14 h-auto py-3 rounded-2xl flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all active:scale-[0.98] border-2 border-primary text-primary hover:bg-primary hover:text-primary-foreground"
                 >

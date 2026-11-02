@@ -21,11 +21,11 @@ import type { CurrencyCode } from "@/lib/api/types";
  * page's sidebar, which prices a selection rather than a cart, through the same
  * `applyTax` those totals are built on — so the five screens cannot drift again.
  *
- * WHAT THIS DOES NOT TOUCH: the `subtotal`, `total` and `cartItems[].price`
- * sent to `createBookingInquiry`. Those keep the per-night semantics the
- * backend reads today, which means the submitted numbers are lower than the
- * displayed ones for any multi-night stay. That mismatch is a question for the
- * backend, not something to paper over here — see the audit notes.
+ * THE SERVER IS THE SOURCE OF TRUTH FOR WHAT IS STORED. `createBookingInquiry` no
+ * longer sends `subtotal` or `total`: the server works them out from the cart lines
+ * with the same rule used here (stay: price x nights; other lines: price x travelers;
+ * plus 12% tax) and returns them, and the confirmation page shows the server's figure.
+ * These helpers only decide what is shown BEFORE the request is sent.
  */
 
 /** The rate the checkout, contact and payment screens add on top of a subtotal. */

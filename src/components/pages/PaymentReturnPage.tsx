@@ -91,7 +91,7 @@ export function PaymentReturnPage() {
             )}
           </p>
           <Link
-            href={pending?.kind === "pay-link" ? "/" : "/confirmation"}
+            href={pending?.kind === "pay-link" ? "/" : reference ? `/confirmation?ref=${encodeURIComponent(reference)}` : "/requests"}
             className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground"
           >
             {pending?.kind === "pay-link" ? "Back to Home" : "View Booking"}
