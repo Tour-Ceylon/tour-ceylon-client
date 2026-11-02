@@ -33,3 +33,19 @@ export function canCancelTransfer(bookingStatus: string, assignmentStatus?: stri
   if (!["pending", "confirmed"].includes((bookingStatus || "").toLowerCase())) return false;
   return !["en_route", "arrived", "in_progress", "completed"].includes((assignmentStatus || "").toLowerCase());
 }
+
+/** What a traveller sees for each payment state (DATA-3: covers every server value). */
+export const PAYMENT_STATUS_LABELS: Record<string, string> = {
+  pending: "Awaiting payment",
+  succeeded: "Paid",
+  failed: "Payment failed",
+  cancelled: "Payment cancelled",
+  refunded: "Refunded",
+  not_required: "No online payment needed",
+};
+
+export function paymentStatusLabel(status: string | null | undefined): string {
+  const key = (status ?? "").toLowerCase();
+  if (!key) return "—";
+  return PAYMENT_STATUS_LABELS[key] ?? key.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}

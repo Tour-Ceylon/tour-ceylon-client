@@ -1,4 +1,8 @@
-export type UserRole = "admin" | "tourist" | "support";
+import type { ClientRole, ServerRole } from "@/lib/roles";
+
+/** What the API sends for `role`: the server enum, uppercase. Use `toClientRole` (lib/roles) for UI checks. */
+export type UserRole = ServerRole;
+export type { ClientRole };
 export type ListingType = "hotel" | "tour" | "safari" | "transfer" | "experience";
 export type CurrencyCode = "LKR" | "USD" | "EUR" | "GBP" | "AUD" | "INR" | "CNY";
 export type BookingUnit =
@@ -9,6 +13,11 @@ export type BookingUnit =
   | "per_day"
   | "per_seat"
   | "per_package";
+/**
+ * The cart / checkout intent a TripContext line carries. NOT the persisted booking state:
+ * for that see `BookingLifecycleStatus` below, which mirrors the server enum
+ * (pending, confirmed, cancelled, completed, expired, refunded).
+ */
 export type BookingStatus =
   | "pending_payment"
   | "pay_at_property"
@@ -335,12 +344,14 @@ export type BookingLifecycleStatus =
   | "expired"
   | "refunded";
 
+/** Mirrors the server's PaymentTransactionStatus enum (app/models/enum.py). */
 export type PaymentTransactionStatus =
   | "pending"
   | "succeeded"
   | "failed"
   | "refunded"
-  | "cancelled";
+  | "cancelled"
+  | "not_required";
 
 export interface BookingTravelerResponse {
   id: string;

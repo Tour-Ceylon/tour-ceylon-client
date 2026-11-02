@@ -20,6 +20,7 @@ export function QuoteRequestPage() {
 
   const listingId = params.get("listingId") ?? "";
   const listingTitle = params.get("title") ?? "";
+  const currency = params.get("currency") || "USD";
 
   const [form, setForm] = useState({
     firstName: "",
@@ -73,7 +74,7 @@ export function QuoteRequestPage() {
         listingTitle,
         preferredDate: value.preferredDate ? `${value.preferredDate}T00:00:00` : undefined,
         message: value.message.trim() || undefined,
-        currency: "USD",
+        currency,
       });
       setReference(response.reference);
     } catch (err) {

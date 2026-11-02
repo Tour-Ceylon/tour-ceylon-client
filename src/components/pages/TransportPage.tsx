@@ -498,7 +498,7 @@ export function TransportPage() {
       distance: calculatedDistance,
       duration: calculatedDuration,
       totalPrice: totalCalculatedPrice,
-      currency: "USD",
+      currency: selectedVehicle.currency || "USD",
     };
     sessionStorage.setItem("transportBookingDraft", JSON.stringify(draft));
     window.location.href = "/booking/transport";

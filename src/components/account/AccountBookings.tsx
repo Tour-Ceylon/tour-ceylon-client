@@ -19,6 +19,7 @@ import { EmptyState, ErrorState } from "@/components/states";
 import { AccountCardSkeletonList } from "@/components/account/AccountPageSkeleton";
 import { BookingStatusPill } from "@/components/account/BookingStatusPill";
 import { ApiError } from "@/lib/api/client";
+import { paymentStatusLabel } from "@/lib/inquiryStatus";
 import { getMyBookings } from "@/lib/api/services";
 import type { BookingItemResponse, BookingResponse } from "@/lib/api/types";
 import {
@@ -143,7 +144,7 @@ function BookingCard({ booking }: { booking: BookingResponse }) {
             <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-primary/10">
               <Detail label="Booked on" value={formatBookingDate(booking.booked_at ?? booking.created_at)} />
               <Detail label="Payment" value={String(booking.payment_method ?? "").replace(/_/g, " ")} />
-              <Detail label="Payment status" value={String(booking.payment_status ?? "")} />
+              <Detail label="Payment status" value={paymentStatusLabel(booking.payment_status)} />
               <Detail label="Guest" value={booking.guest_name} />
             </dl>
           </div>
