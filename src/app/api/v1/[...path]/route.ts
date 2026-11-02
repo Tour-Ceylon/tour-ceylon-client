@@ -4,6 +4,8 @@ export const dynamic = "force-dynamic";
 
 const BACKEND_URL = process.env.BACKEND_URL || "https://tour-ceylon-server.vercel.app/api/v1";
 
+const UPSTREAM_TIMEOUT_MS = 25_000;
+
 async function handleRequest(req: NextRequest, props: { params: Promise<{ path: string[] }> }) {
   const params = await props.params;
   const pathParts = params.path || [];
@@ -42,12 +44,19 @@ async function handleRequest(req: NextRequest, props: { params: Promise<{ path: 
       }
     }
 
-    return await fetch(targetUrl, {
-      method: req.method,
-      headers: headers,
-      body: body,
-      cache: "no-store",
-    });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+    try {
+      return await fetch(targetUrl, {
+        method: req.method,
+        headers: headers,
+        body: body,
+        cache: "no-store",
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
   };
 
   try {
@@ -77,6 +86,9 @@ async function handleRequest(req: NextRequest, props: { params: Promise<{ path: 
     });
   } catch (error) {
     console.error("[Proxy Error]:", error);
+    if (error instanceof Error && error.name === "AbortError") {
+      return NextResponse.json({ detail: "Upstream request timed out" }, { status: 504 });
+    }
     return NextResponse.json(
       { 
         detail: "Proxy error occurred", 
