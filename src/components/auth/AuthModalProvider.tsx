@@ -60,9 +60,7 @@ export function useAuthModal() {
   return context;
 }
 
-// Legacy function for backwards compatibility
-export function dispatchOpenAuthModal(config?: { mode?: 'sign-in' | 'sign-up' }) {
-  // This is a placeholder - in a real app, you'd need a proper global dispatch mechanism
-  // For now, we'll just console.warn to indicate it needs proper implementation
-  console.warn('dispatchOpenAuthModal called - please use useAuthModal hook instead');
+// Optional dispatch helper
+export function dispatchOpenAuthModal(_config?: { mode?: 'sign-in' | 'sign-up' }) {
+  // Use the useAuthModal hook within React components
 }

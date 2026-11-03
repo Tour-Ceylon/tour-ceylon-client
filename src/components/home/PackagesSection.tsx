@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { getClientPackages } from '@/lib/api/services';
+import { useReadySignal } from '@/context/SplashContext';
 import { packageToCardView, type PackageCardView } from '@/lib/mappers/packages';
 import { Reveal } from '@/components/motion/Reveal';
 import { FeaturedShowcase } from '@/components/home/FeaturedShowcase';
@@ -33,6 +34,7 @@ const SHOWCASE_COUNT = 6;
 export function PackagesSection() {
   const [packages, setPackages] = useState<PackageCardView[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const signalReady = useReadySignal('packagesReady');
 
   useEffect(() => {
     async function fetchPackages() {
@@ -43,11 +45,16 @@ export function PackagesSection() {
         console.error('Failed to fetch packages:', error);
       } finally {
         setIsLoading(false);
+        /* In `finally`, so a FAILED fetch reports ready too. "Ready" here means
+           "this section has stopped loading", not "this section has data" - the
+           splash screen must never outlive a broken API, and the empty state
+           below is a perfectly good thing to reveal. */
+        signalReady();
       }
     }
 
     fetchPackages();
-  }, []);
+  }, [signalReady]);
 
   return (
     /* The horizontal padding lives on the inner wrappers rather than the

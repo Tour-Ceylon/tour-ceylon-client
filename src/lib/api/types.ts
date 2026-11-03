@@ -1,4 +1,8 @@
-export type UserRole = "admin" | "tourist" | "support";
+import type { ClientRole, ServerRole } from "@/lib/roles";
+
+/** What the API sends for `role`: the server enum, uppercase. Use `toClientRole` (lib/roles) for UI checks. */
+export type UserRole = ServerRole;
+export type { ClientRole };
 export type ListingType = "hotel" | "tour" | "safari" | "transfer" | "experience";
 export type CurrencyCode = "LKR" | "USD" | "EUR" | "GBP" | "AUD" | "INR" | "CNY";
 export type BookingUnit =
@@ -9,6 +13,11 @@ export type BookingUnit =
   | "per_day"
   | "per_seat"
   | "per_package";
+/**
+ * The cart / checkout intent a TripContext line carries. NOT the persisted booking state:
+ * for that see `BookingLifecycleStatus` below, which mirrors the server enum
+ * (pending, confirmed, cancelled, completed, expired, refunded).
+ */
 export type BookingStatus =
   | "pending_payment"
   | "pay_at_property"
@@ -302,7 +311,12 @@ export interface BookingItemCreatePayload {
 }
 
 export interface BookingCreateRequest {
-  user_id: string;
+  /**
+   * The server derives the booking owner from the authenticated Clerk token;
+   * BookingCreate no longer exposes a user_id field, so anything sent here is
+   * ignored. Left optional only so existing call sites keep compiling.
+   */
+  user_id?: string;
   payment_method?: PaymentMethod;
   guest_name?: string;
   guest_email?: string;
@@ -313,16 +327,104 @@ export interface BookingCreateRequest {
   booking_items: BookingItemCreatePayload[];
 }
 
+/**
+ * Booking lifecycle states, mirroring the server's BookingStatus enum
+ * (app/models/enum.py). Kept as a union rather than `string` so the status
+ * pill styling in the account page is exhaustive over the real set.
+ *
+ * NOT the same thing as `BookingStatus` above: that one is the cart/payment
+ * intent vocabulary TripContext uses ("pending_payment", "pay_at_property")
+ * and does not correspond to the persisted booking record's state.
+ */
+export type BookingLifecycleStatus =
+  | "pending"
+  | "confirmed"
+  | "cancelled"
+  | "completed"
+  | "expired"
+  | "refunded";
+
+/** Mirrors the server's PaymentTransactionStatus enum (app/models/enum.py). */
+export type PaymentTransactionStatus =
+  | "pending"
+  | "succeeded"
+  | "failed"
+  | "refunded"
+  | "cancelled"
+  | "not_required";
+
+export interface BookingTravelerResponse {
+  id: string;
+  first_name: string;
+  last_name: string;
+  age: number;
+  nationality: string | null;
+  passport_no: string | null;
+  special_notes: string | null;
+}
+
+export interface BookingItemResponse {
+  id: string;
+  listing_id: string;
+  variant_id: string;
+  travel_date: string;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+  travelers: BookingTravelerResponse[];
+  selected_rooms?: unknown[] | null;
+}
+
+/**
+ * Full booking record as returned by GET /bookings/me, GET /bookings/{id} and
+ * POST /bookings/ — mirrors the server's BookingResponse (BookingBase + items
+ * + timestamps) in app/schemas/booking_schema.py.
+ *
+ * `total_amount` arrives as a JSON string because the column is a SQL Decimal
+ * and pydantic serialises Decimal as a string; `payment_status` and `status`
+ * are widened with `(string & {})` so an unrecognised server value still
+ * type-checks rather than breaking the build.
+ */
 export interface BookingResponse {
   id: string;
-  booking_reference: string;
+  booking_reference: string | null;
   user_id: string;
-  status: string;
+  status: BookingLifecycleStatus | (string & {});
   payment_method: PaymentMethod;
-  payment_status: string;
-  total_amount: number;
-  currency: string;
+  payment_status: PaymentTransactionStatus | (string & {});
+  total_amount: string | number;
+  currency: CurrencyCode | (string & {});
+  booked_at: string | null;
+  guest_name: string | null;
+  guest_email: string | null;
+  guest_phone: string | null;
+  special_requests: string | null;
+  booking_items: BookingItemResponse[];
   created_at: string;
+  updated_at: string;
+}
+
+/** Item kinds the wishlist accepts (server: WishlistItemType). */
+export type WishlistItemType = "tour_package" | "destination";
+
+/**
+ * GET /wishlist returns two buckets of raw rows: `packages` from the Packages
+ * table and `destinations` from the Listings table. The server types them as
+ * `list[dict]` and selects "*", so the columns are not contractually fixed —
+ * hence `Record<string, unknown>` here and tolerant readers at the call site.
+ */
+export interface FullWishlistResponse {
+  packages: Record<string, unknown>[];
+  destinations: Record<string, unknown>[];
+}
+
+export interface WishlistToggleRequest {
+  item_id: string;
+  item_type: WishlistItemType;
+}
+
+export interface WishlistToggleResponse {
+  status: string;
 }
 
 export interface NightlyAvailability {
@@ -498,16 +600,104 @@ export interface BookingInquiryRequest {
       price: number;
     }>;
   }>;
-  subtotal: number;
-  total: number;
-  currency: string;
+  /** How the guest intends to pay (FLOW-1): a real field, no longer text inside specialRequests. */
+  paymentMethod?: PaymentMethodValue;
+  /** Ignored by the server (FLOW-3): totals are computed from the cart lines. */
+  currency?: string;
 }
+
+export type PaymentMethodValue = "pay_at_property" | "bank_transfer" | "online";
+
+export type InquiryStatus =
+  | "pending_contact"
+  | "contacted"
+  | "quoted"
+  | "converted_to_booking"
+  | "cancelled";
 
 export interface BookingInquiryResponse {
   id: string;
   reference: string;
   createdAt: string;
-  status: "pending_contact";
+  status: InquiryStatus;
+  /** Server-computed amounts (FLOW-3). */
+  subtotal?: number;
+  taxes?: number;
+  total?: number;
+  currency?: string;
+  paymentMethod?: PaymentMethodValue | null;
+}
+
+/** One request as the customer sees it: from GET /booking-inquiries/reference/{ref} (no contact details). */
+export interface BookingInquiryPublicView {
+  id: string;
+  reference: string;
+  status: InquiryStatus;
+  created_at: string;
+  firstName: string;
+  numberOfTravelers: number;
+  cartItems: Array<{
+    listingId: string;
+    title: string;
+    travelDate?: string | null;
+    travelDateEnd?: string | null;
+    travelCount: number;
+    price: number;
+    baseCurrency: string;
+    selectedRooms?: Array<{ roomName?: string; qty?: number }> | null;
+  }>;
+  subtotal: number;
+  taxes: number;
+  total: number;
+  currency: string;
+  paymentMethod?: PaymentMethodValue | null;
+  payment_status?: string | null;
+}
+
+/** An inquiry from GET /booking-inquiries/me (the signed-in customer's own). */
+export interface MyBookingInquiry {
+  id: string;
+  reference: string;
+  status: InquiryStatus;
+  created_at: string;
+  email: string;
+  cartItems: BookingInquiryPublicView["cartItems"];
+  subtotal: number;
+  total: number;
+  currency: string;
+  paymentMethod?: PaymentMethodValue | null;
+  payment_status?: string | null;
+  numberOfTravelers: number;
+}
+
+export interface MyTransportBooking {
+  id: string;
+  booking_reference: string;
+  customer_email: string;
+  pickup_location: string;
+  destination_location: string;
+  travel_date: string;
+  pickup_time: string;
+  passengers_count: number;
+  total_price: number | string;
+  currency: string;
+  booking_status: string;
+  payment_status: string;
+  assignment_status?: string;
+}
+
+export interface QuoteRequestPayload {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  nationality?: string;
+  numberOfTravelers: number;
+  listingId: string;
+  listingTitle: string;
+  preferredDate?: string;
+  message?: string;
+  currency?: string;
 }
 
 export interface TransportQuoteRequest {
@@ -579,6 +769,65 @@ export interface TransportBookingResponse {
   booking_reference: string;
   booking_status: string;
   payment_status: string;
+}
+
+export interface PaymentCheckoutRequest {
+  target_type: "transport_booking" | "booking_inquiry";
+  target_id: string;
+  booking_reference?: string;
+  customer_email?: string;
+  /** What the customer was shown; the server rejects the checkout if its own price differs. */
+  expected_amount?: number;
+}
+
+export interface PaymentCheckoutResponse {
+  payment_id: string;
+  order_id: string;
+  url: string;
+  method: string;
+  fields: Record<string, string>;
+  amount: number | string;
+  currency: string;
+}
+
+export type PaymentStatusValue =
+  | "initiated"
+  | "pending"
+  | "succeeded"
+  | "failed"
+  | "cancelled"
+  | "chargedback";
+
+export interface PaymentStatusResponse {
+  payment_id: string;
+  order_id: string;
+  status: PaymentStatusValue;
+  amount: number | string;
+  currency: string;
+}
+
+export interface PayLinkLine {
+  title: string;
+  start: string;
+  end?: string | null;
+  nights: number;
+  rooms: { name: string; qty: number }[];
+  travelers: number;
+  total: number | string;
+}
+
+/** What the emailed "pay for your stay" page shows. `state` says whether it can be paid right now. */
+export interface PayLinkSummary {
+  reference: string;
+  customer_name: string;
+  customer_email: string;
+  state: "ready" | "paid" | "cancelled" | "not_approved" | "unavailable";
+  message?: string | null;
+  amount?: number | string | null;
+  currency?: string | null;
+  subtotal?: number | string | null;
+  taxes?: number | string | null;
+  lines: PayLinkLine[];
 }
 
 export interface TransportQuoteResponse {

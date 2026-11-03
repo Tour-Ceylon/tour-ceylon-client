@@ -129,6 +129,20 @@
   --cream: #f5f1e8;
   --forest-green: #2d5016;
 
+  /* Deeper golds, for gold text sitting on cream. --gold itself is the brand
+     colour and is NOT to be changed: against --cream it measures only 2.0:1,
+     which is fine for a large display word over a photograph and poor for a
+     small label on a light section.
+
+       --gold-deep       3.0:1 on cream  — clears the 3:1 bar for LARGE text
+                                           and non-text UI (rules, underlines)
+       --gold-deep-text  4.5:1 on cream  — clears AA for SMALL text, which is
+                                           what an 11-12px label needs
+
+     Pick by the size of the thing being coloured, not by eye. */
+  --gold-deep: #a8873a;
+  --gold-deep-text: #8a6a20;
+
   /* Semantic tokens — Light mode */
   --background: var(--cream);
   --foreground: var(--navy-dark);
@@ -385,6 +399,13 @@
 }
 
 @theme inline {
+  --color-gold: var(--gold);
+  --color-gold-deep: var(--gold-deep);
+  --color-gold-deep-text: var(--gold-deep-text);
+  --color-navy-dark: var(--navy-dark);
+  --color-navy-medium: var(--navy-medium);
+  --color-cream: var(--cream);
+  --color-forest-green: var(--forest-green);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -780,4 +801,224 @@ button:focus-visible svg {
   background-color: var(--primary) !important;
   width: 20px !important;
   border-radius: 4px !important;
+}
+/* ═══════════════════════════════════════════════════════════════════════════
+   TRAVELLER REVIEWS MARQUEE
+
+   The movement for src/components/home/TravelerReviews.tsx. It lives in CSS
+   rather than in JS on purpose: a keyframe animation on a transform is run by
+   the compositor, so there is no requestAnimationFrame loop, no main-thread
+   work per frame, and it keeps moving smoothly while React is busy elsewhere.
+
+   Every number the component owns arrives here as a custom property set on the
+   section wrapper (--rv-*), so this file holds the mechanism and the component
+   holds the tuning.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Playfair, reached only through the variable the section sets. Anything
+   outside that section has no --font-playfair and keeps Inter. */
+.rv-serif {
+  font-family: var(--font-playfair), Georgia, "Times New Roman", serif;
+}
+
+/* The quote's line clamp. display:-webkit-box is the half of the mechanism that
+   cannot be expressed inline alongside a custom line-height, so it lives here;
+   -webkit-line-clamp comes from the component. Capping the quote is what keeps
+   every card in a row the same height — see the note in the card markup. */
+.rv-quote {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* A row is a window on its track. overflow-hidden here is what crops the cards
+   at the screen edges — deliberately with no fade, matching the reference. */
+.rv-row {
+  overflow: hidden;
+}
+
+.rv-row + .rv-row {
+  margin-top: var(--rv-row-gap);
+}
+
+.rv-track {
+  display: flex;
+  width: max-content;
+  /* The one promoted property. Nothing else in here animates. */
+  will-change: transform;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  /* animation-name, -duration and -delay are set per row by the component. */
+}
+
+/* Each card carries its OWN trailing gap rather than the track using `gap`.
+   With flex `gap` a track of 2N cards measures 2N*card + (2N-1)*gap, so -50%
+   lands half a gap short of the second copy and the seam visibly jumps once per
+   loop. Per-card padding makes every outer box exactly card + gap, so half the
+   track is exactly where the second copy begins. */
+.rv-card {
+  flex: 0 0 auto;
+  box-sizing: content-box;
+  padding-right: var(--rv-gap);
+  width: var(--rv-card-mobile);
+}
+
+/* Below the tablet breakpoint the quote takes a fixed size rather than the
+   vw/vh clamp: on a phone the viewport is narrow and tall, so a vw-driven size
+   would be unreadably small. */
+@media (max-width: 767px) {
+  .rv-quote {
+    font-size: var(--rv-quote-mobile) !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .rv-card {
+    width: var(--rv-card-tablet);
+  }
+}
+
+@media (min-width: 1024px) {
+  .rv-card {
+    width: clamp(var(--rv-card-min), var(--rv-card-vw), var(--rv-card-max));
+  }
+}
+
+@keyframes rv-marquee-left {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+/* The mirror image, so a row can be reversed by swapping the name alone. */
+@keyframes rv-marquee-right {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* PAUSING. animation-play-state freezes the timeline where it is rather than
+   resetting it, so the stop is immediate and the resume continues from exactly
+   the same frame — no jump either way.
+
+   :hover is the pointer, :focus-within covers tabbing into a card, and :active
+   is the press-and-hold a touch screen gives instead of a hover. */
+.rv-rows:hover .rv-track,
+.rv-rows:focus-within .rv-track,
+.rv-rows:active .rv-track,
+.rv-rows.rv-offscreen .rv-track {
+  animation-play-state: paused;
+}
+
+/* REDUCED MOTION: no marquee at all. Each row becomes an ordinary horizontal
+   scroller with snap points, showing ONE copy of the list — the duplicate is
+   purely a loop artefact and has nothing to say here. */
+@media (prefers-reduced-motion: reduce) {
+  .rv-track {
+    animation: none;
+    width: auto;
+  }
+
+  /* scroll-snap-type belongs on the SCROLL CONTAINER, which is the row — the
+     track is the content inside it. */
+  .rv-row {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: thin;
+  }
+
+  .rv-card {
+    scroll-snap-align: start;
+  }
+
+  .rv-dup {
+    display: none;
+  }
+}
+
+/* ── Splash screen ──────────────────────────────────────────────────
+   The overlay (src/components/SplashScreen.tsx) is in the SSR'd HTML so that
+   #091620 is the first thing painted, with no frame of the page showing
+   through first. Visibility is gated here instead of in React: the blocking
+   inline script at the top of <body> stamps data-trt-splash="show" on <html>
+   only on the first load of a session, and this stylesheet is render-blocking,
+   so on every other load the overlay is display:none before the first paint.
+   Gating in CSS (not in a useEffect) is what makes "no flash" and "no
+   hydration mismatch" true at the same time. */
+html:not([data-trt-splash="show"]) #trt-splash {
+  display: none;
+}
+
+/* Small, per the brief. Native ratio is 800x1422, and height:auto keeps it —
+   the GIF is never stretched. 180px -> 320px tall on mobile,
+   240px -> 427px tall from the md breakpoint up. */
+#trt-splash-img {
+  width: 180px;
+  height: auto;
+  max-width: 60vw;
+  max-height: 80vh;
+  object-fit: contain;
+}
+
+@media (min-width: 768px) {
+  #trt-splash-img {
+    width: 240px;
+  }
+}
+
+/* ── The handoff ────────────────────────────────────────────────────
+   The overlay does not just switch off, and the page underneath does not just
+   appear: they cross-fade through each other over one shared 700ms window.
+
+   #trt-splash goes opacity 1 -> 0 and scale 1 -> 1.04 (the inline style in
+   SplashScreen, so the duration can follow the reduced-motion decision the
+   provider already made) — it dissolves outward instead of vanishing.
+
+   #trt-reveal — the wrapper around the entire app — travels the other way over
+   the same window. Its START state lives HERE rather than in React, keyed on
+   data-trt-splash="show", and that is the whole trick: on a load where the
+   splash is not showing, the attribute is absent, this rule never applies, and
+   the page paints at full opacity on its first frame. Driving the start state
+   from React state would dim every repeat visit for one frame. */
+html[data-trt-splash="show"] #trt-reveal {
+  opacity: 0.85;
+  transform: translateY(8px);
+  will-change: opacity, transform;
+}
+
+html[data-trt-splash="show"] #trt-reveal.trt-revealing {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 700ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Both of the above stop applying the moment the attribute flips to "done",
+   which is also the moment the animations land on these same values — so the
+   transform (and with it the containing block it creates for the sticky navbar
+   and the pinned sections) is GONE in steady state, not merely zeroed. */
+
+/* REDUCED MOTION: cross-fade only. No scale on the way out, no y-move on the
+   way in, and ~200ms instead of 700. The GIF's own animation is not ours to
+   stop, but every transition around it is. */
+@media (prefers-reduced-motion: reduce) {
+  #trt-splash.trt-splash-revealing {
+    transform: none !important;
+  }
+
+  html[data-trt-splash="show"] #trt-reveal {
+    transform: none;
+  }
+
+  html[data-trt-splash="show"] #trt-reveal.trt-revealing {
+    transform: none;
+    transition: opacity 200ms ease-out;
+  }
 }

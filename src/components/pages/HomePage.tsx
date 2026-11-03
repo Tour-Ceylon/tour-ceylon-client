@@ -1,27 +1,54 @@
 "use client";
 
+import { Suspense } from "react";
+import { useRequireReady } from "@/context/SplashContext";
 import { ScrollHero } from "@/components/home/ScrollHero";
 import { PackagesSection } from "@/components/home/PackagesSection";
 import { WhyChooseUs } from "@/components/home/WhyChooseUs";
-import { Experiences } from "@/components/home/Experiences";
-import { ExperiencesCards } from "@/components/home/ExperiencesCards";
+import { ExperienceGallery } from "@/components/home/ExperienceGallery";
 import { SafariShowcase } from "@/components/home/SafariShowcase";
 import { StaysSection } from "@/components/home/StaysSection";
 import { TransportSection } from "@/components/home/TransportSection";
-import { Testimonials } from "@/components/home/Testimonials";
+import { TravelerReviews } from "@/components/home/TravelerReviews";
+
+/**
+ * What the splash screen waits for before it hands over.
+ *
+ * Declared HERE, by the page, rather than by each section registering itself:
+ * one call means all three keys are in the provider's map in the same commit
+ * the provider mounts in, so there is no window in which the splash looks
+ * around, sees nothing required, and hides at the 3s floor while the hero is
+ * still suspended.
+ *
+ * Deliberately NOT a list of everything the homepage loads. The safari
+ * sequence, the experience gallery and the reviews marquee all sit well below
+ * the fold and are reached by scrolling, so blocking the splash on them would
+ * just be a longer splash for no visible gain. getPackageDestinations() in the
+ * hero is excluded for the same reason: it only fills the search field's
+ * suggestion dropdown, which cannot be open yet.
+ */
+const HOME_READINESS = ["heroReady", "packagesReady", "staysReady"];
 
 export function HomePage() {
+  useRequireReady(HOME_READINESS);
+
   return (
     <div className="min-h-screen relative overflow-x-clip">
-      <ScrollHero />
+      {/* The hero reads the URL to pre-fill its search fields, and
+          useSearchParams needs a Suspense boundary above it or the page cannot
+          be prerendered. The fallback is deliberately empty: the hero's own
+          layout is driven by CSS tokens, so a placeholder box here would just
+          flash at a different height than the real thing. */}
+      <Suspense fallback={null}>
+        <ScrollHero />
+      </Suspense>
       <PackagesSection />
       <WhyChooseUs />
-      <Experiences />
-      <ExperiencesCards />
+      <ExperienceGallery />
       <SafariShowcase />
       <StaysSection />
       <TransportSection />
-      <Testimonials />
+      <TravelerReviews />
     </div>
   );
 }

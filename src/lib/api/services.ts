@@ -4,6 +4,10 @@ import type {
   BookingCreateRequest,
   BookingInquiryRequest,
   BookingInquiryResponse,
+  BookingInquiryPublicView,
+  MyBookingInquiry,
+  MyTransportBooking,
+  QuoteRequestPayload,
   BookingResponse,
   BookingConfirmationPreview,
   BookingReceiptRequest,
@@ -17,15 +21,19 @@ import type {
   ListingsPaginatedResponse,
   PackageResponse,
   ReviewMetricResponse,
-  SendVerificationRequest,
   StayPropertyResponse,
   TransportLocationSuggestion,
   TransportBookingRequest,
+  PayLinkSummary,
+  PaymentCheckoutRequest,
+  PaymentCheckoutResponse,
+  PaymentStatusResponse,
   TransportBookingResponse,
   TransportQuoteRequest,
   TransportQuoteResponse,
-  VerifyCodeRequest,
-  VerifyUsernameRequest,
+  FullWishlistResponse,
+  WishlistItemType,
+  WishlistToggleResponse,
 } from "@/lib/api/types";
 
 export async function searchListings(
@@ -138,6 +146,42 @@ export async function createBooking(
   });
 }
 
+/**
+ * Bookings belonging to the signed-in user.
+ *
+ * Uses GET /bookings/me, which scopes to the caller's token server-side — not
+ * /bookings/user/{user_id}, which takes a forgeable id in the URL.
+ */
+export async function getMyBookings(): Promise<BookingResponse[]> {
+  return apiRequest<BookingResponse[]>("/bookings/me", {
+    method: "GET",
+    requiresAuth: true,
+  });
+}
+
+/** The signed-in user's saved packages and destinations. */
+export async function getWishlist(): Promise<FullWishlistResponse> {
+  return apiRequest<FullWishlistResponse>("/wishlist", {
+    method: "GET",
+    requiresAuth: true,
+  });
+}
+
+/**
+ * Add or remove a wishlist item. The endpoint is a toggle, so calling it on a
+ * saved item removes it; the response `status` reports which way it went.
+ */
+export async function toggleWishlistItem(
+  itemId: string,
+  itemType: WishlistItemType
+): Promise<WishlistToggleResponse> {
+  return apiRequest<WishlistToggleResponse>("/wishlist/toggle", {
+    method: "POST",
+    requiresAuth: true,
+    body: JSON.stringify({ item_id: itemId, item_type: itemType }),
+  });
+}
+
 export async function getListingAvailability(
   listingId: string,
   startDate: string,
@@ -206,6 +250,52 @@ export async function createBookingInquiry(
   });
 }
 
+/** FLOW-7: load a request by its reference (confirmation page, email links). No contact details come back. */
+export async function getInquiryByReference(reference: string): Promise<BookingInquiryPublicView> {
+  return apiRequest<BookingInquiryPublicView>(
+    `/booking-inquiries/reference/${encodeURIComponent(reference)}`,
+    { requiresAuth: false }
+  );
+}
+
+/** FLOW-2: the signed-in customer's own requests. */
+export async function listMyInquiries(): Promise<MyBookingInquiry[]> {
+  return apiRequest<MyBookingInquiry[]>("/booking-inquiries/me", { requiresAuth: true });
+}
+
+/** FLOW-6: cancel a request. The email used to book proves ownership, so guests can cancel too. */
+export async function cancelInquiry(reference: string, email: string): Promise<BookingInquiryPublicView> {
+  return apiRequest<BookingInquiryPublicView>(
+    `/booking-inquiries/reference/${encodeURIComponent(reference)}/cancel`,
+    { method: "POST", requiresAuth: false, body: JSON.stringify({ email }) }
+  );
+}
+
+/** FLOW-4: a custom-quote request (no cart, no payment). */
+export async function createQuoteRequest(payload: QuoteRequestPayload): Promise<BookingInquiryResponse> {
+  return apiRequest<BookingInquiryResponse>("/booking-inquiries/quote-request", {
+    method: "POST",
+    requiresAuth: false,
+    body: JSON.stringify(payload),
+  });
+}
+
+/** FLOW-6: the signed-in customer's own transfers. */
+export async function listMyTransportBookings(): Promise<MyTransportBooking[]> {
+  return apiRequest<MyTransportBooking[]>("/transport/bookings/me", { requiresAuth: true });
+}
+
+export async function getTransportBookingByReference(reference: string): Promise<MyTransportBooking> {
+  return apiRequest<MyTransportBooking>(`/transport/bookings/${encodeURIComponent(reference)}`, { requiresAuth: false });
+}
+
+export async function cancelTransportBooking(reference: string, email: string): Promise<MyTransportBooking> {
+  return apiRequest<MyTransportBooking>(
+    `/transport/bookings/${encodeURIComponent(reference)}/cancel`,
+    { method: "POST", requiresAuth: false, body: JSON.stringify({ email }) }
+  );
+}
+
 export async function getTransportQuote(
   payload: TransportQuoteRequest
 ): Promise<TransportQuoteResponse> {
@@ -224,6 +314,43 @@ export async function createTransportBooking(
     requiresAuth: false,
     body: JSON.stringify(payload),
   });
+}
+
+export async function createPaymentCheckout(
+  payload: PaymentCheckoutRequest
+): Promise<PaymentCheckoutResponse> {
+  return apiRequest<PaymentCheckoutResponse>("/payments/checkout", {
+    method: "POST",
+    requiresAuth: false,
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function getPayLink(token: string): Promise<PayLinkSummary> {
+  return apiRequest<PayLinkSummary>(`/payments/pay-link/${encodeURIComponent(token)}`, {
+    requiresAuth: false,
+  });
+}
+
+export async function startPayLinkCheckout(token: string): Promise<PaymentCheckoutResponse> {
+  return apiRequest<PaymentCheckoutResponse>(`/payments/pay-link/${encodeURIComponent(token)}/checkout`, {
+    method: "POST",
+    requiresAuth: false,
+  });
+}
+
+export async function getPaymentStatus(
+  paymentId: string,
+  email?: string
+): Promise<PaymentStatusResponse> {
+  const params = new URLSearchParams();
+  if (email) params.set("email", email);
+  const query = params.toString();
+
+  return apiRequest<PaymentStatusResponse>(
+    `/payments/${encodeURIComponent(paymentId)}/status${query ? `?${query}` : ""}`,
+    { requiresAuth: false }
+  );
 }
 
 export async function searchTransportLocations(
@@ -436,34 +563,6 @@ export async function getClientTourPackageBySlug(
   slug: string
 ): Promise<any> {
   return await getClientPackageById(slug);
-}
-
-// Manual Auth Services
-export async function verifyUsername(
-  payload: VerifyUsernameRequest
-): Promise<AuthResponse> {
-  return apiRequest<AuthResponse>("/auth/verify-username/", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-}
-
-export async function sendVerificationCode(
-  payload: SendVerificationRequest
-): Promise<AuthResponse> {
-  return apiRequest<AuthResponse>("/auth/send-verification/", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-}
-
-export async function verifyCode(
-  payload: VerifyCodeRequest
-): Promise<AuthResponse> {
-  return apiRequest<AuthResponse>("/auth/verify-code/", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
 }
 
 // Client Notification Services

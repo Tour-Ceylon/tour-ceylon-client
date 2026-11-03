@@ -6,8 +6,9 @@ import { useTrip } from "@/context/TripContext";
 import { FormAlert } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
 import { ArrowRight, ArrowLeft, ShieldCheck, Sparkles } from "lucide-react";
-import { createBookingInquiry } from "@/lib/api/services";
+import { createBookingInquiry, getListingAvailability } from "@/lib/api/services";
 import { formatCurrency } from "@/lib/mappers/listings";
+import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal, cartItemQuantity } from "@/lib/pricing/bookingTotals";
 import type { BookingInquiryResponse } from "@/lib/api/types";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
@@ -26,16 +27,15 @@ export function CheckoutPage() {
   const { openAuthModal } = useAuthModal();
 
   const [step, setStep] = useState<1 | 2>(1);
-  const [paymentPreference, setPaymentPreference] = useState<"pay_at_property" | "pay_now">("pay_at_property");
+  const [paymentPreference, setPaymentPreference] = useState<"pay_at_property" | "bank_transfer">("pay_at_property");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const cartCurrencies = Array.from(new Set(cart.map((item) => item.baseCurrency)));
-  const hasMixedCurrencies = cartCurrencies.length > 1;
-  const summaryCurrency = cartCurrencies[0];
-  const subtotal = cart.reduce((sum, item) => sum + item.price, 0);
-  const taxes = Math.round(subtotal * 0.12);
-  const total = subtotal + taxes;
+  /* These are what this screen DISPLAYS: every line at `price x nights`, plus 12% tax.
+     The server works out the real totals itself from the cart lines (FLOW-3) and the
+     confirmation page shows its figure, so no totals are sent with the request. */
+  const { hasMixedCurrencies, summaryCurrency, subtotal, taxes, total } =
+    cartDisplayTotals(cart);
 
   const initialTravelers = useMemo(() => {
     const cartPassengers = cart.reduce((max, item) => Math.max(max, (item as any).passengers || 0), 0);
@@ -160,12 +160,44 @@ export function CheckoutPage() {
           travelDate: rawDate,
           travelDateEnd: endDate,
           travelDateRaw: rawDate,
-          travelCount: item.travelCount || travelers || 1,
+          // Stays send their room count; everything else sends the headcount it is priced for.
+          travelCount: (item as any).selectedRooms?.length || (item as any).checkInDate
+            ? item.travelCount || travelers || 1
+            : cartItemQuantity(item),
           price: item.price,
           baseCurrency: item.baseCurrency,
           selectedRooms: (item as any).selectedRooms,
         };
       });
+
+      // Pre-submit availability verification
+      for (const item of cartItems) {
+        if (item.listingId && item.travelDate) {
+          try {
+            let startDateStr = item.travelDate.split("T")[0];
+            let endDateStr = (item.travelDateEnd || item.travelDate).split("T")[0];
+            if (startDateStr.includes(" to ")) {
+              const parts = startDateStr.split(" to ");
+              startDateStr = parts[0].trim();
+              endDateStr = parts[1]?.trim() || endDateStr;
+            }
+            if (endDateStr.includes(" to ")) {
+              const parts = endDateStr.split(" to ");
+              endDateStr = parts[1]?.trim() || parts[0].trim();
+            }
+            if (/^\d{4}-\d{2}-\d{2}$/.test(startDateStr) && /^\d{4}-\d{2}-\d{2}$/.test(endDateStr)) {
+              const avail = await getListingAvailability(item.listingId, startDateStr, endDateStr);
+              if (avail?.nights?.some((n) => n.available_units <= 0 || n.status === "blocked")) {
+                throw new Error(`"${item.title}" is no longer available for ${startDateStr}. Please choose alternative dates.`);
+              }
+            }
+          } catch (availErr: any) {
+            if (availErr?.message?.includes("no longer available")) {
+              throw availErr;
+            }
+          }
+        }
+      }
 
       const inquiryResponse = await createBookingInquiry({
         firstName: form.firstName,
@@ -175,14 +207,15 @@ export function CheckoutPage() {
         nationality: form.nationality || "",
         emergencyContact: form.emergencyContact || undefined,
         numberOfTravelers: form.numberOfTravelers,
-        specialRequests: form.specialRequests
-          ? `${form.specialRequests} | [Payment Preference: ${paymentPreference === "pay_at_property" ? "Pay at Property (Check-in)" : "Credit / Debit Card Payment"}]`
-          : `[Payment Preference: ${paymentPreference === "pay_at_property" ? "Pay at Property (Check-in)" : "Credit / Debit Card Payment"}]`,
+        specialRequests: form.specialRequests || undefined,
+        paymentMethod: paymentPreference,
         cartItems,
-        subtotal,
-        total,
         currency: summaryCurrency || "USD",
       });
+
+      if (!inquiryResponse.reference || !inquiryResponse.id) {
+        throw new Error("Booking inquiry submission failed: missing confirmation reference from server.");
+      }
 
       setBookingConfirmation({
         reference: inquiryResponse.reference,
@@ -192,7 +225,13 @@ export function CheckoutPage() {
           listingId: item.listingId,
           title: item.title,
           status: paymentPreference === "pay_at_property" ? "pay_at_property" : "pending_payment",
-          totalPriceMinor: Math.round(item.price * item.travelCount * 100),
+          /* `price` is already `unit price x rooms`, and `travelCount` IS
+             that room count — multiplying by it here charged every room
+             twice (two rooms at LKR 120.31 showed 240.62 in the cart and
+             481.24 here). The line total is `price x nights`, the same
+             number the cart row shows. */
+          totalPriceMinor: Math.round(cartItemDisplayTotal(item) * 100),
+          currency: item.baseCurrency,
           travelDate: item.travelDate,
         })),
       });
@@ -201,7 +240,7 @@ export function CheckoutPage() {
       try {
         sessionStorage.removeItem("bookingContactDetails");
       } catch {}
-      router.push("/confirmation");
+      router.push(`/confirmation?ref=${encodeURIComponent(inquiryResponse.reference)}`);
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : "Failed to submit booking inquiry");
     } finally {
@@ -393,9 +432,9 @@ export function CheckoutPage() {
               </label>
 
               <label
-                onClick={() => setPaymentPreference("pay_now")}
+                onClick={() => setPaymentPreference("bank_transfer")}
                 className={`flex items-start gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                  paymentPreference === "pay_now"
+                  paymentPreference === "bank_transfer"
                     ? "border-primary bg-primary/5"
                     : "border-border hover:border-border/80"
                 }`}
@@ -403,16 +442,16 @@ export function CheckoutPage() {
                 <input
                   type="radio"
                   name="paymentPreference"
-                  checked={paymentPreference === "pay_now"}
-                  onChange={() => setPaymentPreference("pay_now")}
+                  checked={paymentPreference === "bank_transfer"}
+                  onChange={() => setPaymentPreference("bank_transfer")}
                   className="mt-1 size-4 accent-primary"
                 />
                 <div>
                   <div className="font-semibold text-foreground flex items-center gap-2" style={{ fontSize: "0.9375rem" }}>
-                    💳 Pay Now (Credit / Debit Card)
+                    🏛️ Bank Transfer / Direct Wire
                   </div>
                   <p className="text-muted-foreground text-xs mt-1">
-                    Pay securely online. Vendor will check live availability and confirm your room unit reservation.
+                    Hold reservation for 24 hours while completing direct bank wire instructions provided upon submission.
                   </p>
                 </div>
               </label>
@@ -435,7 +474,7 @@ export function CheckoutPage() {
             </span>
           </div>
           <div className="flex justify-between">
-            <span>Taxes & fees</span>
+            <span>{TAX_LABEL}</span>
             <span>
               {summaryCurrency && !hasMixedCurrencies
                 ? formatCurrency(taxes, summaryCurrency)

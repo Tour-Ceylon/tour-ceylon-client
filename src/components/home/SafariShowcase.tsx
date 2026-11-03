@@ -6,6 +6,7 @@ import { Loader2 } from 'lucide-react';
 import { searchListings } from '@/lib/api/services';
 import { normalizeListing, type UiListing } from '@/lib/mappers/listings';
 import { SafariSequence, SafariHeading } from '@/components/home/SafariSequence';
+import { SafariBackdrop } from '@/components/home/SafariBackdrop';
 
 /**
  * How many safaris ride in the sequence. Each one gets the full pinned stage
@@ -60,7 +61,18 @@ export function SafariShowcase() {
        No overflow-hidden and no transform either — either one would make this
        the containing block for the sequence's sticky pane and the pin would
        silently stop working. */
-    <section className="relative bg-background">
+    /* `isolate` makes this a stacking context, which is what lets the backdrop
+       sit at a negative z-index: it then paints after this element's own
+       background and before every piece of content, with no need to add a
+       z-index to anything else. isolation creates no containing block and has
+       no effect on sticky positioning — unlike the overflow this section must
+       never carry. */
+    <section className="relative isolate bg-background">
+      {/* Outlined safari shapes, drifting behind everything. It clips itself
+          rather than the section clipping it — see the note in SafariBackdrop
+          for why an overflow on this element would unpin the sequence. */}
+      <SafariBackdrop />
+
       {isLoading ? (
         <div className="flex flex-col items-center justify-center py-40">
           <SafariHeading className="mb-16" />

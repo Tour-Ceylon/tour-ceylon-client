@@ -4,7 +4,6 @@ import * as React from "react";
 import { format } from "date-fns";
 import { useSearchParams } from "next/navigation";
 import {
-  MapPin,
   Calendar as CalendarIcon,
   Users,
   Search,
@@ -21,10 +20,21 @@ import {
   CalendarCheck
 } from "lucide-react";
 import { TransportSummaryCard, formatUsd, formatUsdExact } from "@/components/transport/TransportSummaryCard";
+import {
+  TransportLocationField,
+  coordinatesOf,
+  useTransportLocationSuggestions,
+} from "@/components/transport/TransportLocationField";
 import { PageHero } from "@/components/PageHero";
 import { cn } from "@/components/ui/utils";
-import { getTransportQuote, searchTransportLocations } from "@/lib/api/services";
+import { getTransportQuote } from "@/lib/api/services";
 import type { TransportLocationSuggestion, TransportVehicleEstimate } from "@/lib/api/types";
+import {
+  DEFAULT_TRANSFER_TIME,
+  isTransferSearchComplete,
+  parseTransferSearch,
+  vehicleFitsParty,
+} from "@/lib/search/transferSearch";
 
 // Define backend data structures / mock databases
 interface VehicleCategory {
@@ -51,24 +61,9 @@ interface VehicleCategory {
 
 
 
-// Popular locations list for auto-complete dropdowns
-const POPULAR_LOCATIONS = [
-  "Colombo Bandaranaike Airport (CMB)",
-  "Colombo Fort / City Centre",
-  "Kandy City",
-  "Galle Fort / Beach",
-  "Ella Town",
-  "Negombo Beach / City",
-  "Bentota Beach Resort",
-  "Hikkaduwa Beach",
-  "Mirissa Beach",
-  "Weligama Bay",
-  "Sigiriya Rock / Dambulla",
-  "Nuwara Eliya Town",
-  "Yala National Park"
-];
-
-
+/* The auto-complete's suggestion source, its curated fallback list and its
+   keyboard handling all moved to components/transport/TransportLocationField,
+   so the homepage's Private Transfers card can offer the same field. */
 
 const VEHICLE_CATEGORIES: VehicleCategory[] = [
   {
@@ -171,57 +166,37 @@ function vehicleFromEstimate(estimate: TransportVehicleEstimate, index: number):
   };
 }
 
-function savedLocationSuggestion(label: string): TransportLocationSuggestion {
-  return {
-    label,
-    lat: 0,
-    lng: 0,
-    place_id: null,
-    city: null,
-    district: null,
-    country: "Sri Lanka",
-  };
-}
-
 export function TransportPage() {
   const searchParams = useSearchParams();
-  
+
+  /* THE INCOMING SEARCH, through the one contract that also writes it — see
+     lib/search/transferSearch. The homepage's Private Transfers card and this
+     page share that file so the param names and bounds cannot drift. */
+  const urlCriteria = React.useMemo(
+    () => parseTransferSearch(searchParams),
+    [searchParams]
+  );
+
   // Booking Form State
-  const [pickup, setPickup] = React.useState(searchParams.get("pickup") || "");
-  const [destination, setDestination] = React.useState(searchParams.get("destination") || "");
-  const [date, setDate] = React.useState(searchParams.get("date") || "");
-  const [time, setTime] = React.useState(searchParams.get("time") || "12:00");
-  const [passengers, setPassengers] = React.useState(Number(searchParams.get("passengers")) || 2);
-  const [luggage, setLuggage] = React.useState(Number(searchParams.get("luggage")) || 2);
+  const [pickup, setPickup] = React.useState(urlCriteria.pickup);
+  const [destination, setDestination] = React.useState(urlCriteria.destination);
+  const [date, setDate] = React.useState(urlCriteria.date ?? "");
+  const [time, setTime] = React.useState(urlCriteria.time ?? DEFAULT_TRANSFER_TIME);
+  const [passengers, setPassengers] = React.useState(urlCriteria.passengers ?? 2);
+  const [luggage, setLuggage] = React.useState(urlCriteria.luggage ?? 2);
   const [isReturn, setIsReturn] = React.useState(false);
   const [returnDate, setReturnDate] = React.useState("");
-  const [returnTime, setReturnTime] = React.useState("12:00");
+  const [returnTime, setReturnTime] = React.useState(DEFAULT_TRANSFER_TIME);
 
-  React.useEffect(() => {
-    if (searchParams.get("pickup") && searchParams.get("destination")) {
-      setHasSearched(false);
-      setSelectedVehicle(null);
-      setQuotedVehicles([]);
-      setCalculatedDistance(null);
-      setCalculatedDuration(null);
-    }
-  }, [searchParams]);
-  
   // Search Search State
-  const [showPickupDropdown, setShowPickupDropdown] = React.useState(false);
-  const [showDestDropdown, setShowDestDropdown] = React.useState(false);
   const [hasSearched, setHasSearched] = React.useState(false);
   const [isQuoteLoading, setIsQuoteLoading] = React.useState(false);
   const [quoteError, setQuoteError] = React.useState<string | null>(null);
   const [quotedRoute, setQuotedRoute] = React.useState<{ pickup: string; destination: string } | null>(null);
   const [continueError, setContinueError] = React.useState<string | null>(null);
   const [quotedVehicles, setQuotedVehicles] = React.useState<VehicleCategory[]>([]);
-  const [pickupSuggestions, setPickupSuggestions] = React.useState<TransportLocationSuggestion[]>([]);
-  const [destinationSuggestions, setDestinationSuggestions] = React.useState<TransportLocationSuggestion[]>([]);
   const [pickupSelection, setPickupSelection] = React.useState<TransportLocationSuggestion | null>(null);
   const [destinationSelection, setDestinationSelection] = React.useState<TransportLocationSuggestion | null>(null);
-  const [isPickupSearching, setIsPickupSearching] = React.useState(false);
-  const [isDestinationSearching, setIsDestinationSearching] = React.useState(false);
   const [calculatedDistance, setCalculatedDistance] = React.useState<number | null>(null);
   const [calculatedDuration, setCalculatedDuration] = React.useState<number | null>(null);
 
@@ -229,86 +204,23 @@ export function TransportPage() {
   const [selectedVehicle, setSelectedVehicle] = React.useState<VehicleCategory | null>(null);
 
 
-  // Popular list filtering
-  const filteredPickups = React.useMemo(() => {
-    return POPULAR_LOCATIONS.filter(loc => 
-      loc.toLowerCase().includes(pickup.toLowerCase()) && loc !== destination
-    );
-  }, [pickup, destination]);
+  /* THE SUGGESTIONS, from the shared transfers autocomplete. The debounced
+     /transport/locations/search call, the curated fallback list and the
+     exclude-the-other-field rule all live in the hook now, so this page and the
+     homepage's Private Transfers card suggest from exactly the same source. */
+  const pickupField = useTransportLocationSuggestions({
+    value: pickup,
+    picked: pickupSelection,
+    exclude: destination,
+  });
+  const destinationField = useTransportLocationSuggestions({
+    value: destination,
+    picked: destinationSelection,
+    exclude: pickup,
+  });
 
-  const filteredDestinations = React.useMemo(() => {
-    return POPULAR_LOCATIONS.filter(loc => 
-      loc.toLowerCase().includes(destination.toLowerCase()) && loc !== pickup
-    );
-  }, [destination, pickup]);
-
-  React.useEffect(() => {
-    const query = pickup.trim();
-    if (pickupSelection?.label === pickup || query.length < 2) {
-      setPickupSuggestions([]);
-      setIsPickupSearching(false);
-      return;
-    }
-
-    let cancelled = false;
-    setIsPickupSearching(true);
-    const timeoutId = window.setTimeout(async () => {
-      try {
-        const results = await searchTransportLocations(query);
-        if (!cancelled) setPickupSuggestions(results);
-      } catch {
-        if (!cancelled) setPickupSuggestions([]);
-      } finally {
-        if (!cancelled) setIsPickupSearching(false);
-      }
-    }, 300);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timeoutId);
-    };
-  }, [pickup, pickupSelection]);
-
-  React.useEffect(() => {
-    const query = destination.trim();
-    if (destinationSelection?.label === destination || query.length < 2) {
-      setDestinationSuggestions([]);
-      setIsDestinationSearching(false);
-      return;
-    }
-
-    let cancelled = false;
-    setIsDestinationSearching(true);
-    const timeoutId = window.setTimeout(async () => {
-      try {
-        const results = await searchTransportLocations(query);
-        if (!cancelled) setDestinationSuggestions(results);
-      } catch {
-        if (!cancelled) setDestinationSuggestions([]);
-      } finally {
-        if (!cancelled) setIsDestinationSearching(false);
-      }
-    }, 300);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timeoutId);
-    };
-  }, [destination, destinationSelection]);
-
-  const pickupOptions = pickupSuggestions.length > 0
-    ? pickupSuggestions
-    : filteredPickups.map(savedLocationSuggestion);
-  const destinationOptions = destinationSuggestions.length > 0
-    ? destinationSuggestions
-    : filteredDestinations.map(savedLocationSuggestion);
-
-  const selectedPickupCoordinates = pickupSelection?.label === pickup && pickupSelection.lat !== 0 && pickupSelection.lng !== 0
-    ? pickupSelection
-    : null;
-  const selectedDestinationCoordinates = destinationSelection?.label === destination && destinationSelection.lat !== 0 && destinationSelection.lng !== 0
-    ? destinationSelection
-    : null;
+  const selectedPickupCoordinates = coordinatesOf(pickupSelection, pickup);
+  const selectedDestinationCoordinates = coordinatesOf(destinationSelection, destination);
 
 
 
@@ -324,58 +236,144 @@ export function TransportPage() {
     setCalculatedDuration(null);
   }, [pickup, destination, quotedRoute]);
 
-  // Find Route/Calculate Distance
-  const handleFindVehicle = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!pickup || !destination) return;
+  /**
+   * THE SEARCH ITSELF — one route quote, from whichever of the two entry points
+   * asked for it.
+   *
+   * It takes its route as an ARGUMENT rather than reading the form state it sits
+   * next to, because the URL-driven call below fires in the same commit that
+   * seeds that state and would otherwise quote the previous render's values.
+   */
+  const runQuote = React.useCallback(
+    async (route: {
+      pickup: string;
+      destination: string;
+      date: string;
+      time: string;
+      pickupCoordinates: TransportLocationSuggestion | null;
+      destinationCoordinates: TransportLocationSuggestion | null;
+    }) => {
+      if (!route.pickup || !route.destination) return;
 
-    // Set default date if empty
-    let travelDate = date;
-    if (!date) {
-      const tomorrow = new Date();
-      tomorrow.setDate(tomorrow.getDate() + 1);
-      travelDate = toLocalISODate(tomorrow);
-      setDate(travelDate);
-    }
-
-    setIsQuoteLoading(true);
-    setQuoteError(null);
-
-    try {
-      const quote = await getTransportQuote({
-        pickup_location: pickup,
-        destination_location: destination,
-        travel_date: travelDate,
-        pickup_time: time,
-        pickup_lat: selectedPickupCoordinates?.lat,
-        pickup_lng: selectedPickupCoordinates?.lng,
-        destination_lat: selectedDestinationCoordinates?.lat,
-        destination_lng: selectedDestinationCoordinates?.lng,
-      });
-
-      setCalculatedDistance(quote.distance_km);
-      setCalculatedDuration(quote.duration_minutes);
-      const nextVehicles = quote.estimates.map(vehicleFromEstimate);
-      if (nextVehicles.length === 0) {
-        throw new Error("No vehicles are available for this route right now. Please try again later.");
+      // Set default date if empty
+      let travelDate = route.date;
+      if (!travelDate) {
+        const tomorrow = new Date();
+        tomorrow.setDate(tomorrow.getDate() + 1);
+        travelDate = toLocalISODate(tomorrow);
+        setDate(travelDate);
       }
-      setQuotedVehicles(nextVehicles);
-      setQuotedRoute({ pickup, destination });
-      setHasSearched(true);
-      setSelectedVehicle(nextVehicles[0]);
 
-      scrollToSection("vehicles-section");
-    } catch (error) {
-      setHasSearched(false);
-      setSelectedVehicle(null);
-      setQuotedVehicles([]);
-      setCalculatedDistance(null);
-      setCalculatedDuration(null);
-      setQuoteError(error instanceof Error ? error.message : "Could not calculate this route.");
-    } finally {
-      setIsQuoteLoading(false);
-    }
+      setIsQuoteLoading(true);
+      setQuoteError(null);
+
+      try {
+        const quote = await getTransportQuote({
+          pickup_location: route.pickup,
+          destination_location: route.destination,
+          travel_date: travelDate,
+          pickup_time: route.time,
+          pickup_lat: route.pickupCoordinates?.lat,
+          pickup_lng: route.pickupCoordinates?.lng,
+          destination_lat: route.destinationCoordinates?.lat,
+          destination_lng: route.destinationCoordinates?.lng,
+        });
+
+        setCalculatedDistance(quote.distance_km);
+        setCalculatedDuration(quote.duration_minutes);
+        const nextVehicles = quote.estimates.map(vehicleFromEstimate);
+        if (nextVehicles.length === 0) {
+          throw new Error("No vehicles are available for this route right now. Please try again later.");
+        }
+        setQuotedVehicles(nextVehicles);
+        setQuotedRoute({ pickup: route.pickup, destination: route.destination });
+        setHasSearched(true);
+        setSelectedVehicle(nextVehicles[0]);
+
+        scrollToSection("vehicles-section");
+      } catch (error) {
+        setHasSearched(false);
+        setSelectedVehicle(null);
+        setQuotedVehicles([]);
+        setCalculatedDistance(null);
+        setCalculatedDuration(null);
+        setQuoteError(error instanceof Error ? error.message : "Could not calculate this route.");
+      } finally {
+        setIsQuoteLoading(false);
+      }
+    },
+    []
+  );
+
+  // Find Route/Calculate Distance
+  const handleFindVehicle = (e: React.FormEvent) => {
+    e.preventDefault();
+    void runQuote({
+      pickup,
+      destination,
+      date,
+      time,
+      pickupCoordinates: selectedPickupCoordinates,
+      destinationCoordinates: selectedDestinationCoordinates,
+    });
   };
+
+  /**
+   * ARRIVING WITH A SEARCH IN THE URL.
+   *
+   * This is what the homepage's "Search Transfers" button buys. Before, those
+   * params only prefilled the fields and the traveller had to press Find
+   * Vehicles themselves to see anything — the search did not survive the
+   * navigation. Now a complete pair of locations is seeded into the form AND
+   * quoted straight away, the same way /packages applies the hero's criteria on
+   * load rather than waiting to be asked again.
+   *
+   * The ref keys on the route, so this runs once per distinct incoming search:
+   * without it, every state update inside runQuote would re-run the effect and
+   * quote in a loop. Editing the form afterwards is untouched by this — the
+   * params have not changed, so the key has not either.
+   */
+  const autoQuotedRef = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!isTransferSearchComplete(urlCriteria)) return;
+
+    const key = [
+      urlCriteria.pickup,
+      urlCriteria.destination,
+      urlCriteria.date ?? "",
+      urlCriteria.time ?? "",
+    ].join("|");
+    if (autoQuotedRef.current === key) return;
+    autoQuotedRef.current = key;
+
+    /* Seed the form from the URL. Party size comes along for the ride: it does
+       not change the fares, but it decides which vehicles are marked as too
+       small, so it has to be in place before the results render. */
+    setPickup(urlCriteria.pickup);
+    setDestination(urlCriteria.destination);
+    setDate(urlCriteria.date ?? "");
+    setTime(urlCriteria.time ?? DEFAULT_TRANSFER_TIME);
+    if (urlCriteria.passengers !== null) setPassengers(urlCriteria.passengers);
+    if (urlCriteria.luggage !== null) setLuggage(urlCriteria.luggage);
+
+    /* Any results on screen belong to the previous route. */
+    setQuotedRoute(null);
+    setQuotedVehicles([]);
+    setSelectedVehicle(null);
+    setCalculatedDistance(null);
+    setCalculatedDuration(null);
+
+    /* No coordinates: the homepage card sends labels only, so the server
+       resolves them — exactly as it does for a hand-typed location here. */
+    void runQuote({
+      pickup: urlCriteria.pickup,
+      destination: urlCriteria.destination,
+      date: urlCriteria.date ?? "",
+      time: urlCriteria.time ?? DEFAULT_TRANSFER_TIME,
+      pickupCoordinates: null,
+      destinationCoordinates: null,
+    });
+  }, [urlCriteria, runQuote]);
 
   // Cost calculator
   const calculateVehiclePrice = (vehicle: VehicleCategory) => {
@@ -459,16 +457,6 @@ export function TransportPage() {
     };
   };
 
-  const scrollToSection = (id: string) => {
-    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.setTimeout(() => {
-      document.getElementById(id)?.scrollIntoView({
-        behavior: prefersReducedMotion ? "auto" : "smooth",
-        block: "start",
-      });
-    }, 100);
-  };
-
   const handleSelectVehicle = (vehicle: VehicleCategory) => {
     setSelectedVehicle(vehicle);
     setContinueError(null);
@@ -510,7 +498,7 @@ export function TransportPage() {
       distance: calculatedDistance,
       duration: calculatedDuration,
       totalPrice: totalCalculatedPrice,
-      currency: "USD",
+      currency: selectedVehicle.currency || "USD",
     };
     sessionStorage.setItem("transportBookingDraft", JSON.stringify(draft));
     window.location.href = "/booking/transport";
@@ -570,41 +558,39 @@ export function TransportPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-              <LocationField
+              <TransportLocationField
                 id="transfer-pickup"
                 label="Pickup location"
                 placeholder="e.g. Bandaranaike Airport…"
+                required
                 value={pickup}
-                options={pickupOptions}
-                isSearching={isPickupSearching}
-                open={showPickupDropdown}
-                onOpenChange={setShowPickupDropdown}
+                options={pickupField.options}
+                isSearching={pickupField.isSearching}
                 onType={(value) => {
                   setPickup(value);
                   setPickupSelection(null);
                 }}
                 onPick={(loc) => {
                   setPickup(loc.label);
-                  setPickupSelection(loc.lat !== 0 && loc.lng !== 0 ? loc : null);
+                  setPickupSelection(loc);
                 }}
               />
 
-              <LocationField
+              <TransportLocationField
                 id="transfer-destination"
                 label="Drop-off location"
                 placeholder="e.g. Sigiriya Rock…"
+                required
                 value={destination}
-                options={destinationOptions}
-                isSearching={isDestinationSearching}
-                open={showDestDropdown}
-                onOpenChange={setShowDestDropdown}
+                options={destinationField.options}
+                isSearching={destinationField.isSearching}
                 onType={(value) => {
                   setDestination(value);
                   setDestinationSelection(null);
                 }}
                 onPick={(loc) => {
                   setDestination(loc.label);
-                  setDestinationSelection(loc.lat !== 0 && loc.lng !== 0 ? loc : null);
+                  setDestinationSelection(loc);
                 }}
               />
 
@@ -733,7 +719,7 @@ export function TransportPage() {
                   const isSelected = selectedVehicle?.slug === vehicle.slug;
                   const estimatedPrice = getDisplayedVehiclePrice(vehicle);
                   const breakdown = getPriceBreakdown(vehicle);
-                  const fits = passengers <= vehicle.passenger_capacity && luggage <= vehicle.luggage_capacity;
+                  const fits = vehicleFitsParty(vehicle, passengers, luggage);
 
                   return (
                     <li key={vehicle.slug}>
@@ -930,6 +916,18 @@ function toLocalISODate(value: Date) {
   return format(value, "yyyy-MM-dd");
 }
 
+/* Module scope, not a closure over the component: runQuote is a useCallback and
+   anything it calls has to already exist when that callback is created. */
+function scrollToSection(id: string) {
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.setTimeout(() => {
+    document.getElementById(id)?.scrollIntoView({
+      behavior: prefersReducedMotion ? "auto" : "smooth",
+      block: "start",
+    });
+  }, 100);
+}
+
 function Counter({
   label,
   unit,
@@ -971,101 +969,6 @@ function Counter({
       >
         <Plus className="h-4 w-4" aria-hidden />
       </button>
-    </div>
-  );
-}
-
-function LocationField({
-  id,
-  label,
-  placeholder,
-  value,
-  options,
-  isSearching,
-  open,
-  onOpenChange,
-  onType,
-  onPick,
-}: {
-  id: string;
-  label: string;
-  placeholder: string;
-  value: string;
-  options: TransportLocationSuggestion[];
-  isSearching: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  onType: (value: string) => void;
-  onPick: (location: TransportLocationSuggestion) => void;
-}) {
-  const listId = `${id}-options`;
-  const showList = open && (options.length > 0 || isSearching);
-
-  return (
-    <div className="relative space-y-1.5">
-      <label htmlFor={id} className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-        <MapPin className="h-4 w-4 text-primary" aria-hidden /> {label}
-      </label>
-      <input
-        id={id}
-        name={id}
-        type="text"
-        required
-        autoComplete="off"
-        role="combobox"
-        aria-expanded={showList}
-        aria-controls={listId}
-        aria-autocomplete="list"
-        placeholder={placeholder}
-        value={value}
-        onChange={(e) => {
-          onType(e.target.value);
-          onOpenChange(true);
-        }}
-        onFocus={() => onOpenChange(true)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onOpenChange(false);
-        }}
-        className={FIELD_CLASS}
-      />
-      {showList && (
-        <>
-          <div className="fixed inset-0 z-10" aria-hidden onClick={() => onOpenChange(false)} />
-          <ul
-            id={listId}
-            role="listbox"
-            aria-label={label}
-            className="absolute left-0 right-0 top-full z-20 mt-2 max-h-60 overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 shadow-xl"
-          >
-            {isSearching && (
-              <li className="flex items-center gap-2 p-3 text-sm text-muted-foreground" role="presentation">
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Searching Sri Lanka locations…
-              </li>
-            )}
-            {options.map((loc) => (
-              <li key={`${loc.label}-${loc.place_id || "saved"}`} role="presentation">
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={loc.label === value}
-                  onClick={() => {
-                    onPick(loc);
-                    onOpenChange(false);
-                  }}
-                  className="w-full rounded-xl p-3 text-left text-sm transition-colors hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
-                >
-                  <span className="block font-semibold leading-snug text-foreground">{loc.label}</span>
-                  {loc.city || loc.district ? (
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {[loc.city, loc.district].filter(Boolean).join(", ")}
-                    </span>
-                  ) : null}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
     </div>
   );
 }
