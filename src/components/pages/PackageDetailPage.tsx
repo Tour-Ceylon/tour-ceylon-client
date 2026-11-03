@@ -43,17 +43,17 @@ import {
 } from "lucide-react";
 import { ApiError } from "@/lib/api/client";
 import { getClientPackageById } from "@/lib/api/services";
-import type { PackageResponse, PackageDayBlock } from "@/lib/api/types";
+import type { CurrencyCode, PackageResponse, PackageDayBlock } from "@/lib/api/types";
 import { formatCategoryLabel, normalizePackage } from "@/lib/mappers/packages";
 
 // Helper Functions
-function formatPrice(value?: number | null): string {
+function formatPrice(value?: number | null, currency = "USD"): string {
   if (value === undefined || value === null || isNaN(value) || value <= 0) {
     return "Custom Quote";
   }
   return new Intl.NumberFormat("en-US", {
     style: "currency",
-    currency: "USD",
+    currency,
     minimumFractionDigits: 0,
     maximumFractionDigits: 0,
   }).format(value);
@@ -827,7 +827,7 @@ export function PackageDetailPage() {
               <div className="mb-6">
                 <span className="text-muted-foreground font-bold text-xs uppercase tracking-widest">Starts from</span>
                 <div className="flex flex-wrap items-baseline gap-x-1 gap-y-0 mt-1 min-w-0">
-                  <span className="text-3xl sm:text-4xl font-black text-primary min-w-0 break-words">{formatPrice(pkg.basePrice)}</span>
+                  <span className="text-3xl sm:text-4xl font-black text-primary min-w-0 break-words">{formatPrice(pkg.basePrice, normalizedPackage.currency)}</span>
                   <span className="text-muted-foreground font-medium">/ person</span>
                 </div>
               </div>
@@ -854,7 +854,7 @@ export function PackageDetailPage() {
                       id: pkg.id,
                       type: "package",
                       title: pkg.name,
-                      baseCurrency: "USD",
+                      baseCurrency: normalizedPackage.currency as CurrencyCode,
                       price: pkg.basePrice,
                       image: normalizedPackage.image,
                       location: pkg.route || "Sri Lanka"
@@ -867,7 +867,7 @@ export function PackageDetailPage() {
                 </button>
                 <button
                   onClick={() => {
-                    router.push("/booking/contact?type=package_quote");
+                    router.push(`/quote?listingId=${encodeURIComponent(String(pkg.id))}&title=${encodeURIComponent(pkg.name)}&currency=${encodeURIComponent(normalizedPackage.currency)}`);
                   }}
                   className="w-full min-h-14 h-auto py-3 rounded-2xl flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all active:scale-[0.98] border-2 border-primary text-primary hover:bg-primary hover:text-primary-foreground"
                 >

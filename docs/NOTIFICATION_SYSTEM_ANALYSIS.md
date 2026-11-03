@@ -14,8 +14,8 @@ The Tour Ceylon platform implements a multi-channel notification architecture de
 2. **Dual-Channel Email Notifications:** Asynchronous background email pipelines powered by FastAPI `BackgroundTasks` and Python `smtplib` inside `tour-ceylon-server`, generating branded HTML emails for travelers, the operations team (`bookings@tourceylon.com`), and assigned drivers.
 3. **Vendor & Admin Notification Centers:** A category- and priority-based notification management system designed in `tour-ceylon-admin-vendor-portal-V2`.
 
-> **Key Architectural Finding & Current Blocker:**  
-> The database schema (`client_notifications`) is already created and populated in the PostgreSQL database, and a full end-to-end backend service exists in git branch `feature/Email-pdf` (commit `dcdb68c`). However, the currently active `master` branch of `tour-ceylon-server` contains a stubbed router returning `{"notifications": [], "total": 0, "unread_count": 0}`, causing a contract mismatch with `tour-ceylon-client` which expects `{ items: [...], unreadCount: 0, total: 0 }`.
+> **Status (updated 2026-11-02, NOTIF-1):**  
+> The notification modules are on the server's active branch and the trigger is now wired. Every inquiry status change goes through `BookingInquiryService.transition_status`, which calls `NotificationService.create_booking_status_notification` (approval = `quoted`, `converted_to_booking`, and `cancelled`). Admin status changes, vendor status changes and guest cancellations all use this one path, so in-app notifications are created whatever the source of the change. This is covered by `app/tests/test_inquiry_lifecycle.py`. Sections 7 and 8 below describe the earlier, resolved state and are kept for history.
 
 ---
 
@@ -215,7 +215,7 @@ base_filter = or_(
 
 ### 4.3 Notification Lifecycle & Trigger Flow
 
-Notifications are triggered inside `BookingInquiryService.update_inquiry_status`:
+Notifications are triggered inside `BookingInquiryService.transition_status` (the single place an inquiry status changes; `update_inquiry_status`, the vendor endpoint and the guest cancel all call it):
 
 1. Admin or vendor changes status of `BookingInquiry`:
    - `converted_to_booking` -> Triggers `NotificationType.BOOKING_CONFIRMED`.
@@ -296,6 +296,8 @@ Documented in `APIIntegrationCenter.tsx`:
 ---
 
 ## 7. Current System Discrepancy & Root Cause Analysis
+
+> **Resolved.** This section describes the state before NOTIF-1. The notification router, service and repository are now on the active branch and the creator is called on every status change (see the status note in section 1).
 
 ### 7.1 The Branch Desynchronization
 - **Branch `feature/Email-pdf` (Commit `dcdb68c`):** Contains the complete working implementation of:

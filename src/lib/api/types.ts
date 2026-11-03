@@ -1,4 +1,8 @@
-export type UserRole = "admin" | "tourist" | "support";
+import type { ClientRole, ServerRole } from "@/lib/roles";
+
+/** What the API sends for `role`: the server enum, uppercase. Use `toClientRole` (lib/roles) for UI checks. */
+export type UserRole = ServerRole;
+export type { ClientRole };
 export type ListingType = "hotel" | "tour" | "safari" | "transfer" | "experience";
 export type CurrencyCode = "LKR" | "USD" | "EUR" | "GBP" | "AUD" | "INR" | "CNY";
 export type BookingUnit =
@@ -9,6 +13,11 @@ export type BookingUnit =
   | "per_day"
   | "per_seat"
   | "per_package";
+/**
+ * The cart / checkout intent a TripContext line carries. NOT the persisted booking state:
+ * for that see `BookingLifecycleStatus` below, which mirrors the server enum
+ * (pending, confirmed, cancelled, completed, expired, refunded).
+ */
 export type BookingStatus =
   | "pending_payment"
   | "pay_at_property"
@@ -335,12 +344,14 @@ export type BookingLifecycleStatus =
   | "expired"
   | "refunded";
 
+/** Mirrors the server's PaymentTransactionStatus enum (app/models/enum.py). */
 export type PaymentTransactionStatus =
   | "pending"
   | "succeeded"
   | "failed"
   | "refunded"
-  | "cancelled";
+  | "cancelled"
+  | "not_required";
 
 export interface BookingTravelerResponse {
   id: string;
@@ -589,16 +600,104 @@ export interface BookingInquiryRequest {
       price: number;
     }>;
   }>;
-  subtotal: number;
-  total: number;
-  currency: string;
+  /** How the guest intends to pay (FLOW-1): a real field, no longer text inside specialRequests. */
+  paymentMethod?: PaymentMethodValue;
+  /** Ignored by the server (FLOW-3): totals are computed from the cart lines. */
+  currency?: string;
 }
+
+export type PaymentMethodValue = "pay_at_property" | "bank_transfer" | "online";
+
+export type InquiryStatus =
+  | "pending_contact"
+  | "contacted"
+  | "quoted"
+  | "converted_to_booking"
+  | "cancelled";
 
 export interface BookingInquiryResponse {
   id: string;
   reference: string;
   createdAt: string;
-  status: "pending_contact";
+  status: InquiryStatus;
+  /** Server-computed amounts (FLOW-3). */
+  subtotal?: number;
+  taxes?: number;
+  total?: number;
+  currency?: string;
+  paymentMethod?: PaymentMethodValue | null;
+}
+
+/** One request as the customer sees it: from GET /booking-inquiries/reference/{ref} (no contact details). */
+export interface BookingInquiryPublicView {
+  id: string;
+  reference: string;
+  status: InquiryStatus;
+  created_at: string;
+  firstName: string;
+  numberOfTravelers: number;
+  cartItems: Array<{
+    listingId: string;
+    title: string;
+    travelDate?: string | null;
+    travelDateEnd?: string | null;
+    travelCount: number;
+    price: number;
+    baseCurrency: string;
+    selectedRooms?: Array<{ roomName?: string; qty?: number }> | null;
+  }>;
+  subtotal: number;
+  taxes: number;
+  total: number;
+  currency: string;
+  paymentMethod?: PaymentMethodValue | null;
+  payment_status?: string | null;
+}
+
+/** An inquiry from GET /booking-inquiries/me (the signed-in customer's own). */
+export interface MyBookingInquiry {
+  id: string;
+  reference: string;
+  status: InquiryStatus;
+  created_at: string;
+  email: string;
+  cartItems: BookingInquiryPublicView["cartItems"];
+  subtotal: number;
+  total: number;
+  currency: string;
+  paymentMethod?: PaymentMethodValue | null;
+  payment_status?: string | null;
+  numberOfTravelers: number;
+}
+
+export interface MyTransportBooking {
+  id: string;
+  booking_reference: string;
+  customer_email: string;
+  pickup_location: string;
+  destination_location: string;
+  travel_date: string;
+  pickup_time: string;
+  passengers_count: number;
+  total_price: number | string;
+  currency: string;
+  booking_status: string;
+  payment_status: string;
+  assignment_status?: string;
+}
+
+export interface QuoteRequestPayload {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  nationality?: string;
+  numberOfTravelers: number;
+  listingId: string;
+  listingTitle: string;
+  preferredDate?: string;
+  message?: string;
+  currency?: string;
 }
 
 export interface TransportQuoteRequest {

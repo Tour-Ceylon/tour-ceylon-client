@@ -25,6 +25,7 @@ interface TransportDraft {
     base_fare: number;
     price_per_km: number;
     surcharges?: number;
+    currency?: string;
   };
   pickup: string;
   destination: string;
@@ -229,7 +230,7 @@ export function TransportReviewPage() {
         route_price: round2(total - extraCharges),
         extra_charges: extraCharges,
         total_price: total,
-        currency: "USD",
+        currency: draft.vehicle.currency || "USD",
       });
       createdBooking.current = { id: response.id, reference: response.booking_reference };
 
@@ -241,7 +242,7 @@ export function TransportReviewPage() {
         totalPriceMinor: Math.round(total * 100),
         /* Explicit, so the confirmation screen labels this amount rather than
            falling back to a default currency. */
-        currency: "USD",
+        currency: draft.vehicle.currency || "USD",
         travelDate: `${draft.date}T${draft.time}:00`,
       };
       setBookingConfirmation({
@@ -272,7 +273,7 @@ export function TransportReviewPage() {
             reference: response.booking_reference,
             email: form.email.trim(),
             amount: total,
-            currency: "USD",
+            currency: draft.vehicle.currency || "USD",
           });
           clearDraft();
           redirectToGateway(checkout.url, checkout.method, checkout.fields);
@@ -292,7 +293,7 @@ export function TransportReviewPage() {
       }
 
       clearDraft();
-      router.push("/confirmation");
+      router.push(`/confirmation?ref=${encodeURIComponent(response.booking_reference)}`);
     } catch (error) {
       setSubmitError(
         error instanceof Error && error.message && !/failed to fetch|networkerror|load failed/i.test(error.message)

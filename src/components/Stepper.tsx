@@ -23,7 +23,7 @@ export function Stepper({ current = 0, steps = defaultSteps }: { current: number
               {i < current ? <Check className="w-4 h-4" /> : i + 1}
             </div>
             <span
-              className={`mt-1.5 whitespace-nowrap ${
+              className={`mt-1.5 text-center leading-tight sm:whitespace-nowrap ${
                 i <= current ? "text-foreground" : "text-muted-foreground"
               }`}
               style={{ fontSize: "0.6875rem" }}

@@ -10,7 +10,6 @@ const isPublicRoute = createRouteMatcher([
   '/experiences(.*)',
   '/transport(.*)',
   '/cart(.*)',
-  '/trip-plan(.*)',
   '/sso-callback(.*)',
   '/sign-in(.*)',
   '/sign-up(.*)',
@@ -18,6 +17,13 @@ const isPublicRoute = createRouteMatcher([
   '/contact(.*)',
   '/payment(.*)',
   '/pay(.*)',
+  // FLOW-5 policy: guests can book. The booking APIs are anonymous, so these pages are too.
+  // Only /account and /saved need a signed-in user.
+  '/booking(.*)',
+  '/checkout(.*)',
+  '/confirmation(.*)',
+  '/requests(.*)',
+  '/quote(.*)',
   '/api/webhooks(.*)',
   '/api/health(.*)',
   '/api/v1/(.*)',

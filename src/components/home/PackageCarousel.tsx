@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { ImageWithFallback } from '@/components/figma/ImageWithFallback';
 import { Star, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import { getClientPackages } from '@/lib/api/services';
-import { packageToCardView, type PackageCardView } from '@/lib/mappers/packages';
+import { packageToCardView, packagePriceLabel, type PackageCardView } from '@/lib/mappers/packages';
 
 export function PackageCarousel() {
   const sliderRef = useRef<Slider>(null);
@@ -116,7 +116,7 @@ export function PackageCarousel() {
                 </span>
 
                 <p className="text-base font-black text-white">
-                  ${pkg.basePrice.toLocaleString()}
+                  {packagePriceLabel(pkg.basePrice, pkg.currency)}
                 </p>
               </div>
             </div>

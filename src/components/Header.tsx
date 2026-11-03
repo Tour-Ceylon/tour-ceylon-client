@@ -93,27 +93,8 @@ function HeaderContent() {
           {/* Top-row right cluster */}
           <div className="flex items-center gap-1">
 
-            {/* Language picker */}
-            <button
-              id="lang-picker"
-              className="nav-util-btn hidden md:flex"
-              aria-label="Change language"
-            >
-              <Globe className="w-4 h-4" />
-              <span>EN</span>
-              <ChevronDown className="w-3 h-3 opacity-60" />
-            </button>
-
-            {/* Currency picker */}
-            <button
-              id="currency-picker"
-              className="nav-util-btn hidden md:flex"
-              aria-label="Change currency"
-            >
-              <DollarSign className="w-4 h-4" />
-              <span>USD</span>
-              <ChevronDown className="w-3 h-3 opacity-60" />
-            </button>
+            {/* UI-1: the language and currency pickers were removed: they had no handlers, and prices are
+                shown in each listing's own currency. Add them back together with real conversion. */}
 
             {/* Saved — the signed-in user's wishlist, served by /saved.
                 No badge: the count would have to come from the wishlist API on
@@ -300,17 +281,6 @@ function HeaderContent() {
               </div>
             )}
 
-            {/* Mobile Language & Currency */}
-            <div className="pt-3 border-t border-[rgba(10,25,47,0.08)] mt-3 grid grid-cols-2 gap-2 md:hidden">
-              <button className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border text-muted-foreground hover:bg-muted transition-colors">
-                <Globe className="w-4 h-4" />
-                <span>EN</span>
-              </button>
-              <button className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border text-muted-foreground hover:bg-muted transition-colors">
-                <DollarSign className="w-4 h-4" />
-                <span>USD</span>
-              </button>
-            </div>
           </div>
         </div>
       )}

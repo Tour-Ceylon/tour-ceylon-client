@@ -115,14 +115,6 @@ const HERO_BACKGROUNDS: Record<BrowseTab, HeroBackground> = {
     alt: "",
     scrim: DEEP_SCRIM,
   },
-  /* Guides has no browse UI of its own yet; a cultural shot stands in until it
-     does. 2.78 on the default scrim, 4.51 on the deep one. */
-  Guides: {
-    image:
-      "https://images.unsplash.com/photo-1731210719018-3ee56d0635a3?auto=format&fit=crop&w=1600&q=80",
-    alt: "",
-    scrim: DEEP_SCRIM,
-  },
 };
 
 /**

@@ -203,7 +203,7 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
                 <>
                   <div className="flex items-baseline gap-1">
                     <span className="text-xl font-black text-primary leading-none tracking-tighter">
-                      {currency === "USD" ? formatCurrency(price, "USD") : formatCurrencyLKR(price)}
+                      {formatCurrency(price, currency || "USD")}
                     </span>
                     {bookingUnit && (
                       <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">
@@ -211,7 +211,7 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
                       </span>
                     )}
                   </div>
-                  {currency !== "USD" && (
+                  {currency === "LKR" && (
                     <span className="text-[10px] text-muted-foreground font-bold tracking-tight">
                       approx. {formatCurrencyUSD(price)}
                     </span>
@@ -296,7 +296,7 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
               <>
                 <div className="flex items-baseline flex-wrap gap-1 leading-none">
                   <span className="text-xl md:text-2xl font-black text-primary tracking-tighter">
-                    {currency === "USD" ? formatCurrency(price, "USD") : formatCurrencyLKR(price)}
+                    {formatCurrency(price, currency || "USD")}
                   </span>
                   {bookingUnit && (
                     <span className="text-[10px] text-muted-foreground font-extrabold uppercase tracking-wider">
@@ -304,7 +304,7 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
                     </span>
                   )}
                 </div>
-                {currency !== "USD" && (
+                {currency === "LKR" && (
                   <span className="text-[10px] text-muted-foreground font-bold mt-1">
                     approx. {formatCurrencyUSD(price)}
                   </span>
