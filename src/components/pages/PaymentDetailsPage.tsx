@@ -5,12 +5,14 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { FormAlert } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
-import { ArrowLeft, ShieldCheck, Loader2, CheckCircle, CreditCard, Clock } from "lucide-react";
+import { ArrowLeft, ShieldCheck, Loader2, CheckCircle, CreditCard, Clock, Sparkles } from "lucide-react";
 import { createBookingInquiry, createPaymentCheckout, getListingAvailability } from "@/lib/api/services";
 import { ONLINE_PAYMENTS_ENABLED, redirectToGateway, savePendingPayment } from "@/lib/payments";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal, cartItemQuantity } from "@/lib/pricing/bookingTotals";
 import { format } from "date-fns";
+import { useAuth } from "@clerk/nextjs";
+import { useAuthModal } from "@/components/auth/AuthModalProvider";
 
 /* Stay lines store their date as "check-in to check-out"; new Date() on that is
    Invalid Date and date-fns throws, which used to blank this whole page. Show
@@ -27,6 +29,9 @@ export function PaymentDetailsPage() {
   const typeParam = searchParams.get("type");
 
   const { cart, dates, travelers, clearCart, removeFromCart, isHydrated, setBookingConfirmation } = useTrip();
+  const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
+  const { openAuthModal } = useAuthModal();
+  const [pendingSubmit, setPendingSubmit] = useState(false);
 
   const [contactDetails, setContactDetails] = useState<any>(null);
   // Stays are confirmed by our team first and paid from an emailed link, so online payment at
@@ -70,8 +75,21 @@ export function PaymentDetailsPage() {
     if (isHydrated && cart.length === 0 && !createdInquiry.current) router.replace("/cart");
   }, [isHydrated, cart.length, router]);
 
+  useEffect(() => {
+    if (pendingSubmit && isSignedIn) {
+      setPendingSubmit(false);
+      handleSubmit();
+    }
+  }, [pendingSubmit, isSignedIn]);
+
   const handleSubmit = async () => {
     if (!contactDetails) return;
+
+    if (!isSignedIn) {
+      setPendingSubmit(true);
+      openAuthModal({ mode: "sign-in" });
+      return;
+    }
 
     setIsSubmitting(true);
     setSubmitError(null);
@@ -326,6 +344,26 @@ export function PaymentDetailsPage() {
           </div>
 
           <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 md:p-8 space-y-8">
+            {isAuthLoaded && !isSignedIn && (
+              <div className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 border border-blue-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 shrink-0">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="font-bold text-slate-800">Have a Tour Ceylon account?</p>
+                    <p className="text-slate-600">Sign in to attach this booking to your account and track its status.</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal({ mode: 'sign-in' })}
+                  className="px-4 py-2 bg-white hover:bg-slate-50 text-[#051f36] border border-slate-300 font-bold rounded-xl shadow-xs transition-colors shrink-0 text-center cursor-pointer"
+                >
+                  Sign in
+                </button>
+              </div>
+            )}
             
             {/* Contact Summary */}
             <div>
