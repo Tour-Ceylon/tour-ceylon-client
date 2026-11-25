@@ -21,6 +21,15 @@ function getFirstClerkErrorCode(error: unknown): string | undefined {
   return clerkError.code ?? clerkError.errors?.[0]?.code;
 }
 
+function buildUsernameCandidate(email: string, firstName?: string, lastName?: string): string {
+  const emailLocal = (email || "").split("@")[0] || "";
+  const composed = `${firstName || ""}${lastName || ""}${emailLocal}`.toLowerCase();
+  const sanitized = composed.replace(/[^a-z0-9_]/g, "_").replace(/^_+|_+$/g, "");
+  const base = sanitized.length >= 3 ? sanitized : `user_${sanitized}`;
+  const suffix = Date.now().toString(36).slice(-4);
+  return `${base.slice(0, 20)}_${suffix}`;
+}
+
 export function AuthModal() {
   const { isOpen, mode, closeAuthModal, openAuthModal } = useAuthModal();
   const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
@@ -161,11 +170,13 @@ export function AuthModal() {
 
     setIsSubmitting(true);
     try {
-      const createResult = await signUp.password({
+      const candidateUser = buildUsernameCandidate(email, firstName, lastName);
+      const createResult = await (signUp as any).password({
         emailAddress: email,
         firstName: firstName.trim() || undefined,
         lastName: lastName.trim() || undefined,
         password,
+        username: candidateUser,
       });
 
       const nextCode = getFirstClerkErrorCode(createResult);
@@ -197,11 +208,16 @@ export function AuthModal() {
 
     setIsSubmitting(true);
     try {
-      const result = await (signUp.verifications as any).attemptEmailAddress?.({
+      let result = await (signUp.verifications as any).attemptEmailAddress?.({
         code: verificationCode,
       }) || await (signUp as any).attemptEmailAddressVerification({
         code: verificationCode,
       });
+
+      if ((result as any).status !== "complete" && (signUp as any).missingFields?.includes("username")) {
+        const candidateUser = buildUsernameCandidate(email, firstName, lastName);
+        result = await (signUp as any).update({ username: candidateUser });
+      }
 
       if ((result as any).status === "complete") {
         await finalizeClientSignUp({

@@ -235,6 +235,7 @@ export function CountUp({
   const [display, setDisplay] = useState(() => (0).toFixed(decimals));
 
   useEffect(() => {
+    if (!inView) return;
     if (reduced) {
       setDisplay(value.toFixed(decimals));
       return;
