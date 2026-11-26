@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   motion,
   useMotionTemplate,
@@ -267,9 +267,14 @@ function Shape({
  */
 export function SafariBackdrop() {
   const ref = useRef<HTMLDivElement>(null);
+  const [mounted, setMounted] = useState(false);
   const reduced = Boolean(useReducedMotion());
   const wideEnough = useIsAtLeast(MOBILE_BREAKPOINT);
   const mobile = !wideEnough;
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   /* The whole time the section is anywhere near the viewport: 0 as its top
      meets the viewport's bottom, 1 as its bottom meets the top. Its own
@@ -289,25 +294,29 @@ export function SafariBackdrop() {
       aria-hidden="true"
       className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
     >
-      {shapes.map((shape, index) => (
-        <Shape
-          key={`${shape.kind}-${index}`}
-          shape={shape}
-          progress={scrollYProgress}
-          reduced={reduced}
-          mobile={mobile}
-        />
-      ))}
-      {files.map((shape, index) => (
-        <Shape
-          key={`file-${shape.file}-${index}`}
-          shape={shape}
-          file={shape.file}
-          progress={scrollYProgress}
-          reduced={reduced}
-          mobile={mobile}
-        />
-      ))}
+      {mounted && (
+        <>
+          {shapes.map((shape, index) => (
+            <Shape
+              key={`${shape.kind}-${index}`}
+              shape={shape}
+              progress={scrollYProgress}
+              reduced={reduced}
+              mobile={mobile}
+            />
+          ))}
+          {files.map((shape, index) => (
+            <Shape
+              key={`file-${shape.file}-${index}`}
+              shape={shape}
+              file={shape.file}
+              progress={scrollYProgress}
+              reduced={reduced}
+              mobile={mobile}
+            />
+          ))}
+        </>
+      )}
     </div>
   );
 }

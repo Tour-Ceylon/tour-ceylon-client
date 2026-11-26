@@ -21,6 +21,15 @@ function getFirstClerkErrorCode(error: unknown): string | undefined {
   return clerkError.code ?? clerkError.errors?.[0]?.code;
 }
 
+function buildUsernameCandidate(email: string, firstName?: string, lastName?: string): string {
+  const emailLocal = (email || "").split("@")[0] || "";
+  const composed = `${firstName || ""}${lastName || ""}${emailLocal}`.toLowerCase();
+  const sanitized = composed.replace(/[^a-z0-9_]/g, "_").replace(/^_+|_+$/g, "");
+  const base = sanitized.length >= 3 ? sanitized : `user_${sanitized}`;
+  const suffix = Date.now().toString(36).slice(-4);
+  return `${base.slice(0, 20)}_${suffix}`;
+}
+
 export function AuthModal() {
   const { isOpen, mode, closeAuthModal, openAuthModal } = useAuthModal();
   const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
@@ -125,10 +134,10 @@ export function AuthModal() {
       if ((result as any).status === "complete") {
         await finalizeClientSignIn({
           fallbackTo: "/",
-          routerReplace: () => {},
+          routerReplace: () => { },
           signIn,
         });
-        
+
         // Let AuthSync hook do the user-sync behind the scenes
         closeAuthModal();
       } else {
@@ -161,11 +170,13 @@ export function AuthModal() {
 
     setIsSubmitting(true);
     try {
-      const createResult = await signUp.password({
+      const candidateUser = buildUsernameCandidate(email, firstName, lastName);
+      const createResult = await (signUp as any).password({
         emailAddress: email,
         firstName: firstName.trim() || undefined,
         lastName: lastName.trim() || undefined,
         password,
+        username: candidateUser,
       });
 
       const nextCode = getFirstClerkErrorCode(createResult);
@@ -197,16 +208,21 @@ export function AuthModal() {
 
     setIsSubmitting(true);
     try {
-      const result = await (signUp.verifications as any).attemptEmailAddress?.({
+      let result = await (signUp.verifications as any).attemptEmailAddress?.({
         code: verificationCode,
       }) || await (signUp as any).attemptEmailAddressVerification({
         code: verificationCode,
       });
 
+      if ((result as any).status !== "complete" && (signUp as any).missingFields?.includes("username")) {
+        const candidateUser = buildUsernameCandidate(email, firstName, lastName);
+        result = await (signUp as any).update({ username: candidateUser });
+      }
+
       if ((result as any).status === "complete") {
         await finalizeClientSignUp({
           fallbackTo: "/",
-          routerReplace: () => {},
+          routerReplace: () => { },
           signUp,
         });
 
@@ -225,7 +241,7 @@ export function AuthModal() {
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-primary/60 backdrop-blur-sm transition-all duration-300">
       {/* Modal Card wrapper */}
       <div className="relative flex w-full max-w-4xl min-h-[580px] bg-white rounded-[2rem] overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-        
+
         {/* Close Button */}
         <button
           onClick={closeAuthModal}
@@ -236,7 +252,7 @@ export function AuthModal() {
 
         {/* Left Form Panel */}
         <div className="flex flex-col w-full lg:w-1/2 p-8 md:p-10 justify-between">
-          
+
           {/* Logo / Branding */}
           <div className="mb-4">
             <span className="text-[10px] font-black tracking-widest text-[#051f36] uppercase">Travel Ready Tours</span>
@@ -245,29 +261,27 @@ export function AuthModal() {
 
           {/* Form Content */}
           <div className="flex-1 flex flex-col justify-center my-4">
-            
+
             {/* Modal Pill Switcher */}
             {modalMode !== 'verify' && (
               <div className="flex items-center gap-1 p-1 bg-background rounded-full w-fit mb-6">
                 <button
                   type="button"
                   onClick={() => { setModalMode('sign-in'); setErrorMessage(null); }}
-                  className={`px-4 py-1.5 text-xs font-bold rounded-full transition-all ${
-                    modalMode === 'sign-in'
-                      ? "bg-white text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-primary"
-                  }`}
+                  className={`px-4 py-1.5 text-xs font-bold rounded-full transition-all ${modalMode === 'sign-in'
+                    ? "bg-white text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-primary"
+                    }`}
                 >
                   Sign in
                 </button>
                 <button
                   type="button"
                   onClick={() => { setModalMode('sign-up'); setErrorMessage(null); }}
-                  className={`px-4 py-1.5 text-xs font-bold rounded-full transition-all ${
-                    modalMode === 'sign-up'
-                      ? "bg-white text-foreground shadow-sm"
-                      : "text-muted-foreground hover:text-primary"
-                  }`}
+                  className={`px-4 py-1.5 text-xs font-bold rounded-full transition-all ${modalMode === 'sign-up'
+                    ? "bg-white text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-primary"
+                    }`}
                 >
                   Sign up
                 </button>
@@ -501,7 +515,7 @@ export function AuthModal() {
 
         {/* Right Info Panel (Split Pane - Green) */}
         <div className="hidden lg:flex flex-col w-1/2 p-12 text-white justify-between relative overflow-hidden" style={{ background: "linear-gradient(135deg, #0a2e26 0%, #031510 100%)" }}>
-          
+
           {/* Subtle Background Art */}
           <div className="absolute -left-20 top-10 h-72 w-72 rounded-full bg-[color:var(--gold)]/10 blur-3xl" />
           <div className="absolute -right-20 bottom-10 h-72 w-72 rounded-full bg-teal-400/10 blur-3xl" />

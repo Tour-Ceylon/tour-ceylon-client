@@ -27,6 +27,8 @@ export function CheckoutPage() {
   const { openAuthModal } = useAuthModal();
 
   const [step, setStep] = useState<1 | 2>(1);
+  const [pendingStep2, setPendingStep2] = useState(false);
+  const [pendingSubmit, setPendingSubmit] = useState(false);
   const [paymentPreference, setPaymentPreference] = useState<"pay_at_property" | "bank_transfer">("pay_at_property");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -126,12 +128,36 @@ export function CheckoutPage() {
     });
   };
 
+  useEffect(() => {
+    if (pendingStep2 && isSignedIn) {
+      setPendingStep2(false);
+      setStep(2);
+    }
+  }, [pendingStep2, isSignedIn]);
+
+  useEffect(() => {
+    if (pendingSubmit && isSignedIn) {
+      setPendingSubmit(false);
+      submitBookingInquiry();
+    }
+  }, [pendingSubmit, isSignedIn]);
+
   const handleNextToPayment = () => {
     if (!form.firstName || !form.lastName || !form.email || !form.phone || !form.nationality) {
       setSubmitError("Please fill in all required fields including nationality.");
       return;
     }
     setSubmitError(null);
+    try {
+      sessionStorage.setItem("bookingContactDetails", JSON.stringify(form));
+    } catch {}
+
+    if (!isSignedIn) {
+      setPendingStep2(true);
+      openAuthModal({ mode: "sign-in" });
+      return;
+    }
+
     setStep(2);
   };
 
@@ -144,6 +170,12 @@ export function CheckoutPage() {
     if (!form.firstName || !form.lastName || !form.email || !form.phone || !form.nationality) {
       setSubmitError("Please fill in all required fields including nationality.");
       setStep(1);
+      return;
+    }
+
+    if (!isSignedIn) {
+      setPendingSubmit(true);
+      openAuthModal({ mode: "sign-in" });
       return;
     }
 

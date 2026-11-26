@@ -27,6 +27,19 @@ import { ENTRANCE_EASE } from "@/components/motion/easings";
 
 const EASE_OUT = [0.22, 1, 0.36, 1] as const;
 
+/**
+ * Hydration-safe reduced motion: returns null on SSR and initial client hydration
+ * to prevent hydration mismatches when the user's OS has "reduced motion" enabled.
+ */
+function useHydratedReducedMotion(): boolean | null {
+  const reduced = useReducedMotion();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+  return mounted ? reduced : null;
+}
+
 /** Shared viewport config: play once, when 30% of the element is visible. */
 const VIEWPORT = { once: true, amount: 0.3 } as const;
 
@@ -60,10 +73,10 @@ export function fadeUpVariants(
     kind === "right"
       ? { opacity: 0, x: distance, y: 0, scale: 1 }
       : kind === "left"
-      ? { opacity: 0, x: -distance, y: 0, scale: 1 }
-      : kind === "scale"
-      ? { opacity: 0, x: 0, y: 0, scale: 0.9 }
-      : { opacity: 0, x: 0, y: distance, scale: 1 };
+        ? { opacity: 0, x: -distance, y: 0, scale: 1 }
+        : kind === "scale"
+          ? { opacity: 0, x: 0, y: 0, scale: 0.9 }
+          : { opacity: 0, x: 0, y: distance, scale: 1 };
   return {
     hidden: from,
     visible: {
@@ -101,7 +114,7 @@ export function Reveal({
   distance?: number;
   kind?: RevealKind;
 }) {
-  const reduced = useReducedMotion();
+  const reduced = useHydratedReducedMotion();
   return (
     <motion.div
       className={className}
@@ -127,7 +140,7 @@ export function RevealGroup({
   children: React.ReactNode;
   className?: string;
 }) {
-  const reduced = useReducedMotion();
+  const reduced = useHydratedReducedMotion();
   return (
     <motion.div
       className={className}
@@ -153,7 +166,7 @@ export function RevealItem({
   distance?: number;
   kind?: RevealKind;
 }) {
-  const reduced = useReducedMotion();
+  const reduced = useHydratedReducedMotion();
   return (
     <motion.div
       className={className}
@@ -178,7 +191,7 @@ export function RevealSubGroup({
   children: React.ReactNode;
   className?: string;
 }) {
-  const reduced = useReducedMotion();
+  const reduced = useHydratedReducedMotion();
   return (
     <motion.div className={className} variants={staggerVariants(reduced)}>
       {children}
@@ -216,12 +229,10 @@ export function CountUp({
   delay?: number;
   className?: string;
 }) {
-  const reduced = useReducedMotion();
+  const reduced = useHydratedReducedMotion();
   const ref = useRef<HTMLSpanElement>(null);
   const inView = useInView(ref, { once: true, amount: 0.5 });
-  const [display, setDisplay] = useState(() =>
-    reduced ? value.toFixed(decimals) : (0).toFixed(decimals)
-  );
+  const [display, setDisplay] = useState(() => (0).toFixed(decimals));
 
   useEffect(() => {
     if (!inView) return;
@@ -229,6 +240,7 @@ export function CountUp({
       setDisplay(value.toFixed(decimals));
       return;
     }
+    if (!inView) return;
     const controls = animate(0, value, {
       duration,
       delay,
