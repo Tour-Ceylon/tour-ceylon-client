@@ -73,10 +73,10 @@ export function fadeUpVariants(
     kind === "right"
       ? { opacity: 0, x: distance, y: 0, scale: 1 }
       : kind === "left"
-      ? { opacity: 0, x: -distance, y: 0, scale: 1 }
-      : kind === "scale"
-      ? { opacity: 0, x: 0, y: 0, scale: 0.9 }
-      : { opacity: 0, x: 0, y: distance, scale: 1 };
+        ? { opacity: 0, x: -distance, y: 0, scale: 1 }
+        : kind === "scale"
+          ? { opacity: 0, x: 0, y: 0, scale: 0.9 }
+          : { opacity: 0, x: 0, y: distance, scale: 1 };
   return {
     hidden: from,
     visible: {
