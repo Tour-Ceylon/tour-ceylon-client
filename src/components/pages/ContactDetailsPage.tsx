@@ -105,9 +105,24 @@ export function ContactDetailsPage() {
   }, [initialTravelers]);
 
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [pendingContinue, setPendingContinue] = useState(false);
   /* Per-field messages, alongside the form-level banner this page already had.
      The banner alone told you something was missing but not which thing. */
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (pendingContinue && isSignedIn) {
+      setPendingContinue(false);
+      try {
+        sessionStorage.setItem("bookingContactDetails", JSON.stringify(form));
+      } catch {}
+      if (typeParam) {
+        router.push(`/booking/payment?type=${typeParam}`);
+      } else {
+        router.push("/booking/payment");
+      }
+    }
+  }, [pendingContinue, isSignedIn, typeParam, router, form]);
 
   const handleChange = (field: string, value: string | number) => {
     setForm((prev) => {
@@ -159,7 +174,15 @@ export function ContactDetailsPage() {
     setSubmitError(null);
 
     // Save contact details to session storage so Payment page can use them
-    sessionStorage.setItem("bookingContactDetails", JSON.stringify(form));
+    try {
+      sessionStorage.setItem("bookingContactDetails", JSON.stringify(form));
+    } catch {}
+
+    if (!isSignedIn) {
+      setPendingContinue(true);
+      openAuthModal({ mode: "sign-in" });
+      return;
+    }
 
     if (typeParam) {
       router.push(`/booking/payment?type=${typeParam}`);

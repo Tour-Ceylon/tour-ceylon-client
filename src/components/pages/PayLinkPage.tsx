@@ -111,6 +111,21 @@ export function PayLinkPage({ token }: { token: string }) {
     );
   }
 
+  if (summary.state === "held") {
+    return (
+      <Notice
+        icon={<Clock className="h-12 w-12 text-amber-500" aria-hidden />}
+        title="Your card is on a 48-hour hold"
+        body={summary.message || `Booking ${summary.reference} already has a card hold in place. You will only be charged once it is confirmed.`}
+        action={
+          <Link href="/" className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground">
+            Back to Home
+          </Link>
+        }
+      />
+    );
+  }
+
   if (summary.state === "paid") {
     return (
       <Notice

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Loader2, MailCheck, PhoneCall, ClipboardCheck } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, MailCheck, PhoneCall, ClipboardCheck, Sparkles } from "lucide-react";
 import { Stepper } from "@/components/Stepper";
 import { TransportSummaryCard } from "@/components/transport/TransportSummaryCard";
 import { useTrip } from "@/context/TripContext";
@@ -11,6 +11,8 @@ import { createPaymentCheckout, createTransportBooking } from "@/lib/api/service
 import { ONLINE_PAYMENTS_ENABLED, redirectToGateway, savePendingPayment } from "@/lib/payments";
 import { cn } from "@/components/ui/utils";
 import { format, parseISO } from "date-fns";
+import { useAuth, useUser } from "@clerk/nextjs";
+import { useAuthModal } from "@/components/auth/AuthModalProvider";
 
 const TRANSPORT_STEPS = ["Choose Vehicle", "Review & Request", "Confirmation"];
 const CONTACT_STORAGE_KEY = "transportRequestContact";
@@ -105,6 +107,10 @@ function Field({
 export function TransportReviewPage() {
   const router = useRouter();
   const { setBookingConfirmation } = useTrip();
+  const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
+  const { user, isLoaded: isUserLoaded } = useUser();
+  const { openAuthModal } = useAuthModal();
+  const [pendingSubmit, setPendingSubmit] = React.useState(false);
 
   const [draft, setDraft] = React.useState<TransportDraft | null>(null);
   const [form, setForm] = React.useState<ContactForm>(EMPTY_FORM);
@@ -115,6 +121,47 @@ export function TransportReviewPage() {
   const [payOnline, setPayOnline] = React.useState(ONLINE_PAYMENTS_ENABLED);
   // Set once the booking exists, so a payment retry never creates a second booking.
   const createdBooking = React.useRef<{ id: string; reference: string } | null>(null);
+
+  // Auto-fill from signed-in user if empty
+  React.useEffect(() => {
+    if (!isUserLoaded || !user) return;
+    setForm((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      if (!next.firstName && user.firstName) {
+        next.firstName = user.firstName;
+        changed = true;
+      }
+      if (!next.lastName && user.lastName) {
+        next.lastName = user.lastName;
+        changed = true;
+      }
+      const primaryEmail = user.primaryEmailAddress?.emailAddress;
+      if (!next.email && primaryEmail) {
+        next.email = primaryEmail;
+        changed = true;
+      }
+      const primaryPhone = user.phoneNumbers?.[0]?.phoneNumber;
+      if (!next.phone && primaryPhone) {
+        next.phone = primaryPhone;
+        changed = true;
+      }
+      if (changed) {
+        try {
+          sessionStorage.setItem(CONTACT_STORAGE_KEY, JSON.stringify(next));
+        } catch {}
+      }
+      return changed ? next : prev;
+    });
+  }, [isUserLoaded, user]);
+
+  React.useEffect(() => {
+    if (pendingSubmit && isSignedIn) {
+      setPendingSubmit(false);
+      const formEl = document.getElementById("transport-request-form") as HTMLFormElement | null;
+      formEl?.requestSubmit();
+    }
+  }, [pendingSubmit, isSignedIn]);
 
   React.useEffect(() => {
     try {
@@ -195,6 +242,16 @@ export function TransportReviewPage() {
       return;
     }
 
+    try {
+      sessionStorage.setItem(CONTACT_STORAGE_KEY, JSON.stringify(form));
+    } catch {}
+
+    if (!isSignedIn) {
+      setPendingSubmit(true);
+      openAuthModal({ mode: "sign-in" });
+      return;
+    }
+
     setIsSubmitting(true);
     setSubmitError(null);
 
@@ -262,12 +319,15 @@ export function TransportReviewPage() {
 
       if (ONLINE_PAYMENTS_ENABLED && payOnline) {
         try {
-          const checkout = await createPaymentCheckout({
-            target_type: "transport_booking",
-            target_id: response.id,
-            booking_reference: response.booking_reference,
-            customer_email: form.email.trim(),
-          });
+          const checkout = await createPaymentCheckout(
+            {
+              target_type: "transport_booking",
+              target_id: response.id,
+              booking_reference: response.booking_reference,
+              customer_email: form.email.trim(),
+            },
+            `tr-${response.id}`
+          );
           savePendingPayment({
             paymentId: checkout.payment_id,
             reference: response.booking_reference,
@@ -329,6 +389,27 @@ export function TransportReviewPage() {
             noValidate
             className="space-y-8 rounded-3xl border border-border bg-card p-6 shadow-sm md:p-8"
           >
+            {isAuthLoaded && !isSignedIn && (
+              <div className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 border border-blue-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 shrink-0">
+                    <Sparkles className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="font-bold text-slate-800">Have a Tour Ceylon account?</p>
+                    <p className="text-slate-600">Sign in to auto-fill your contact details and track your transfer.</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openAuthModal({ mode: 'sign-in' })}
+                  className="px-4 py-2 bg-white hover:bg-slate-50 text-[#051f36] border border-slate-300 font-bold rounded-xl shadow-xs transition-colors shrink-0 text-center cursor-pointer"
+                >
+                  Sign in
+                </button>
+              </div>
+            )}
+
             <fieldset className="space-y-5">
               <legend className="mb-1 text-lg font-black tracking-tight text-foreground">Who Is Travelling</legend>
 

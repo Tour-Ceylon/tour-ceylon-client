@@ -23,9 +23,14 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethodValue, string> = {
   online: "Online payment",
 };
 
-/** A guest can cancel on their own until the request becomes a confirmed booking. */
+/** A guest can cancel pending or confirmed bookings (triggers free hold-void or 24h/50% refund policy). */
 export function canCustomerCancel(status: InquiryStatus): boolean {
-  return status === "pending_contact" || status === "contacted" || status === "quoted";
+  return (
+    status === "pending_contact" ||
+    status === "contacted" ||
+    status === "quoted" ||
+    status === "converted_to_booking"
+  );
 }
 
 /** A transfer can be cancelled until it is under way. */
@@ -37,11 +42,14 @@ export function canCancelTransfer(bookingStatus: string, assignmentStatus?: stri
 /** What a traveller sees for each payment state (DATA-3: covers every server value). */
 export const PAYMENT_STATUS_LABELS: Record<string, string> = {
   pending: "Awaiting payment",
+  authorized: "Card hold placed",
   succeeded: "Paid",
+  voided: "Hold released",
   failed: "Payment failed",
   cancelled: "Payment cancelled",
   refunded: "Refunded",
-  not_required: "No online payment needed",
+  partially_refunded: "Partially refunded",
+  not_required: "Pay at property",
 };
 
 export function paymentStatusLabel(status: string | null | undefined): string {

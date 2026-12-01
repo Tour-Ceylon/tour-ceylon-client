@@ -5,14 +5,13 @@ import Image from "next/image";
 import {
   motion,
   useMotionTemplate,
-  useReducedMotion,
   useScroll,
   useSpring,
   useTransform,
   type MotionValue,
 } from "framer-motion";
 import Link from "next/link";
-import { Reveal } from "@/components/motion/Reveal";
+import { Reveal, useHydratedReducedMotion } from "@/components/motion/Reveal";
 import { useIsAtLeast } from "@/components/motion/useIsAtLeast";
 import {
   EXPERIENCE_GALLERY_ICONS,
@@ -487,7 +486,7 @@ function GalleryStatic() {
 }
 
 export function ExperienceGallery() {
-  const reduced = useReducedMotion();
+  const reduced = useHydratedReducedMotion();
   /* Three cuts, so two breakpoints. Both read false before the effects run,
      which resolves to "mobile" — but the mounted gate below means the static
      grid is what renders until then, so the wrong cut is never painted. */

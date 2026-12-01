@@ -15,12 +15,12 @@ import {
   motion,
   useMotionValue,
   useMotionValueEvent,
-  useReducedMotion,
   useScroll,
   useSpring,
   useTransform,
   type MotionValue,
 } from "framer-motion";
+import { useHydratedReducedMotion } from "@/components/motion/Reveal";
 import { BedDouble, ChevronRight, MapPin } from "lucide-react";
 import { cn } from "@/components/ui/utils";
 import { clamp01, STICKY_TOP } from "@/components/motion/pin";
@@ -858,7 +858,7 @@ function PriceReadout({
  * only opacity animates.
  */
 export function StaysHeading({ className }: { className?: string }) {
-  const reduced = Boolean(useReducedMotion());
+  const reduced = Boolean(useHydratedReducedMotion());
 
   /* One fade, two delays. Written as a helper rather than variants so the
      eyebrow and the heading cannot drift apart in duration or easing — the only
@@ -1401,7 +1401,7 @@ export function StaysShowcase({
   moreHref?: string;
   moreLabel?: string;
 }) {
-  const reduced = Boolean(useReducedMotion());
+  const reduced = Boolean(useHydratedReducedMotion());
   const wideEnough = useIsAtLeast(DESKTOP_MIN_WIDTH);
 
   /* Mounted gate. The server has no scroll position and framer attaches its
