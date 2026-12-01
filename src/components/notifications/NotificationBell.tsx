@@ -68,6 +68,14 @@ export function NotificationBell({ className = "" }: NotificationBellProps) {
         return;
       }
 
+      const isTimeout = status === 504 || /timed out/i.test(message);
+      if (isTimeout) {
+        console.warn("[notifications] upstream timed out — will retry on next poll:", message);
+        setError("Notifications are temporarily unavailable. Please try again shortly.");
+        setIsAuthError(false);
+        return;
+      }
+
       console.error("Failed to fetch notifications:", err);
 
       // Check if this is a Clerk token issue

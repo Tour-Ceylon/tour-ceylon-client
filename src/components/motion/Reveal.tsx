@@ -31,7 +31,7 @@ const EASE_OUT = [0.22, 1, 0.36, 1] as const;
  * Hydration-safe reduced motion: returns null on SSR and initial client hydration
  * to prevent hydration mismatches when the user's OS has "reduced motion" enabled.
  */
-function useHydratedReducedMotion(): boolean | null {
+export function useHydratedReducedMotion(): boolean | null {
   const reduced = useReducedMotion();
   const [mounted, setMounted] = useState(false);
   useEffect(() => {

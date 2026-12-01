@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { FormAlert } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
-import { ArrowRight, ArrowLeft, ShieldCheck, Sparkles } from "lucide-react";
-import { createBookingInquiry, getListingAvailability } from "@/lib/api/services";
+import { ArrowRight, ArrowLeft, ShieldCheck, Sparkles, CreditCard, Building2, Lock } from "lucide-react";
+import { createBookingInquiry, createPaymentCheckout, getListingAvailability } from "@/lib/api/services";
+import { ONLINE_PAYMENTS_ENABLED, redirectToGateway, savePendingPayment } from "@/lib/payments";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal, cartItemQuantity } from "@/lib/pricing/bookingTotals";
 import type { BookingInquiryResponse } from "@/lib/api/types";
@@ -29,7 +30,12 @@ export function CheckoutPage() {
   const [step, setStep] = useState<1 | 2>(1);
   const [pendingStep2, setPendingStep2] = useState(false);
   const [pendingSubmit, setPendingSubmit] = useState(false);
-  const [paymentPreference, setPaymentPreference] = useState<"pay_at_property" | "bank_transfer">("pay_at_property");
+  const [paymentPreference, setPaymentPreference] = useState<"online" | "pay_at_property">(
+    ONLINE_PAYMENTS_ENABLED ? "online" : "pay_at_property"
+  );
+  const createdInquiry = useRef<{ id: string; reference: string; createdAt?: string } | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const payingOnline = ONLINE_PAYMENTS_ENABLED && paymentPreference === "online";
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -231,42 +237,73 @@ export function CheckoutPage() {
         }
       }
 
-      const inquiryResponse = await createBookingInquiry({
-        firstName: form.firstName,
-        lastName: form.lastName,
-        email: form.email,
-        phone: form.phone,
-        nationality: form.nationality || "",
-        emergencyContact: form.emergencyContact || undefined,
-        numberOfTravelers: form.numberOfTravelers,
-        specialRequests: form.specialRequests || undefined,
-        paymentMethod: paymentPreference,
-        cartItems,
-        currency: summaryCurrency || "USD",
-      });
+      const inquiryResponse = createdInquiry.current
+        ? { id: createdInquiry.current.id, reference: createdInquiry.current.reference, createdAt: createdInquiry.current.createdAt }
+        : await createBookingInquiry({
+            firstName: form.firstName,
+            lastName: form.lastName,
+            email: form.email,
+            phone: form.phone,
+            nationality: form.nationality || "",
+            emergencyContact: form.emergencyContact || undefined,
+            numberOfTravelers: form.numberOfTravelers,
+            specialRequests: form.specialRequests || undefined,
+            paymentMethod: paymentPreference,
+            cartItems,
+            currency: summaryCurrency || "USD",
+          });
 
       if (!inquiryResponse.reference || !inquiryResponse.id) {
         throw new Error("Booking inquiry submission failed: missing confirmation reference from server.");
       }
+      createdInquiry.current = {
+        id: inquiryResponse.id,
+        reference: inquiryResponse.reference,
+        createdAt: inquiryResponse.createdAt,
+      };
 
       setBookingConfirmation({
         reference: inquiryResponse.reference,
-        createdAt: inquiryResponse.createdAt,
+        createdAt: inquiryResponse.createdAt || new Date().toISOString(),
         items: cartItems.map((item) => ({
           bookingId: inquiryResponse.id,
           listingId: item.listingId,
           title: item.title,
           status: paymentPreference === "pay_at_property" ? "pay_at_property" : "pending_payment",
-          /* `price` is already `unit price x rooms`, and `travelCount` IS
-             that room count — multiplying by it here charged every room
-             twice (two rooms at LKR 120.31 showed 240.62 in the cart and
-             481.24 here). The line total is `price x nights`, the same
-             number the cart row shows. */
           totalPriceMinor: Math.round(cartItemDisplayTotal(item) * 100),
           currency: item.baseCurrency,
           travelDate: item.travelDate,
         })),
       });
+
+      if (payingOnline) {
+        if (!idempotencyKeyRef.current) {
+          idempotencyKeyRef.current = `chk-${inquiryResponse.id}-${crypto.randomUUID()}`;
+        }
+        const checkout = await createPaymentCheckout(
+          {
+            target_type: "booking_inquiry",
+            target_id: inquiryResponse.id,
+            booking_reference: inquiryResponse.reference,
+            customer_email: form.email,
+            expected_amount: hasMixedCurrencies ? undefined : total,
+          },
+          idempotencyKeyRef.current
+        );
+        savePendingPayment({
+          paymentId: checkout.payment_id,
+          reference: inquiryResponse.reference,
+          email: form.email,
+          amount: Number(checkout.amount),
+          currency: checkout.currency,
+        });
+        clearCart();
+        try {
+          sessionStorage.removeItem("bookingContactDetails");
+        } catch {}
+        redirectToGateway(checkout.url, checkout.method, checkout.fields);
+        return;
+      }
 
       clearCart();
       try {
@@ -435,12 +472,60 @@ export function CheckoutPage() {
             </p>
 
             <div className="bg-white rounded-2xl border border-border p-6 space-y-4">
+              {ONLINE_PAYMENTS_ENABLED && (
+                <label
+                  onClick={() => setPaymentPreference("online")}
+                  className={`flex items-start gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                    paymentPreference === "online"
+                      ? "border-primary bg-primary/[0.03] shadow-xs"
+                      : "border-border hover:border-slate-300"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="paymentPreference"
+                    checked={paymentPreference === "online"}
+                    onChange={() => setPaymentPreference("online")}
+                    className="mt-2.5 size-4 accent-primary shrink-0"
+                  />
+                  <div
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                      paymentPreference === "online"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    <CreditCard className="w-5 h-5" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold text-foreground flex flex-wrap items-center gap-2" style={{ fontSize: "0.9375rem" }}>
+                      <span>Card Payment</span>
+                      <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700">
+                        Recommended
+                      </span>
+                      <span className="ml-auto flex items-center gap-1 text-[10px] font-semibold text-slate-500">
+                        <span className="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50">VISA</span>
+                        <span className="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50">Mastercard</span>
+                        <span className="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50">AMEX</span>
+                      </span>
+                    </div>
+                    <p className="text-muted-foreground text-xs mt-1.5 leading-relaxed">
+                      Pay securely by card. Your card is only held until your booking is confirmed — no charge if declined, and free 100% refund if cancelled 24+ hours before start.
+                    </p>
+                    <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-2">
+                      <Lock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <span>256-bit encrypted checkout</span>
+                    </div>
+                  </div>
+                </label>
+              )}
+
               <label
                 onClick={() => setPaymentPreference("pay_at_property")}
                 className={`flex items-start gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
                   paymentPreference === "pay_at_property"
-                    ? "border-primary bg-primary/5"
-                    : "border-border hover:border-border/80"
+                    ? "border-primary bg-primary/[0.03] shadow-xs"
+                    : "border-border hover:border-slate-300"
                 }`}
               >
                 <input
@@ -448,42 +533,23 @@ export function CheckoutPage() {
                   name="paymentPreference"
                   checked={paymentPreference === "pay_at_property"}
                   onChange={() => setPaymentPreference("pay_at_property")}
-                  className="mt-1 size-4 accent-primary"
+                  className="mt-2.5 size-4 accent-primary shrink-0"
                 />
-                <div>
-                  <div className="font-semibold text-foreground flex items-center gap-2" style={{ fontSize: "0.9375rem" }}>
-                    🏨 Pay at Property
-                    <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600">
-                      Popular
-                    </span>
-                  </div>
-                  <p className="text-muted-foreground text-xs mt-1">
-                    Pay directly to the property upon check-in. Vendor will verify availability across all platforms and confirm your reservation.
-                  </p>
+                <div
+                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                    paymentPreference === "pay_at_property"
+                      ? "bg-primary text-primary-foreground"
+                      : "bg-slate-100 text-slate-600"
+                  }`}
+                >
+                  <Building2 className="w-5 h-5" />
                 </div>
-              </label>
-
-              <label
-                onClick={() => setPaymentPreference("bank_transfer")}
-                className={`flex items-start gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                  paymentPreference === "bank_transfer"
-                    ? "border-primary bg-primary/5"
-                    : "border-border hover:border-border/80"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="paymentPreference"
-                  checked={paymentPreference === "bank_transfer"}
-                  onChange={() => setPaymentPreference("bank_transfer")}
-                  className="mt-1 size-4 accent-primary"
-                />
-                <div>
+                <div className="flex-1 min-w-0">
                   <div className="font-semibold text-foreground flex items-center gap-2" style={{ fontSize: "0.9375rem" }}>
-                    🏛️ Bank Transfer / Direct Wire
+                    <span>Pay at Property</span>
                   </div>
-                  <p className="text-muted-foreground text-xs mt-1">
-                    Hold reservation for 24 hours while completing direct bank wire instructions provided upon submission.
+                  <p className="text-muted-foreground text-xs mt-1.5 leading-relaxed">
+                    Pay directly at the property upon check-in or arrival. Availability will be verified and confirmed by the host.
                   </p>
                 </div>
               </label>
@@ -560,7 +626,13 @@ export function CheckoutPage() {
                 style={{ fontWeight: 500 }}
               >
                 <ShieldCheck className="w-4 h-4" />
-                {isSubmitting ? "Submitting request..." : "Submit Booking Request"}
+                {isSubmitting
+                  ? payingOnline
+                    ? "Redirecting to secure payment..."
+                    : "Submitting request..."
+                  : payingOnline
+                    ? "Continue to Card Payment"
+                    : "Submit Booking Request"}
               </button>
             </>
           )}

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
+import { useHydratedReducedMotion } from "@/components/motion/Reveal";
 import { Playfair_Display } from "next/font/google";
 import { Star } from "lucide-react";
 import { REVIEWS, initialsOf, type Review } from "@/components/home/reviewsData";
@@ -338,7 +339,7 @@ function ReviewRow({
  * carries on from exactly where it stopped, with no jump.
  */
 export function TravelerReviews() {
-  const reduced = Boolean(useReducedMotion());
+  const reduced = Boolean(useHydratedReducedMotion());
   const sectionRef = useRef<HTMLElement>(null);
   const [onScreen, setOnScreen] = useState(true);
 

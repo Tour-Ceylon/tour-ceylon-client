@@ -3,10 +3,10 @@
 import {
   useMotionTemplate,
   useMotionValue,
-  useReducedMotion,
   useTransform,
   type MotionValue,
 } from "framer-motion";
+import { useHydratedReducedMotion } from "@/components/motion/Reveal";
 import { clamp01, smooth } from "@/components/motion/pin";
 
 /**
@@ -43,7 +43,7 @@ export const HEADING_TRAVEL_VW = 40;
 export const HEADING_OPACITY_DONE = 0.7;
 
 export function useHeadingEntrance(progress?: MotionValue<number>) {
-  const reduced = Boolean(useReducedMotion());
+  const reduced = Boolean(useHydratedReducedMotion());
 
   /* A hook cannot be called conditionally, so the no-progress case gets a
      constant 1 — already arrived — rather than a branch. */

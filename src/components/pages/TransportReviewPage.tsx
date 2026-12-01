@@ -319,12 +319,15 @@ export function TransportReviewPage() {
 
       if (ONLINE_PAYMENTS_ENABLED && payOnline) {
         try {
-          const checkout = await createPaymentCheckout({
-            target_type: "transport_booking",
-            target_id: response.id,
-            booking_reference: response.booking_reference,
-            customer_email: form.email.trim(),
-          });
+          const checkout = await createPaymentCheckout(
+            {
+              target_type: "transport_booking",
+              target_id: response.id,
+              booking_reference: response.booking_reference,
+              customer_email: form.email.trim(),
+            },
+            `tr-${response.id}`
+          );
           savePendingPayment({
             paymentId: checkout.payment_id,
             reference: response.booking_reference,

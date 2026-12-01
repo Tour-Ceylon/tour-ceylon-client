@@ -1,7 +1,8 @@
 "use client";
 
 import { Suspense } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
+import { useHydratedReducedMotion } from "@/components/motion/Reveal";
 import Link from "next/link";
 import { Header } from "@/components/Header";
 import { HeroScrollProvider } from "@/components/hero/HeroScrollContext";
@@ -12,7 +13,7 @@ import { SiTripadvisor } from "react-icons/si";
 import { ENTRANCE_VIEWPORT, fadeRise } from "@/components/motion/easings";
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
-  const reduced = Boolean(useReducedMotion());
+  const reduced = Boolean(useHydratedReducedMotion());
 
   return (
     <HeroScrollProvider>

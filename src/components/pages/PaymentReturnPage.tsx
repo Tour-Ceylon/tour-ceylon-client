@@ -11,10 +11,13 @@ import type { PendingPayment } from "@/lib/payments";
 const POLL_INTERVAL_MS = 3000;
 const POLL_LIMIT = 20; // about a minute; PayHere's notification usually arrives within seconds
 
-type View = "checking" | "paid" | "failed" | "cancelled" | "waiting" | "unknown";
+type View = "checking" | "held" | "paid" | "voided" | "refunded" | "failed" | "cancelled" | "waiting" | "unknown";
 
 function viewFor(status: PaymentStatusValue): View | null {
+  if (status === "authorized") return "held";
   if (status === "succeeded") return "paid";
+  if (status === "voided") return "voided";
+  if (status === "refunded" || status === "partially_refunded") return "refunded";
   if (status === "failed" || status === "chargedback") return "failed";
   if (status === "cancelled") return "cancelled";
   return null; // initiated or pending: keep polling
@@ -44,7 +47,7 @@ export function PaymentReturnPage() {
         if (cancelled) return;
         if (next) {
           setView(next);
-          if (next === "paid") clearPendingPayment();
+          if (next === "paid" || next === "held") clearPendingPayment();
           return;
         }
       } catch {
@@ -76,6 +79,48 @@ export function PaymentReturnPage() {
           <Loader2 className="h-10 w-10 animate-spin text-primary" aria-hidden />
           <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Checking your payment…</h1>
           <p className="mt-2 text-muted-foreground">This usually takes a few seconds. Please keep this page open.</p>
+        </>
+      )}
+
+      {view === "held" && (
+        <>
+          <CheckCircle2 className="h-12 w-12 text-amber-500" aria-hidden />
+          <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Card hold placed — not charged yet</h1>
+          <p className="mt-2 text-muted-foreground">
+            Your card has been authorised for {reference ? <strong>{reference}</strong> : "your booking"} under our <strong>48-hour free hold</strong>. You will only be charged once our partner confirms availability. If declined or unanswered within 48 hours, the hold is released automatically.
+          </p>
+          <Link
+            href={reference ? `/confirmation?ref=${encodeURIComponent(reference)}` : "/requests"}
+            className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground"
+          >
+            View Booking Request
+          </Link>
+        </>
+      )}
+
+      {view === "voided" && (
+        <>
+          <XCircle className="h-12 w-12 text-muted-foreground" aria-hidden />
+          <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Card hold released</h1>
+          <p className="mt-2 text-muted-foreground">
+            The temporary hold for {reference ? <strong>{reference}</strong> : "your booking"} was released and you were not charged.
+          </p>
+          <Link href="/" className="mt-8 inline-flex h-12 items-center rounded-xl border border-border px-8 text-sm font-bold text-foreground">
+            Back to Home
+          </Link>
+        </>
+      )}
+
+      {view === "refunded" && (
+        <>
+          <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
+          <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Refund initiated</h1>
+          <p className="mt-2 text-muted-foreground">
+            A refund for {reference ? <strong>{reference}</strong> : "your booking"} has been initiated to your card per our cancellation policy.
+          </p>
+          <Link href="/" className="mt-8 inline-flex h-12 items-center rounded-xl border border-border px-8 text-sm font-bold text-foreground">
+            Back to Home
+          </Link>
         </>
       )}
 

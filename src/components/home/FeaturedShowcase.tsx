@@ -7,9 +7,9 @@ import {
   AnimatePresence,
   motion,
   useMotionValue,
-  useReducedMotion,
   type AnimationPlaybackControls,
 } from "framer-motion";
+import { useHydratedReducedMotion } from "@/components/motion/Reveal";
 import { ArrowLeft, ArrowRight, Clock, MapPin } from "lucide-react";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import { packagePriceLabel, type PackageCardView } from "@/lib/mappers/packages";
@@ -141,7 +141,7 @@ type Slide = {
 };
 
 export function FeaturedShowcase({ packages }: { packages: PackageCardView[] }) {
-  const reduced = useReducedMotion();
+  const reduced = useHydratedReducedMotion();
 
   /* The section's ONE scroll progress, from <ShowcaseReveal>. Each piece of
      furniture below derives its own fade-and-rise from it with useTransform —

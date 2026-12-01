@@ -793,10 +793,14 @@ export interface PaymentCheckoutResponse {
 export type PaymentStatusValue =
   | "initiated"
   | "pending"
+  | "authorized"
   | "succeeded"
   | "failed"
   | "cancelled"
-  | "chargedback";
+  | "chargedback"
+  | "voided"
+  | "refunded"
+  | "partially_refunded";
 
 export interface PaymentStatusResponse {
   payment_id: string;
@@ -804,6 +808,11 @@ export interface PaymentStatusResponse {
   status: PaymentStatusValue;
   amount: number | string;
   currency: string;
+  payment_mode?: "charge" | "hold" | string;
+  hold_expires_at?: string | null;
+  void_reason?: string | null;
+  refunded_amount?: number | string | null;
+  refund_reason?: string | null;
 }
 
 export interface PayLinkLine {
@@ -821,7 +830,7 @@ export interface PayLinkSummary {
   reference: string;
   customer_name: string;
   customer_email: string;
-  state: "ready" | "paid" | "cancelled" | "not_approved" | "unavailable";
+  state: "ready" | "paid" | "held" | "cancelled" | "not_approved" | "unavailable";
   message?: string | null;
   amount?: number | string | null;
   currency?: string | null;

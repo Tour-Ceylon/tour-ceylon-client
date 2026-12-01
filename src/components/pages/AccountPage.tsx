@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import { Settings, UserRound } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
+import { useHydratedReducedMotion } from "@/components/motion/Reveal";
 import { useClerk } from "@clerk/nextjs";
 
 import { Button } from "@/components/ui/button";
@@ -27,7 +28,7 @@ const ACCOUNT_PATH = "/account";
 export function AccountPage() {
   const { user, isLoaded, isSignedIn } = useRequireSignedIn(ACCOUNT_PATH);
   const { openUserProfile } = useClerk();
-  const reduced = useReducedMotion();
+  const reduced = useHydratedReducedMotion();
 
   // Clerk still resolving — hold the layout rather than flashing a redirect.
   if (!isLoaded) return <AccountPageSkeleton />;

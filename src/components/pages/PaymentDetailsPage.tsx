@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { FormAlert } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
-import { ArrowLeft, ShieldCheck, Loader2, CheckCircle, CreditCard, Clock, Sparkles } from "lucide-react";
+import { ArrowLeft, ShieldCheck, Loader2, CheckCircle, CreditCard, Building2, Lock, Sparkles } from "lucide-react";
 import { createBookingInquiry, createPaymentCheckout, getListingAvailability } from "@/lib/api/services";
 import { ONLINE_PAYMENTS_ENABLED, redirectToGateway, savePendingPayment } from "@/lib/payments";
 import { formatCurrency } from "@/lib/mappers/listings";
@@ -34,19 +34,17 @@ export function PaymentDetailsPage() {
   const [pendingSubmit, setPendingSubmit] = useState(false);
 
   const [contactDetails, setContactDetails] = useState<any>(null);
-  // Stays are confirmed by our team first and paid from an emailed link, so online payment at
-  // checkout is only offered when the cart has no stay in it.
-  const hasStay = cart.some((item) => Boolean((item as any).selectedRooms?.length || (item as any).checkInDate));
-  const onlineAtCheckout = ONLINE_PAYMENTS_ENABLED && !hasStay;
-  const [paymentMethod, setPaymentMethod] = useState<"pay_at_property" | "bank_transfer" | "online">(
+  // All categories (Stays, Tours, Safaris, Experiences) can authorise online at checkout with a 48h free hold.
+  const onlineAtCheckout = ONLINE_PAYMENTS_ENABLED;
+  const [paymentMethod, setPaymentMethod] = useState<"pay_at_property" | "online">(
     ONLINE_PAYMENTS_ENABLED ? "online" : "pay_at_property"
   );
   // Set once the server has the booking request, so retrying a failed payment never creates a second one.
-  // If a stay is in the cart the online option is not offered, so fall back to a request.
   useEffect(() => {
     if (!onlineAtCheckout && paymentMethod === "online") setPaymentMethod("pay_at_property");
   }, [onlineAtCheckout, paymentMethod]);
-    const createdInquiry = useRef<{ id: string; reference: string; createdAt?: string } | null>(null);
+  const createdInquiry = useRef<{ id: string; reference: string; createdAt?: string } | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
   const payingOnline = onlineAtCheckout && paymentMethod === "online";
   const [isLoaded, setIsLoaded] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -153,18 +151,18 @@ export function PaymentDetailsPage() {
       const inquiryResponse = createdInquiry.current
         ? { id: createdInquiry.current.id, reference: createdInquiry.current.reference, createdAt: createdInquiry.current.createdAt }
         : await createBookingInquiry({
-        firstName: contactDetails.firstName,
-        lastName: contactDetails.lastName,
-        email: contactDetails.email,
-        phone: contactDetails.phone,
-        nationality: contactDetails.nationality || "",
-        emergencyContact: contactDetails.emergencyContact || undefined,
-        numberOfTravelers: contactDetails.numberOfTravelers,
-        specialRequests: contactDetails.specialRequests || undefined,
-        paymentMethod,
-        cartItems,
-        currency: summaryCurrency || "USD",
-      });
+          firstName: contactDetails.firstName,
+          lastName: contactDetails.lastName,
+          email: contactDetails.email,
+          phone: contactDetails.phone,
+          nationality: contactDetails.nationality || "",
+          emergencyContact: contactDetails.emergencyContact || undefined,
+          numberOfTravelers: contactDetails.numberOfTravelers,
+          specialRequests: contactDetails.specialRequests || undefined,
+          paymentMethod,
+          cartItems,
+          currency: summaryCurrency || "USD",
+        });
 
       if (!inquiryResponse.reference || !inquiryResponse.id) {
         throw new Error("Booking inquiry submission failed: missing confirmation reference from server.");
@@ -196,13 +194,19 @@ export function PaymentDetailsPage() {
 
       if (payingOnline) {
         try {
-          const checkout = await createPaymentCheckout({
-            target_type: "booking_inquiry",
-            target_id: inquiryResponse.id,
-            booking_reference: inquiryResponse.reference,
-            customer_email: contactDetails.email,
-            expected_amount: hasMixedCurrencies ? undefined : total,
-          });
+          if (!idempotencyKeyRef.current) {
+            idempotencyKeyRef.current = `inq-${inquiryResponse.id}-${crypto.randomUUID()}`;
+          }
+          const checkout = await createPaymentCheckout(
+            {
+              target_type: "booking_inquiry",
+              target_id: inquiryResponse.id,
+              booking_reference: inquiryResponse.reference,
+              customer_email: contactDetails.email,
+              expected_amount: hasMixedCurrencies ? undefined : total,
+            },
+            idempotencyKeyRef.current
+          );
           savePendingPayment({
             paymentId: checkout.payment_id,
             reference: inquiryResponse.reference,
@@ -221,7 +225,7 @@ export function PaymentDetailsPage() {
             paymentError instanceof Error && paymentError.message ? ` ${paymentError.message}` : "";
           setSubmitError(
             `Your booking request ${inquiryResponse.reference} is saved, but we couldn't start the payment.${reason} ` +
-              `Press the button to try again, or choose another payment method and we will contact you.`
+            `Press the button to try again, or choose another payment method and we will contact you.`
           );
           return;
         }
@@ -364,13 +368,13 @@ export function PaymentDetailsPage() {
                 </button>
               </div>
             )}
-            
+
             {/* Contact Summary */}
             <div>
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-black text-slate-900 tracking-tight">Customer Details</h3>
-                <button 
-                  onClick={() => router.back()} 
+                <button
+                  onClick={() => router.back()}
                   className="text-[10px] font-black uppercase tracking-widest text-[#051f36] hover:underline"
                 >
                   Edit
@@ -398,98 +402,122 @@ export function PaymentDetailsPage() {
 
             {/* Payment Section */}
             <div>
-              <h3 className="text-lg font-black text-slate-900 tracking-tight mb-4">Payment Method Selection</h3>
-              
-              {ONLINE_PAYMENTS_ENABLED && hasStay && (
-                <p className="mb-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm font-medium text-slate-600">
-                  Stays are confirmed by our team first. After you send this request we check availability and email you the price with a secure link to pay online.
-                </p>
-              )}
-              <div className={`grid gap-4 mb-4 ${onlineAtCheckout ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+              <h3 className="text-lg font-black text-slate-900 tracking-tight mb-4">Payment Method</h3>
+
+              <div className="space-y-3.5 mb-4">
                 {onlineAtCheckout && (
                   <button
                     type="button"
                     onClick={() => setPaymentMethod("online")}
-                    className={`p-4 rounded-2xl border-2 text-left transition-all ${
+                    className={`w-full flex items-start gap-4 p-4 rounded-2xl border-2 text-left transition-all cursor-pointer ${
                       paymentMethod === "online"
-                        ? "border-[#051f36] bg-[#051f36]/[0.02]"
+                        ? "border-[#051f36] bg-[#051f36]/[0.03] shadow-xs"
                         : "border-slate-200 hover:border-slate-300"
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="font-bold text-slate-900 text-sm">Pay Online Now</span>
-                      <span className={`w-4 h-4 rounded-full border-2 ${
-                        paymentMethod === "online" ? "border-[#051f36] bg-[#051f36]" : "border-slate-300"
-                      }`} />
+                    <div
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                        paymentMethod === "online"
+                          ? "bg-[#051f36] text-white"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      <CreditCard className="w-5 h-5" />
                     </div>
-                    <p className="text-xs text-slate-500 font-medium">Secure card payment on PayHere. We never see your card details.</p>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-slate-900 text-sm">Card Payment</span>
+                          <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700">
+                            Recommended
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="hidden sm:flex items-center gap-1 text-[10px] font-semibold text-slate-500">
+                            <span className="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50">VISA</span>
+                            <span className="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50">Mastercard</span>
+                            <span className="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50">AMEX</span>
+                          </span>
+                          <span
+                            className={`w-4 h-4 rounded-full border-2 shrink-0 ${
+                              paymentMethod === "online" ? "border-[#051f36] bg-[#051f36]" : "border-slate-300"
+                            }`}
+                          />
+                        </div>
+                      </div>
+                      <p className="text-xs text-slate-500 font-medium leading-relaxed">
+                        Pay securely by card. Your card is only held until your booking is confirmed — no charge if declined, and free 100% refund if cancelled 24+ hours before start.
+                      </p>
+                      <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-2">
+                        <Lock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span>256-bit encrypted checkout</span>
+                      </div>
+                    </div>
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod("pay_at_property")}
-                  className={`p-4 rounded-2xl border-2 text-left transition-all ${
-                    paymentMethod === "pay_at_property"
-                      ? "border-[#051f36] bg-[#051f36]/[0.02]"
-                      : "border-slate-200 hover:border-slate-300"
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-bold text-slate-900 text-sm">Pay at Property</span>
-                    <span className={`w-4 h-4 rounded-full border-2 ${
-                      paymentMethod === "pay_at_property" ? "border-[#051f36] bg-[#051f36]" : "border-slate-300"
-                    }`} />
-                  </div>
-                  <p className="text-xs text-slate-500 font-medium">Pay cash or card upon check-in at property. Instant reservation confirmation.</p>
-                </button>
 
                 <button
                   type="button"
-                  onClick={() => setPaymentMethod("bank_transfer")}
-                  className={`p-4 rounded-2xl border-2 text-left transition-all ${
-                    paymentMethod === "bank_transfer"
-                      ? "border-[#051f36] bg-[#051f36]/[0.02]"
+                  onClick={() => setPaymentMethod("pay_at_property")}
+                  className={`w-full flex items-start gap-4 p-4 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                    paymentMethod === "pay_at_property"
+                      ? "border-[#051f36] bg-[#051f36]/[0.03] shadow-xs"
                       : "border-slate-200 hover:border-slate-300"
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-bold text-slate-900 text-sm">Bank Transfer</span>
-                    <span className={`w-4 h-4 rounded-full border-2 ${
-                      paymentMethod === "bank_transfer" ? "border-[#051f36] bg-[#051f36]" : "border-slate-300"
-                    }`} />
+                  <div
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                      paymentMethod === "pay_at_property"
+                        ? "bg-[#051f36] text-white"
+                        : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    <Building2 className="w-5 h-5" />
                   </div>
-                  <p className="text-xs text-slate-500 font-medium">Transfer funds to bank account within 24 hours. Submit receipt to verify.</p>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <span className="font-bold text-slate-900 text-sm">Pay at Property</span>
+                      <span
+                        className={`w-4 h-4 rounded-full border-2 shrink-0 ${
+                          paymentMethod === "pay_at_property" ? "border-[#051f36] bg-[#051f36]" : "border-slate-300"
+                        }`}
+                      />
+                    </div>
+                    <p className="text-xs text-slate-500 font-medium leading-relaxed">
+                      Pay directly at the property upon check-in or arrival. Availability will be verified and confirmed by the host.
+                    </p>
+                  </div>
                 </button>
               </div>
             </div>
-            
+
             <FormAlert message={submitError} />
-            
+
             <div className="flex flex-col sm:flex-row gap-4 pt-4 border-t border-slate-100">
-               <button
-                  onClick={() => router.back()}
-                  className="h-14 px-8 rounded-xl border border-slate-200 hover:bg-slate-50 flex items-center justify-center gap-2 font-black text-xs uppercase tracking-widest text-slate-600 transition-colors"
-                >
-                  <ArrowLeft className="w-4 h-4" /> Back
-                </button>
-                <button
-                  onClick={handleSubmit}
-                  disabled={isSubmitting}
-                  className="flex-1 h-14 bg-[#051f36] hover:bg-[#0a2e4c] disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed rounded-xl flex items-center justify-center gap-2 font-black text-xs uppercase tracking-widest text-white shadow-xl shadow-[#051f36]/20 transition-all group"
-                >
-                  {isSubmitting ? (
-                    <><Loader2 className="w-4 h-4 animate-spin" /> {payingOnline ? "Preparing Payment..." : "Processing..."}</>
-                  ) : (
-                    <><CheckCircle className="w-4 h-4 group-hover:scale-110 transition-transform" /> {payingOnline ? "Continue to Payment" : "Confirm Booking Request"}</>
-                  )}
-                </button>
+              <button
+                onClick={() => router.back()}
+                className="h-14 px-8 rounded-xl border border-slate-200 hover:bg-slate-50 flex items-center justify-center gap-2 font-black text-xs uppercase tracking-widest text-slate-600 transition-colors"
+              >
+                <ArrowLeft className="w-4 h-4" /> Back
+              </button>
+              <button
+                onClick={handleSubmit}
+                disabled={isSubmitting}
+                className="flex-1 h-14 bg-[#051f36] hover:bg-[#0a2e4c] disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed rounded-xl flex items-center justify-center gap-2 font-black text-xs uppercase tracking-widest text-white shadow-xl shadow-[#051f36]/20 transition-all group"
+              >
+                {isSubmitting ? (
+                  <><Loader2 className="w-4 h-4 animate-spin" /> {payingOnline ? "Redirecting to secure payment..." : "Processing..."}</>
+                ) : (
+                  <><CheckCircle className="w-4 h-4 group-hover:scale-110 transition-transform" /> {payingOnline ? "Continue to Card Payment" : "Confirm Booking Request"}</>
+                )}
+              </button>
             </div>
           </div>
         </div>
 
         <div className="lg:col-span-1">
           <div className="sticky top-32">
-             {renderBookingSummary()}
+            {renderBookingSummary()}
           </div>
         </div>
       </div>
