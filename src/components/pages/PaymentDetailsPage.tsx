@@ -214,8 +214,7 @@ export function PaymentDetailsPage() {
             amount: Number(checkout.amount),
             currency: checkout.currency,
           });
-          clearCart();
-          sessionStorage.removeItem("bookingContactDetails");
+          // Keep cart & contact details intact until /payment/return confirms the hold/charge.
           redirectToGateway(checkout.url, checkout.method, checkout.fields);
           return; // the browser leaves for the payment page
         } catch (paymentError) {

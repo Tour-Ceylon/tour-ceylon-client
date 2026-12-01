@@ -297,10 +297,8 @@ export function CheckoutPage() {
           amount: Number(checkout.amount),
           currency: checkout.currency,
         });
-        clearCart();
-        try {
-          sessionStorage.removeItem("bookingContactDetails");
-        } catch {}
+        // Keep the cart & contact details intact until /payment/return confirms the hold/charge,
+        // so pressing Back or cancelling on PayHere never drops the guest into an empty cart.
         redirectToGateway(checkout.url, checkout.method, checkout.fields);
         return;
       }

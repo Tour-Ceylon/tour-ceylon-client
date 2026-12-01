@@ -7,6 +7,7 @@ import { getPaymentStatus } from "@/lib/api/services";
 import type { PaymentStatusValue } from "@/lib/api/types";
 import { clearPendingPayment, readPendingPayment } from "@/lib/payments";
 import type { PendingPayment } from "@/lib/payments";
+import { useTrip } from "@/context/TripContext";
 
 const POLL_INTERVAL_MS = 3000;
 const POLL_LIMIT = 20; // about a minute; PayHere's notification usually arrives within seconds
@@ -24,6 +25,7 @@ function viewFor(status: PaymentStatusValue): View | null {
 }
 
 export function PaymentReturnPage() {
+  const { clearCart } = useTrip();
   const [pending, setPending] = React.useState<PendingPayment | null>(null);
   const [view, setView] = React.useState<View>("checking");
   const [attempt, setAttempt] = React.useState(0);
@@ -47,7 +49,13 @@ export function PaymentReturnPage() {
         if (cancelled) return;
         if (next) {
           setView(next);
-          if (next === "paid" || next === "held") clearPendingPayment();
+          if (next === "paid" || next === "held") {
+            clearPendingPayment();
+            clearCart();
+            try {
+              sessionStorage.removeItem("bookingContactDetails");
+            } catch {}
+          }
           return;
         }
       } catch {
