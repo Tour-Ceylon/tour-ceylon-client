@@ -35,8 +35,8 @@ import {
  * would silently stop working.
  */
 
-/** Unchanged from the grid this replaced — four stays, which is inside the
- *  showcase's useful 3-to-MAX_STAYS range. */
+/** Unchanged from the grid this replaced — four stays, comfortably inside the
+ *  showcase's 1-to-MAX_STAYS range. */
 const STAYS_PER_PAGE = 4;
 
 /** The routes the old cards used, kept exactly. */

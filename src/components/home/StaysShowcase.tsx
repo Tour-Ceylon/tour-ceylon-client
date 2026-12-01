@@ -34,12 +34,9 @@ import { useIsAtLeast } from "@/components/motion/useIsAtLeast";
  *  the API for four; this is the cap if that number is ever raised. */
 export const MAX_STAYS = 8;
 
-/** Below this many stays a scroll-driven stage is pointless — two names cannot
- *  read as a list being scrubbed — so the section renders the stacked tiles
- *  instead. */
-const PINNED_MIN_ITEMS = 3;
-
-/** The desktop breakpoint. Narrower than this gets the stacked tiles. */
+/** The desktop breakpoint. Narrower than this gets the stacked tiles,
+ *  whatever the stay count — there is no left/right scene, pinned or
+ *  static, below it. */
 const DESKTOP_MIN_WIDTH = 1024;
 
 /** THE SCROLL DISTANCE. The wrapper is the pinned window: one viewport for the
@@ -911,8 +908,10 @@ function MoreButton({ href, label }: { href: string; label: string }) {
 }
 
 /**
- * THE STACKED PRESENTATION — what mobile gets, what reduced motion gets, what a
- * one- or two-stay list gets, and what renders on the server.
+ * THE STACKED PRESENTATION — what mobile gets, what reduced motion gets, and
+ * what renders on the server, at ANY stay count. There is no item-count
+ * threshold any more: a screen too narrow for the left/right columns gets
+ * this regardless of whether there is one stay or eight.
  *
  * Full-colour photographs, every caption always visible, one fade-up per tile
  * as it enters the viewport, and the whole tile is a link. No pinning, no
@@ -1384,13 +1383,163 @@ function PinnedStays({
 }
 
 /**
+ * THE STATIC SINGLE STAY — what one stay gets on desktop, full motion.
+ *
+ * Same left/right layout as PinnedStays — heading, name, location, price,
+ * "View stay" and a full-bleed image card — but there is nothing to scrub, so
+ * none of the scrubbing machinery exists here: no sticky wrapper, no
+ * useScroll, no counter, no progress bar, no connector arrow. The scene is one
+ * viewport tall and sits in normal flow rather than pinning, so the page just
+ * scrolls past it like any other section.
+ *
+ * REUSES PinnedStays' CONSTANTS, NOT ITS PER-ITEM COMPONENTS. NameRow and
+ * PhotoTile are built around a MotionValue<number> `f` compared against a
+ * neighbour that does not exist here, so the name and the tile are written
+ * directly instead of forcing a single, never-changing value through them.
+ * StaysHeading and PriceReadout take no `f` and are reused as-is.
+ */
+function SingleStay({
+  item,
+  moreHref,
+  moreLabel,
+}: {
+  item: StayShowcaseItem;
+  moreHref?: string;
+  moreLabel?: string;
+}) {
+  return (
+    <>
+      <div
+        className="relative h-screen overflow-hidden"
+        style={{ paddingTop: STICKY_TOP }}
+      >
+        <div
+          className="grid h-full min-h-0 w-full pb-6"
+          style={{
+            gridTemplateColumns: STAGE_COLUMNS,
+            gridTemplateRows: "minmax(0, 1fr)",
+          }}
+        >
+          {/* Track 1: the left gutter — see STAGE_COLUMNS. */}
+          <div aria-hidden="true" />
+
+          {/* ── LEFT: the heading, the name, the price and location ── */}
+          <div className="relative flex min-h-0 flex-col">
+            <div className="relative z-10 shrink-0 pb-20 pt-5">
+              <StaysHeading />
+            </div>
+
+            <div className="relative z-10 mt-auto">
+              {/* Same marker + size as NameRow, but static text: there is no
+                  neighbour to point the marker away from. */}
+              <div
+                className="flex items-center gap-4 px-1"
+                style={{ height: ROW_H }}
+              >
+                <span
+                  aria-hidden="true"
+                  className="h-[2px] w-7 shrink-0 rounded-full bg-accent"
+                />
+                <span
+                  className="truncate font-semibold leading-tight text-white"
+                  style={{ fontSize: NAME_FONT }}
+                >
+                  {item.title}
+                </span>
+              </div>
+
+              <PriceReadout item={item} reduced={false} />
+
+              <Link
+                href={item.href}
+                className="mt-6 inline-block rounded-full bg-accent px-8 py-3 text-xs font-bold uppercase tracking-widest text-accent-foreground transition-colors hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a1628]"
+              >
+                View stay
+              </Link>
+            </div>
+          </div>
+
+          {/* Track 3: the gap between the columns — see STAGE_COLUMNS. No
+              connector here: a connector points FROM the settled name TO the
+              settled tile, and with only one of each there is nothing for an
+              arrow to mean. */}
+          <div aria-hidden="true" />
+
+          {/* ── RIGHT: the one photograph, to the screen's edge ── */}
+          <div className="relative min-h-0 min-w-0 overflow-hidden">
+            <Link
+              href={item.href}
+              aria-label={`View ${item.title}`}
+              className="absolute focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-[#0a1628]"
+              style={{
+                left: TILE_X_INSET,
+                right: 0,
+                top: 0,
+                bottom: 0,
+                borderRadius: TILE_RADIUS_LEFT_ONLY,
+              }}
+            >
+              <div
+                className="absolute inset-0 overflow-hidden"
+                style={{
+                  borderRadius: TILE_RADIUS_LEFT_ONLY,
+                  background: "#0f1d36",
+                  boxShadow: TILE_SHADOW,
+                }}
+              >
+                <TilePhoto
+                  url={item.photo}
+                  title={item.title}
+                  eager
+                  grayscale={false}
+                />
+              </div>
+
+              {/* Same resting frame as a PhotoTile — no active gold ring,
+                  since there is no inactive state for it to be active against. */}
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 left-0 top-0 z-30"
+                style={{
+                  right: -1,
+                  borderRadius: TILE_RADIUS_LEFT_ONLY,
+                  boxShadow: TILE_FRAME,
+                }}
+              />
+
+              {item.priceLabel && (
+                <span className="pointer-events-none absolute right-3 top-3 z-20 rounded-full bg-[#060f1e]/80 px-3 py-1.5 text-[0.65rem] font-bold uppercase tracking-widest text-white backdrop-blur-sm">
+                  From {item.priceLabel}
+                </span>
+              )}
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {moreHref && moreLabel && (
+        <MoreButton href={moreHref} label={moreLabel} />
+      )}
+    </>
+  );
+}
+
+/**
  * STAYS SHOWCASE — a vertical list of stay names with a matching column of one
  * photograph each, both scrubbed by the page's own scroll.
  *
- * This component is only the gates: it decides which of the two presentations
- * renders, and mounts PinnedStays only when that one is definitely going to
- * draw its wrapper (see the note inside PinnedStays about useScroll and the
- * null ref).
+ * This component is only the gates: it decides which of three presentations
+ * renders — StaysStack, SingleStay or PinnedStays — and mounts PinnedStays
+ * only when that one is definitely going to draw its wrapper (see the note
+ * inside PinnedStays about useScroll and the null ref).
+ *
+ * THE LEFT/RIGHT LAYOUT IS NO LONGER GATED ON "ENOUGH" STAYS. One stay still
+ * gets the name/location/price/image-card look, just as a static scene
+ * (SingleStay) rather than something there is nothing to scrub — and two or
+ * more always gets PinnedStays, whose scroll distance and counter are already
+ * sized off the real count, not a hardcoded one. Only a screen too narrow for
+ * two columns, or a reduced-motion preference, falls back to StaysStack — and
+ * that fallback applies at any stay count, not just one or two.
  */
 export function StaysShowcase({
   items: allItems,
@@ -1414,14 +1563,13 @@ export function StaysShowcase({
   const items = allItems.slice(0, MAX_STAYS);
   if (items.length === 0) return null;
 
-  const canPin =
-    mounted && !reduced && wideEnough && items.length >= PINNED_MIN_ITEMS;
+  const canShowcase = mounted && !reduced && wideEnough;
 
-  if (!canPin) {
-    /* The stacked presentation owns its own gutter and top padding. The pinned
-       one must NOT inherit any, because its first child is the sticky
-       wrapper — padding above it would leave a strip of empty navy and shift
-       where the stage pins. */
+  if (!canShowcase) {
+    /* The stacked presentation owns its own gutter and top padding. The
+       pinned and single-stay ones must NOT inherit any, because their first
+       child is the sticky wrapper or the full-height band — padding above it
+       would leave a strip of empty navy and shift where the stage pins. */
     return (
       <div className="mx-auto w-full max-w-[1440px] px-6 pt-16 sm:px-8">
         <StaysHeading className="mb-10" />
@@ -1430,6 +1578,12 @@ export function StaysShowcase({
           <MoreButton href={moreHref} label={moreLabel} />
         )}
       </div>
+    );
+  }
+
+  if (items.length === 1) {
+    return (
+      <SingleStay item={items[0]} moreHref={moreHref} moreLabel={moreLabel} />
     );
   }
 
