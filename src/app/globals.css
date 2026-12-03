@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'slick-carousel/slick/slick.css';
@@ -328,6 +327,14 @@
 }
 
 @theme inline {
+  /* The site's two typefaces, loaded once via next/font/google in
+     src/app/layout.tsx and exposed there as --font-inter/--font-playfair on
+     <html>. Every component reaches them only through these two tokens
+     (font-sans is Tailwind's own default-body category; font-display is
+     this site's heading/serif one) — never the next/font variable directly —
+     so the fallback stack lives in exactly one place. */
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-playfair), Georgia, "Times New Roman", serif;
   --color-gold: var(--gold);
   --color-gold-deep: var(--gold-deep);
   --color-gold-deep-text: var(--gold-deep-text);
@@ -382,7 +389,7 @@
 
   body {
     @apply bg-background text-foreground;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
 
     /* No sideways scroll at any width. `clip` rather than `hidden` on purpose:
        `overflow-x: hidden` would turn body into a scroll container and break
@@ -841,10 +848,8 @@ button:focus-visible svg {
    holds the tuning.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* Playfair, reached only through the variable the section sets. Anything
-   outside that section has no --font-playfair and keeps Inter. */
 .rv-serif {
-  font-family: var(--font-playfair), Georgia, "Times New Roman", serif;
+  font-family: var(--font-display);
 }
 
 /* The quote's line clamp. display:-webkit-box is the half of the mechanism that

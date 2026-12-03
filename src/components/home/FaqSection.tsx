@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
-import { Playfair_Display } from "next/font/google";
 import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { Reveal, fadeUpVariants } from "@/components/motion/Reveal";
 import { cn } from "@/components/ui/utils";
@@ -20,14 +19,7 @@ import { useDirectionalFill } from "@/lib/ui/useDirectionalFill";
  * page does.
  */
 
-const playfairDisplay = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["400"],
-  display: "swap",
-  variable: "--font-playfair",
-});
-
-const PLAYFAIR_FONT = "var(--font-playfair), Georgia, 'Times New Roman', serif";
+const PLAYFAIR_FONT = "var(--font-display)";
 
 const EYEBROW_GOLD = "#7a5f22";
 /** Deep gold for small text over cream (the italic word in the heading, the
@@ -260,7 +252,6 @@ export function FaqSection() {
     <section
       id="faq"
       aria-label="Frequently asked questions"
-      className={playfairDisplay.variable}
       style={{
         backgroundColor: "var(--cream)",
         paddingTop: "clamp(48px, 6vw, 80px)",

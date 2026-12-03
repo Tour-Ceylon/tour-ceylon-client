@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Playfair_Display } from "next/font/google";
 import { ArrowRight } from "lucide-react";
 import { getClientPackages } from "@/lib/api/services";
 import { useReadySignal } from "@/context/SplashContext";
@@ -42,17 +41,7 @@ const TRACK_RIGHT_PADDING = 56;
  *  element up with the site's own max-w-[1440px] content grid. */
 const CONTENT_LEFT_PAD = "max(1rem, calc((100vw - 1440px) / 2 + 2rem))";
 
-/** Display serif, SCOPED TO THIS SECTION ONLY — same next/font technique as
- *  every other display heading on the site (ScrollHero.tsx, TripQuiz.tsx,
- *  TravelerReviews.tsx), not a new font. */
-const displayFont = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["400"],
-  style: ["normal", "italic"],
-  display: "swap",
-  variable: "--font-playfair",
-});
-const displayFontStyle = { fontFamily: "var(--font-playfair), Georgia, 'Times New Roman', serif" } as const;
+const displayFontStyle = { fontFamily: "var(--font-display)" } as const;
 
 /** Literal, complete class-name strings — Tailwind's scanner needs the
  *  whole class text to appear somewhere in the source, which a
@@ -74,7 +63,7 @@ function PackagesHeader({ className }: { className?: string }) {
           Packages
         </p>
         <h2
-          className={cn(displayFont.variable, "font-normal text-[color:var(--navy-dark)]")}
+          className="font-normal text-[color:var(--navy-dark)]"
           style={{ ...displayFontStyle, fontSize: "clamp(36px, 4.4vw, 60px)" }}
         >
           Journeys, <span style={{ fontStyle: "italic" }}>ready to go.</span>
@@ -160,7 +149,7 @@ function PackageCard({
 
         <div className="absolute inset-x-0 bottom-0 z-10 p-6">
           <h3
-            className={cn(displayFont.variable, "mb-2 font-normal text-[color:var(--cream)]")}
+            className="mb-2 font-normal text-[color:var(--cream)]"
             style={{ ...displayFontStyle, fontSize: "28px", textShadow: "0 1px 10px rgba(0, 0, 0, 0.6)" }}
           >
             {card.name}

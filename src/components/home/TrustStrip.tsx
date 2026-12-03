@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef } from "react";
-import { Playfair_Display } from "next/font/google";
 import { useReducedMotion } from "framer-motion";
 import { Star, ShieldCheck, LayoutGrid, MapPin, ArrowRight } from "lucide-react";
 import { useScrollProgress, clamp01, windowProgress } from "@/lib/scroll/useScrollProgress";
@@ -21,13 +20,6 @@ import { TRIPADVISOR } from "@/components/home/trustData";
  * write at the bottom of onFrame. That coupling is intentional (the brief
  * for this strip), not a dependency either file manages via props/context.
  */
-
-const playfairDisplay = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["400"],
-  display: "swap",
-  variable: "--font-playfair",
-});
 
 const RISE_PX = 60;
 /** The strip's own progress reaches 1 once its top hits 60% of the viewport
@@ -172,7 +164,7 @@ export function TrustStrip() {
               ref={(el) => {
                 columnRefs.current[nextColumnIndex()] = el;
               }}
-              className={`${playfairDisplay.variable} ${columnDividerClasses(0)}`}
+              className={columnDividerClasses(0)}
               style={{ opacity: reducedMotion ? 1 : 0, transform: reducedMotion ? "none" : `translateY(${COLUMN_RISE_PX}px)` }}
             >
               <p className="text-[12px] font-bold uppercase" style={{ letterSpacing: "0.2em", color: EYEBROW_GOLD }}>
@@ -182,7 +174,7 @@ export function TrustStrip() {
               <div className="mt-3 flex items-end gap-3">
                 <span
                   style={{
-                    fontFamily: "var(--font-playfair), Georgia, 'Times New Roman', serif",
+                    fontFamily: "var(--font-display)",
                     fontWeight: 400,
                     fontSize: 72,
                     lineHeight: 1,

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Playfair_Display } from "next/font/google";
 import { useReducedMotion } from "framer-motion";
 import type { DateRange } from "react-day-picker";
 import { format } from "date-fns";
@@ -71,19 +70,6 @@ import {
  *  allowed on this image). */
 const HERO_REVEAL_SRC =
   "https://res.cloudinary.com/dzpcned7u/image/upload/f_auto,q_auto:good,w_2400,e_improve,e_sharpen:80/v1784006593/SIGIRIYA_2_ku7x29.jpg";
-
-/** Playfair Display, SCOPED TO THIS SECTION ONLY — same technique as
- *  TravelerReviews.tsx (next/font exposes a CSS variable rather than a class
- *  on <body>), reusing the site's one existing display/serif font rather
- *  than introducing a new one. Weight 400 is the main headline; 600 is
- *  "Where to next?" in the reveal. */
-const playfairDisplay = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["400", "600"],
-  style: ["normal", "italic"],
-  display: "swap",
-  variable: "--font-playfair",
-});
 
 /* ── Scrims — pure black only (no navy/blue tint, no blend modes, no blur):
    a fixed-height top band (the transparent header's legibility), a bottom
@@ -779,9 +765,9 @@ function StaticHero({
             <span aria-hidden="true" style={{ width: 40, height: 1, backgroundColor: "var(--gold)" }} />
           </div>
           <h1
-            className={cn(playfairDisplay.variable, "mx-auto w-full max-w-[900px]")}
+            className="mx-auto w-full max-w-[900px]"
             style={{
-              fontFamily: "var(--font-playfair), Georgia, 'Times New Roman', serif",
+              fontFamily: "var(--font-display)",
               fontWeight: 400,
               color: "var(--cream)",
               textShadow: HERO_TEXT_SHADOW,
@@ -828,9 +814,8 @@ function StaticHero({
           style={{ paddingBottom: "calc(4rem + env(safe-area-inset-bottom, 0px))" }}
         >
           <h2
-            className={playfairDisplay.variable}
             style={{
-              fontFamily: "var(--font-playfair), Georgia, 'Times New Roman', serif",
+              fontFamily: "var(--font-display)",
               color: "var(--cream)",
               textShadow: REVEAL_HEADING_TEXT_SHADOW,
               fontSize: "clamp(28px, 4.2vw, 56px)",
@@ -1330,11 +1315,11 @@ export function ScrollHero() {
 
           <div
             ref={headlineWrapRef}
-            className={cn(playfairDisplay.variable, "mx-auto w-full max-w-[900px] will-change-transform")}
+            className="mx-auto w-full max-w-[900px] will-change-transform"
           >
             <h1
               style={{
-                fontFamily: "var(--font-playfair), Georgia, 'Times New Roman', serif",
+                fontFamily: "var(--font-display)",
                 fontWeight: 400,
                 color: "var(--cream)",
                 textShadow: HERO_TEXT_SHADOW,
@@ -1427,9 +1412,9 @@ export function ScrollHero() {
           >
             <h2
               ref={revealHeadingRef}
-              className={`${playfairDisplay.variable} opacity-0 will-change-[transform,opacity]`}
+              className="opacity-0 will-change-[transform,opacity]"
               style={{
-                fontFamily: "var(--font-playfair), Georgia, 'Times New Roman', serif",
+                fontFamily: "var(--font-display)",
                 color: "var(--cream)",
                 textShadow: REVEAL_HEADING_TEXT_SHADOW,
                 fontSize: "clamp(28px, 4.2vw, 56px)",

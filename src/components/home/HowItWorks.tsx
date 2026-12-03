@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { Playfair_Display } from "next/font/google";
 import { useReducedMotion } from "framer-motion";
 import { useScrollProgress, windowProgress } from "@/lib/scroll/useScrollProgress";
 import { useIsAtLeast } from "@/components/motion/useIsAtLeast";
@@ -26,13 +25,6 @@ import { useIsAtLeast } from "@/components/motion/useIsAtLeast";
  * IntersectionObserver with a CSS transition-delay stagger, and fades each
  * step in once via its own observer — same "transform + opacity only" rule.
  */
-
-const playfairDisplay = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["400"],
-  display: "swap",
-  variable: "--font-playfair",
-});
 
 const DESKTOP_BREAKPOINT = 1024;
 
@@ -85,8 +77,7 @@ const STEPS = [
   },
 ] as const;
 
-const PLAYFAIR_FONT =
-  "var(--font-playfair), Georgia, 'Times New Roman', serif";
+const PLAYFAIR_FONT = "var(--font-display)";
 
 const sectionStyle: CSSProperties = {
   backgroundColor: "#f5f1e8",
@@ -379,7 +370,6 @@ export function HowItWorks() {
     <section
       id="how-it-works"
       aria-label="How it works"
-      className={playfairDisplay.variable}
       style={sectionStyle}
     >
       <div style={containerStyle}>

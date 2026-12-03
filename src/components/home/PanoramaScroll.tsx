@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { Playfair_Display } from "next/font/google";
 import { useReducedMotion } from "framer-motion";
 import { useScrollProgress } from "@/lib/scroll/useScrollProgress";
 import { useIsAtLeast } from "@/components/motion/useIsAtLeast";
@@ -40,13 +39,6 @@ import { useDirectionalFill } from "@/lib/ui/useDirectionalFill";
  * JS needed.
  */
 
-const playfairDisplay = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["400"],
-  display: "swap",
-  variable: "--font-playfair",
-});
-
 const DESKTOP_BREAKPOINT = 1024;
 
 const NAVY = "#0a1628";
@@ -67,7 +59,7 @@ const DISPLAY_HEIGHT_VH_FRACTION = 0.62;
 const DISPLAY_HEIGHT_MAX_PX = 620;
 const MIN_WIDTH_VIEWPORT_FRACTION = 1.3;
 
-const PLAYFAIR_FONT = "var(--font-playfair), Georgia, 'Times New Roman', serif";
+const PLAYFAIR_FONT = "var(--font-display)";
 
 /** Same page container every other section aligns to. */
 const containerClass = "max-w-7xl mx-auto px-4 sm:px-6";
@@ -398,7 +390,6 @@ export function PanoramaScroll() {
     <section
       id="panorama"
       aria-label="Sri Lanka panorama"
-      className={playfairDisplay.variable}
     >
       {useSticky ? <PanoramaScene /> : <PanoramaStatic />}
     </section>

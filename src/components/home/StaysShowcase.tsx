@@ -3,7 +3,6 @@
 import { useMemo, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Playfair_Display } from "next/font/google";
 import { BedDouble } from "lucide-react";
 import { useScrollProgress, clamp01 } from "@/lib/scroll/useScrollProgress";
 import { cn } from "@/components/ui/utils";
@@ -32,14 +31,7 @@ import { useDirectionalFill } from "@/lib/ui/useDirectionalFill";
 
 export const MAX_STAYS = 5;
 
-const displayFont = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["400"],
-  style: ["normal", "italic"],
-  display: "swap",
-  variable: "--font-playfair",
-});
-const displayFontStyle = { fontFamily: "var(--font-playfair), Georgia, 'Times New Roman', serif" } as const;
+const displayFontStyle = { fontFamily: "var(--font-display)" } as const;
 
 /** Same left-edge math every other full-bleed homepage section uses to line
  *  up with the site's max-w-[1440px] content grid. */
@@ -157,7 +149,7 @@ export function StaysHeading({
           Stays
         </p>
         <h2
-          className={cn(displayFont.variable, "font-normal text-[color:var(--cream)]")}
+          className="font-normal text-[color:var(--cream)]"
           style={{ ...displayFontStyle, fontSize: "clamp(32px, 4vw, 56px)" }}
         >
           Where you&apos;ll <span style={{ fontStyle: "italic" }}>sleep.</span>
@@ -231,7 +223,7 @@ function StayCopy({
         </p>
       )}
       <h3
-        className={cn(displayFont.variable, "mb-3 font-normal text-[color:var(--cream)]")}
+        className="mb-3 font-normal text-[color:var(--cream)]"
         style={{
           ...displayFontStyle,
           fontSize: size === "large" ? "clamp(40px, 5vw, 72px)" : "clamp(28px, 3.4vw, 40px)",

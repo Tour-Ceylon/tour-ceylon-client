@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import NextLink from "next/link";
 import Image from "next/image";
-import { Playfair_Display } from "next/font/google";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   ArrowRight,
@@ -66,17 +65,7 @@ const AUTO_ADVANCE_MS = 250;
  *  StepBudget), only the copy is shorter. */
 const STEP_TITLES = ["When and how long?", "Who's coming?", "What's your vibe?", "Budget per day"];
 
-/** Display serif for every heading in this section (question titles AND the
- *  new results heading, which needs the italic cut for "fit you.") — same
- *  scoped-variable technique as ScrollHero.tsx and TravelerReviews.tsx. */
-const quizPlayfair = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["400"],
-  style: ["normal", "italic"],
-  display: "swap",
-  variable: "--font-playfair",
-});
-const playfairStyle = { fontFamily: "var(--font-playfair), Georgia, 'Times New Roman', serif" } as const;
+const playfairStyle = { fontFamily: "var(--font-display)" } as const;
 
 /* ── Stage background — four layers behind all the real content, back to
    front: base gradient, two soft glows, the active vibe's own photo
@@ -263,7 +252,7 @@ function StepHeader({ step }: { step: number }) {
 function QuestionTitle({ children }: { children: React.ReactNode }) {
   return (
     <h3
-      className={cn(quizPlayfair.variable, "font-light leading-[1.15] text-white")}
+      className="font-light leading-[1.15] text-white"
       style={{ ...playfairStyle, fontSize: "clamp(28px, 3.4vw, 44px)" }}
     >
       {children}
@@ -408,7 +397,7 @@ function VibeWordRow({
       </span>
       <span className="relative inline-block flex-1">
         <motion.span
-          className={cn(quizPlayfair.variable, "font-light leading-[1.1] text-cream")}
+          className="font-light leading-[1.1] text-cream"
           style={{ ...playfairStyle, fontSize: "clamp(24px, 2.8vw, 36px)" }}
           initial={false}
           animate={{ opacity: disabled ? 0.2 : isDisplayed ? 1 : 0.38 }}
@@ -652,7 +641,7 @@ function ResultsHeading({
       <div>
         <p className="text-xs font-bold uppercase tracking-[0.2em] text-accent">Your matches</p>
         <h2
-          className={cn(quizPlayfair.variable, "mt-2 font-light leading-[1.15] text-white")}
+          className="mt-2 font-light leading-[1.15] text-white"
           style={{ ...playfairStyle, fontSize: "clamp(30px, 3.6vw, 46px)" }}
         >
           Three trips that <em style={{ fontStyle: "italic" }} className="text-accent">fit you.</em>
