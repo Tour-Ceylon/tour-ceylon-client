@@ -22,51 +22,61 @@ import {
 } from "@/components/home/experienceGalleryData";
 import {
   BG_TEXT_OPACITY,
+  BG_TEXT_VW,
+  BG_TEXT_VW_MOBILE,
+  CARD_FADE_IN_END,
+  CARD_FADE_OUT_START,
+  CARD_WIDTH_CSS,
+  CARD_WIDTH_CSS_MOBILE,
+  CARD_HEIGHT_PX,
+  CARD_WIDTH_PX,
+  CARD_HEIGHT_PX_MOBILE,
+  CARD_WIDTH_PX_MOBILE,
   CTA_HREF,
   CTA_LABEL,
   CTA_PAD_BOTTOM_VH,
   CTA_PAD_TOP_VH,
   EMOJI_GLOW,
-  EMOJI_SIZE_PX,
   EMOJI_WOBBLE_DEG,
   EMOJI_WOBBLE_SCALE,
   EMOJI_WOBBLE_SECONDS,
+  EXPERIENCE_BREAKPOINT,
   EYEBROW_FADE_IN_END,
   EYEBROW_OPACITY,
-  DESKTOP_BREAKPOINT,
-  ITEM_END_VH,
-  ITEM_START_VH,
-  PERSPECTIVE_PX,
+  MAX_CARDS,
   PLACEHOLDER_GRADIENTS,
   SPRING,
   STAGE_GLOW,
-  TABLET_BREAKPOINT,
   TEXT_FADE_IN_END,
   TEXT_FADE_OUT_START,
   TEXT_RISE_PX,
   TEXT_SCALE_FROM,
-  cutConfig,
-  fadeOf,
-  journeyOf,
-  layoutGallery,
+  WRAPPER_HEIGHT_PX,
+  layoutBubbles,
+  layoutCards,
   type Cut,
-  type PlacedItem,
+  type PlacedBubble,
+  type PlacedCard,
 } from "@/components/home/experienceGalleryLayout";
+import { useParallaxY, parallaxOverscanScale } from "@/components/ui/use-parallax";
 
 /**
- * EXPERIENCE GALLERY — photographs and glossy markers rising bottom-to-top
- * through a raked 3D scene, behind a giant faded watermark.
+ * EXPERIENCE GALLERY — up to five photographs flying bottom-to-top through a
+ * pinned stage, behind a giant faded watermark, with up to four emoji bubbles
+ * drifting slowly in the gaps between them.
  *
  * ALL TUNING CONSTANTS AND THE WHOLE LAYOUT LIVE IN
  * experienceGalleryLayout.ts, which is pure and has no DOM dependency. This
- * file is only the rendering: it asks that module where everything goes and
- * then binds the one spring-smoothed scroll reading to transform and opacity.
+ * file is only the rendering: it asks that module where every card/bubble
+ * goes and binds the one spring-smoothed scroll reading to transform and
+ * opacity — nothing else.
  *
- * NO OVERLAP, BY CONSTRUCTION. Items ride fixed vertical lanes, each item's
- * tilted width fits inside its lane, and speed is a property of the lane rather
- * than of the item — so items in different lanes cannot meet horizontally and
- * items in the same lane hold a constant vertical separation. See that module's
- * header for the full argument.
+ * THE SHAPE. Five fixed columns (desktop) or two (mobile), one straight-line
+ * journey per card from its own start Y to its own end Y as the section's
+ * progress runs 0 -> 1, at whatever speed that implies — no shared duration,
+ * no per-item scheduling. Every start/end Y sits well past the stage's own
+ * half-height, so a card is always fully off-stage at progress 0 and 1; see
+ * the layout module's own comment for the full argument.
  *
  * MOUNTED GATE. The scene mounts only once the client knows its own viewport
  * width: the mobile cut and the desktop one are different trees, and choosing
@@ -166,69 +176,87 @@ function IconMedia({
   );
 }
 
-/* ── Shared travel binding ─────────────────────────────────────────────────
-   Both renderers need the same two motion values off the same placed item, so
-   the derivation lives in one place. */
-function useTravel(item: PlacedItem, progress: MotionValue<number>) {
-  const y = useTransform(progress, (p) => {
-    const t = journeyOf(p, item.offset, item.duration);
-    return ITEM_START_VH + (ITEM_END_VH - ITEM_START_VH) * t;
-  });
-  const opacity = useTransform(progress, (p) =>
-    fadeOf(
-      journeyOf(p, item.offset, item.duration),
-      item.fadeIn,
-      item.fadeOut
-    )
-  );
-  return { y, opacity };
-}
+/**
+ * A subtle extra drift on the card's photo layer, on top of (not instead of)
+ * the fly-up `transform`/`opacity` the card's own `motion.figure` already
+ * carries.
+ *
+ * NOT useParallaxY: this card's screen position is driven entirely by the
+ * pinned scene's own scrub, so it never "crosses the viewport" independently
+ * the way an ordinary scrolling image would. What DOES move continuously is
+ * the SAME shared `progress` the card's own y/opacity read — so this reads
+ * off that same value a second time rather than opening a new scroll
+ * observer. The pinned scene never mounts under reduced motion (see the
+ * file's MOUNTED GATE note), so this needs no `reduced` branch.
+ */
+const EXPERIENCE_PHOTO_PARALLAX_STRENGTH = 5;
 
-/* ── One rising card ─────────────────────────────────────────────────────── */
-function GalleryCard({
+/* ── One flying card ─────────────────────────────────────────────────────── */
+function FlyingCard({
   item,
   placed,
   progress,
+  cut,
 }: {
   item: ExperienceGalleryItem;
-  placed: PlacedItem;
+  placed: PlacedCard;
   progress: MotionValue<number>;
+  cut: Cut;
 }) {
-  const { y, opacity } = useTravel(placed, progress);
+  /* Linear, no easing — a plain two-point useTransform IS a straight line
+     between its two keyframes, which is exactly what the brief asks for. */
+  const y = useTransform(progress, [0, 1], [placed.startY, placed.endY]);
+  const opacity = useTransform(
+    progress,
+    [0, CARD_FADE_IN_END, CARD_FADE_OUT_START, 1],
+    [0, 1, 1, 0]
+  );
+  const photoParallaxY = useTransform(progress, (p) => {
+    return `${(p * 2 - 1) * EXPERIENCE_PHOTO_PARALLAX_STRENGTH}%`;
+  });
 
   /* Rotation is constant, so it is baked into the template as text and only
-     `y` arrives live. A scroll frame therefore writes transform and opacity and
-     touches no layout property, no filter and no shadow. */
-  const fixed = `rotateY(${placed.rotateYDeg}deg) rotateZ(${placed.rotateZDeg}deg)`;
-  const transform = useMotionTemplate`translate(-50%, -50%) translateY(${y}vh) ${fixed}`;
+     `y` arrives live — a scroll frame therefore writes transform and opacity
+     and touches no layout property, no filter and no shadow. */
+  const transform = useMotionTemplate`translateY(calc(-50% + ${y}px)) rotate(${placed.rotateDeg}deg)`;
+
+  const widthCss = cut === "desktop" ? CARD_WIDTH_CSS : CARD_WIDTH_CSS_MOBILE;
+  const widthPx = cut === "desktop" ? CARD_WIDTH_PX : CARD_WIDTH_PX_MOBILE;
+  const heightPx = cut === "desktop" ? CARD_HEIGHT_PX : CARD_HEIGHT_PX_MOBILE;
 
   return (
     <motion.figure
       className="absolute top-1/2 m-0 will-change-transform"
       style={{
-        left: `${placed.xPct}%`,
-        width: `${placed.widthVw}vw`,
+        left: `${placed.leftPct}%`,
+        width: widthCss,
+        aspectRatio: `${widthPx} / ${heightPx}`,
         transform,
         opacity,
       }}
     >
-      {/* The aspect ratio is on the box, so the card reserves its space before
-          the photograph arrives and nothing shifts when it does. The faint
-          outer glow is what lifts it off the navy; it is a static shadow and is
-          never animated. */}
+      {/* The faint outer glow is what lifts it off the navy; it is a static
+          shadow and is never animated. */}
       <div
-        className="relative overflow-hidden rounded-[18px] border border-white/15"
+        className="relative h-full w-full overflow-hidden rounded-[18px] border border-white/15"
         style={{
-          aspectRatio: `${placed.widthVw} / ${placed.heightVw}`,
           boxShadow:
             "0 26px 60px -18px rgba(0, 0, 0, 0.8), 0 0 36px -10px rgba(255, 255, 255, 0.16)",
         }}
       >
-        <CardMedia
-          item={item}
-          index={placed.dataIndex}
-          sizes={`${Math.round(placed.widthVw)}vw`}
-        />
+        <motion.div
+          className="absolute inset-0 will-change-transform"
+          style={{
+            y: photoParallaxY,
+            scale: parallaxOverscanScale(EXPERIENCE_PHOTO_PARALLAX_STRENGTH),
+          }}
+        >
+          <CardMedia
+            item={item}
+            index={placed.dataIndex}
+            sizes={cut === "desktop" ? "20vw" : "36vw"}
+          />
+        </motion.div>
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent pt-12">
           <figcaption className="px-3.5 pb-3 text-[0.65rem] font-bold uppercase tracking-[0.16em] text-white sm:text-xs">
@@ -240,28 +268,31 @@ function GalleryCard({
   );
 }
 
-/* ── One rising marker ───────────────────────────────────────────────────── */
-function GalleryIcon({
+/* ── One floating bubble ─────────────────────────────────────────────────── */
+function FloatingBubble({
   icon,
   placed,
   progress,
 }: {
   icon: ExperienceGalleryIcon;
-  placed: PlacedItem;
+  placed: PlacedBubble;
   progress: MotionValue<number>;
 }) {
-  const { y, opacity } = useTravel(placed, progress);
-  const transform = useMotionTemplate`translate(-50%, -50%) translateY(${y}vh)`;
+  /* Same shared progress as the cards, but a much smaller px span — a slow,
+     linear drift rather than a fly-up, and visibly a different speed than any
+     card. */
+  const y = useTransform(progress, [0, 1], [placed.driftStartPx, placed.driftEndPx]);
+  const transform = useMotionTemplate`translate(-50%, -50%) translateY(${y}px)`;
 
   return (
     <motion.div
       aria-hidden="true"
-      className="pointer-events-none absolute top-1/2 will-change-transform"
-      style={{ left: `${placed.xPct}%`, transform, opacity }}
+      className="pointer-events-none absolute will-change-transform"
+      style={{ left: `${placed.leftPct}%`, top: `${placed.topPct}%`, transform }}
     >
       {/* The wobble is a NESTED element on purpose: it is a time loop, not a
-          scroll reading, and two animations cannot share one transform — so the
-          travel owns the outer element's transform and the idle owns this
+          scroll reading, and two animations cannot share one transform — so
+          the drift owns the outer element's transform and the idle owns this
           one's. */}
       <motion.div
         animate={{
@@ -284,24 +315,20 @@ function GalleryIcon({
 /* ── The pinned scene ────────────────────────────────────────────────────── */
 function GalleryScene({ cut }: { cut: Cut }) {
   const wrapperRef = useRef<HTMLDivElement>(null);
-  const cfg = cutConfig(cut);
 
   /* 0 as the wrapper's top meets the viewport's top — the frame the stage pins
      on — and 1 as its bottom meets the viewport's bottom, the frame it is
-     released. For a wrapper N viewports tall holding a one-viewport stage that
-     is exactly the pinned window. */
+     released. For a wrapper taller than one viewport holding a one-viewport
+     stage that is exactly the pinned window. */
   const { scrollYProgress } = useScroll({
     target: wrapperRef,
     offset: ["start start", "end end"],
   });
   const progress = useSpring(scrollYProgress, SPRING);
 
-  /* THE WATERMARK'S FADE RAMPS TO BG_TEXT_OPACITY, NOT TO 1.
-     This is the bug that made the word read as solid white: the ramp used to
-     end at 1 and the faint constant was applied only in the static layout, so
-     the moment the fade finished the text was at full strength and fought the
-     cards. Its settled value is now the constant, and the ramp only gets it
-     there. */
+  /* THE WATERMARK'S FADE RAMPS TO BG_TEXT_OPACITY, NOT TO 1 — its settled
+     value is the constant, and the ramp only gets it there, so it never ends
+     up solid white and fighting the cards. */
   const textOpacity = useTransform(
     progress,
     [0, TEXT_FADE_IN_END, TEXT_FADE_OUT_START, 1],
@@ -322,27 +349,26 @@ function GalleryScene({ cut }: { cut: Cut }) {
     [0, EYEBROW_OPACITY, EYEBROW_OPACITY, 0]
   );
 
-  const placed = layoutGallery(cut);
+  const cards = layoutCards(cut, EXPERIENCE_GALLERY_ITEMS.length);
+  const bubbles = layoutBubbles(cut, EXPERIENCE_GALLERY_ICONS.length);
+  const textVw = cut === "desktop" ? BG_TEXT_VW : BG_TEXT_VW_MOBILE;
 
   return (
-    <div
-      ref={wrapperRef}
-      style={{ height: `${cfg.wrapperVh}vh` }}
-    >
-      {/* isolate keeps every layer below in its own stacking context, so a card
-          rising on a fast lane can never paint over the site header — which is
-          z-50 in an ancestor and must stay reachable. */}
+    <div ref={wrapperRef} style={{ height: `${WRAPPER_HEIGHT_PX[cut]}px` }}>
+      {/* isolate keeps every layer below in its own stacking context, so a
+          card can never paint over the site header — which is z-50 in an
+          ancestor and must stay reachable. */}
       <div className="sticky top-0 isolate h-screen overflow-hidden">
-        {/* Static wash. Gives the flat navy somewhere to recede to, and is never
-            animated. */}
+        {/* Static wash. Gives the flat navy somewhere to recede to, and is
+            never animated. */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{ background: STAGE_GLOW }}
         />
 
-        {/* The watermark, behind the cards. aria-hidden: it is architecture, and
-            the section's own aria-label already names the region. */}
+        {/* The watermark, behind the cards. aria-hidden: it is architecture,
+            and the section's own aria-label already names the region. */}
         <motion.div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center"
@@ -357,7 +383,7 @@ function GalleryScene({ cut }: { cut: Cut }) {
           <motion.div
             className="text-center font-black leading-[0.82] tracking-tight text-white"
             style={{
-              fontSize: `${cfg.textVw}vw`,
+              fontSize: `${textVw}vw`,
               opacity: textOpacity,
             }}
           >
@@ -366,38 +392,24 @@ function GalleryScene({ cut }: { cut: Cut }) {
           </motion.div>
         </motion.div>
 
-        {/* The raked plane. perspective sits on the stage and the tilt here, so
-            every item inherits one rake rather than carrying its own. */}
-        <div
-          className="pointer-events-none absolute inset-0"
-          style={{ perspective: `${PERSPECTIVE_PX}px` }}
-        >
-          <div
-            className="absolute inset-0"
-            style={{
-              transform: `rotateX(${cfg.tiltDeg}deg)`,
-              transformStyle: "preserve-3d",
-            }}
-          >
-            {placed.map((p) =>
-              p.kind === "card" ? (
-                <GalleryCard
-                  key={p.key}
-                  item={EXPERIENCE_GALLERY_ITEMS[p.dataIndex]}
-                  placed={p}
-                  progress={progress}
-                />
-              ) : (
-                <GalleryIcon
-                  key={p.key}
-                  icon={EXPERIENCE_GALLERY_ICONS[p.dataIndex]}
-                  placed={p}
-                  progress={progress}
-                />
-              )
-            )}
-          </div>
-        </div>
+        {bubbles.map((placed) => (
+          <FloatingBubble
+            key={placed.key}
+            icon={EXPERIENCE_GALLERY_ICONS[placed.dataIndex]}
+            placed={placed}
+            progress={progress}
+          />
+        ))}
+
+        {cards.map((placed) => (
+          <FlyingCard
+            key={placed.key}
+            item={EXPERIENCE_GALLERY_ITEMS[placed.dataIndex]}
+            placed={placed}
+            progress={progress}
+            cut={cut}
+          />
+        ))}
       </div>
     </div>
   );
@@ -408,10 +420,67 @@ function GalleryScene({ cut }: { cut: Cut }) {
  * What reduced motion gets, and what the server renders.
  *
  * Not a degraded scene — a different, complete one: the same giant word held
- * still, the markers as a decorative row, then all twelve photographs as an
- * ordinary responsive grid with their captions. Nothing here moves, pins, or
- * reads the scroll position.
+ * still, the markers as a decorative row, then the same at-most-five
+ * photographs as an ordinary responsive grid with their captions. Nothing
+ * here moves, pins, or reads the scroll position.
  */
+/**
+ * One card in the static (non-pinned) grid — its own component, not inlined
+ * in GalleryStatic's `.map()`, because it needs its own ref and its own
+ * useParallaxY call, and calling hooks from inside a `.map()` callback is not
+ * something to rely on even when the list happens to be a fixed length.
+ *
+ * This grid is NOT pinned/scrubbed (see GalleryStatic above it), so unlike
+ * FlyingCard this one genuinely crosses the viewport in normal scroll — the
+ * ordinary useParallaxY range applies, and reduced motion is handled by the
+ * hook itself rather than needing its own branch here.
+ */
+function StaticGalleryCard({
+  item,
+  index,
+  sizes,
+}: {
+  item: ExperienceGalleryItem;
+  index: number;
+  sizes: string;
+}) {
+  const photoRef = useRef<HTMLDivElement>(null);
+  const photoParallaxY = useParallaxY(photoRef, {
+    strength: EXPERIENCE_PHOTO_PARALLAX_STRENGTH,
+  });
+
+  return (
+    <li>
+      <figure className="m-0">
+        <div
+          ref={photoRef}
+          className="relative overflow-hidden rounded-[18px] border border-white/15"
+          style={{
+            aspectRatio: item.layout.portrait ? "4 / 5" : "3 / 2",
+          }}
+        >
+          <motion.div
+            className="absolute inset-0 will-change-transform"
+            style={{
+              y: photoParallaxY,
+              scale: parallaxOverscanScale(EXPERIENCE_PHOTO_PARALLAX_STRENGTH),
+            }}
+          >
+            <CardMedia item={item} index={index} sizes={sizes} />
+          </motion.div>
+        </div>
+        <figcaption className="mt-2.5 text-[0.65rem] font-bold uppercase tracking-[0.16em] text-white/80 sm:text-xs">
+          {item.label}
+        </figcaption>
+      </figure>
+    </li>
+  );
+}
+
+/** The same cap the pinned scene uses — "at most five" is a property of the
+ *  section, not of one presentation of it. */
+const STATIC_GRID_ITEMS = EXPERIENCE_GALLERY_ITEMS.slice(0, MAX_CARDS);
+
 function GalleryStatic() {
   return (
     <div className="relative px-6 py-20 md:py-28">
@@ -439,7 +508,7 @@ function GalleryStatic() {
         <div
           className="font-black leading-[0.85] tracking-tight text-white"
           style={{
-            fontSize: `${cutConfig("desktop").textVw}vw`,
+            fontSize: `${BG_TEXT_VW}vw`,
             opacity: BG_TEXT_OPACITY,
           }}
         >
@@ -454,32 +523,19 @@ function GalleryStatic() {
       >
         {EXPERIENCE_GALLERY_ICONS.map((icon) => (
           <div key={icon.id} title={icon.label} style={{ filter: EMOJI_GLOW }}>
-            <IconMedia icon={icon} size={EMOJI_SIZE_PX.small} />
+            <IconMedia icon={icon} size={72} />
           </div>
         ))}
       </div>
 
-      <ul className="relative mx-auto grid max-w-[1400px] list-none grid-cols-2 gap-4 p-0 md:grid-cols-3 md:gap-6 xl:grid-cols-4">
-        {EXPERIENCE_GALLERY_ITEMS.map((item, index) => (
-          <li key={item.id}>
-            <figure className="m-0">
-              <div
-                className="relative overflow-hidden rounded-[18px] border border-white/15"
-                style={{
-                  aspectRatio: item.layout.portrait ? "4 / 5" : "3 / 2",
-                }}
-              >
-                <CardMedia
-                  item={item}
-                  index={index}
-                  sizes="(min-width: 1280px) 22vw, (min-width: 768px) 30vw, 46vw"
-                />
-              </div>
-              <figcaption className="mt-2.5 text-[0.65rem] font-bold uppercase tracking-[0.16em] text-white/80 sm:text-xs">
-                {item.label}
-              </figcaption>
-            </figure>
-          </li>
+      <ul className="relative mx-auto grid max-w-[1400px] list-none grid-cols-2 gap-4 p-0 md:grid-cols-3 md:gap-6">
+        {STATIC_GRID_ITEMS.map((item, index) => (
+          <StaticGalleryCard
+            key={item.id}
+            item={item}
+            index={index}
+            sizes="(min-width: 768px) 30vw, 46vw"
+          />
         ))}
       </ul>
     </div>
@@ -488,16 +544,11 @@ function GalleryStatic() {
 
 export function ExperienceGallery() {
   const reduced = useReducedMotion();
-  /* Three cuts, so two breakpoints. Both read false before the effects run,
-     which resolves to "mobile" — but the mounted gate below means the static
-     grid is what renders until then, so the wrong cut is never painted. */
-  const atLeastDesktop = useIsAtLeast(DESKTOP_BREAKPOINT);
-  const atLeastTablet = useIsAtLeast(TABLET_BREAKPOINT);
-  const cut: Cut = atLeastDesktop
-    ? "desktop"
-    : atLeastTablet
-      ? "tablet"
-      : "mobile";
+  /* False until the effect runs, which resolves to "mobile" — but the
+     mounted gate below means the static grid is what renders until then, so
+     the wrong cut is never painted. */
+  const atLeastDesktop = useIsAtLeast(EXPERIENCE_BREAKPOINT);
+  const cut: Cut = atLeastDesktop ? "desktop" : "mobile";
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -507,7 +558,7 @@ export function ExperienceGallery() {
       id="experiences"
       aria-label="Experience gallery"
       /* The same navy token the section below uses, so the bottom edge flows
-         into it with no seam, and the top meets the cream section above as a
+         into it with no seam, and the top meets whatever is above it as a
          clean edge with no border, shadow or stripe.
 
          DELIBERATELY NO overflow on this element: a clip or hidden on either
@@ -522,8 +573,8 @@ export function ExperienceGallery() {
           Being outside the stage is what makes "never overlaps a card"
           structural: by the time this scrolls into view the stage has been
           released and every card has left. It also supplies the whole gap to
-          the Safari section, so the section carries no bottom padding of its
-          own and there is no dead navy band between the two.
+          whatever section follows, so this section carries no bottom padding
+          of its own and there is no dead navy band after it.
 
           <Reveal> is the site's own entrance primitive — whileInView, once, and
           already reduced-motion aware — so this fades up exactly like every
