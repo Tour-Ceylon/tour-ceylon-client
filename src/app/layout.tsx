@@ -9,7 +9,7 @@ import { AuthModalProvider } from "@/components/auth/AuthModalProvider";
 import { SplashProvider } from "@/context/SplashContext";
 import { SplashScreen } from "@/components/SplashScreen";
 import { SplashReveal } from "@/components/SplashReveal";
-import { HERO_PRIMARY_IMAGE } from "@/components/home/heroImages";
+import { HERO_POSTER_SRC } from "@/components/home/heroImages";
 
 export const metadata: Metadata = {
   title: "Travel Ready Tours - Plan Sri Lanka with Confidence",
@@ -63,15 +63,18 @@ export default function RootLayout({
           href="/images/splashscreen.gif"
           fetchPriority="high"
         />
-        {/* The hero's first photograph - the one thing behind the splash whose
-            absence would be visible the instant the overlay dissolves. The
-            splash also WAITS on this image (see ScrollHero's heroReady
-            signal), so preloading it shortens the hold as well as smoothing
-            the handoff. */}
+        {/* The hero's poster frame - the one thing behind the splash whose
+            absence would be visible the instant the overlay dissolves. It is
+            the video's `poster`, the whole background on a phone or under
+            reduced motion, and the first frame the splash waits on (see
+            ScrollHero's heroReady signal) - the video itself is deliberately
+            NOT preloaded here: a <link rel="preload" as="video"> would compete
+            with the poster and the splash GIF for bandwidth on the one thing
+            that actually needs to arrive fast. */}
         <link
           rel="preload"
           as="image"
-          href={HERO_PRIMARY_IMAGE}
+          href={HERO_POSTER_SRC}
           fetchPriority="high"
         />
       </head>
