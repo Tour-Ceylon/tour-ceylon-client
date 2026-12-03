@@ -359,7 +359,7 @@ export function TravelerReviews() {
   return (
     <section
       ref={sectionRef}
-      id="testimonials"
+      id="reviews"
       aria-label="Traveler reviews"
       /* The font variable is attached HERE, not on <body>: that is what keeps
          Playfair scoped to this section. bg-background is the same cream token
