@@ -799,7 +799,7 @@ export function PackageDetailPage() {
                 { q: "Can this package be customized?", a: "Absolutely! You can use the 'Get Custom Quote' button to request modifications to the itinerary, hotels, or duration." },
                 { q: "Is this a private tour?", a: "Yes, this is a private tour exclusively for you and your group with a dedicated chauffeur guide." },
                 { q: "Are hotels and meals included?", a: "Accommodation is included as per the itinerary. Breakfast is included at all hotels, and you can request to add half-board (dinner) during the quote process." },
-                { q: "What is the booking process?", a: "Once you submit your booking request, our team will confirm availability and send you a secure payment link to finalize your reservation." }
+                { q: "How does booking work?", a: "Pick your dates and travellers, then pay online at checkout. Your confirmation arrives by email." }
               ].map((faq, i) => (
                 <Accordion.Item key={i} value={`faq-${i}`} className="bg-card rounded-2xl border border-border overflow-hidden shadow-sm">
                   <Accordion.Trigger className="w-full flex items-center justify-between gap-2 p-5 text-left font-bold text-foreground hover:text-primary transition-colors group focus:outline-none">

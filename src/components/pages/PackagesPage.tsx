@@ -802,7 +802,7 @@ export function PackagesPage() {
         {/* 4. MAIN LAYOUT: SIDEBAR + PACKAGES SEPARATED BY CATEGORY */}
         <div className="grid lg:grid-cols-5 gap-8 items-start">
           {/* Desktop Left Filter Sidebar */}
-          <aside className="hidden lg:block lg:col-span-1 sticky top-28">
+          <aside className="hidden lg:block lg:col-span-1 sticky top-[calc(var(--header-offset)_+_5.5rem)]">
             {renderFilterControls()}
           </aside>
 

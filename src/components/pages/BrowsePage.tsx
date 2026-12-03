@@ -346,7 +346,7 @@ export function BrowsePage() {
         </section>
 
         <div className="grid lg:grid-cols-5 gap-8 items-start">
-          <aside className="hidden lg:block lg:col-span-1 sticky top-32">
+          <aside className="hidden lg:block lg:col-span-1 sticky top-[calc(var(--header-offset)_+_5.5rem)]">
             <DynamicFiltersPanel 
               activeTab={activeTab}
               filters={filters}
