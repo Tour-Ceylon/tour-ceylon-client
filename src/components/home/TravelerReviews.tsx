@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useHydratedReducedMotion } from "@/components/motion/Reveal";
-import { Playfair_Display } from "next/font/google";
 import { Star } from "lucide-react";
 import { REVIEWS, initialsOf, type Review } from "@/components/home/reviewsData";
 import {
@@ -11,25 +10,6 @@ import {
   STAGGER_S,
   fadeRise,
 } from "@/components/motion/easings";
-
-/**
- * Playfair Display, SCOPED TO THIS SECTION.
- *
- * next/font exposes it as a CSS variable rather than a class on <body>, and the
- * variable is attached to this section's own wrapper — so the display serif
- * reaches the heading and the quotes and nothing else on the site changes font.
- * The names, countries and tag lines deliberately stay on the site's Inter.
- *
- * 400 and 500 cover the quote and the heading; italic is loaded because the
- * quote is set in it and a browser-synthesised oblique of a serif looks wrong.
- */
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  style: ["normal", "italic"],
-  display: "swap",
-  variable: "--font-playfair",
-});
 
 /* ═══════════════════════════════════════════════════════════════════════════
    TUNING CONSTANTS
@@ -360,14 +340,12 @@ export function TravelerReviews() {
   return (
     <section
       ref={sectionRef}
-      id="testimonials"
+      id="reviews"
       aria-label="Traveler reviews"
-      /* The font variable is attached HERE, not on <body>: that is what keeps
-         Playfair scoped to this section. bg-background is the same cream token
-         its light neighbours use, and py-20 the same vertical rhythm, so there
-         is no border, shadow or stripe at either edge — just a change of
-         ground. */
-      className={`${playfair.variable} relative overflow-hidden bg-background`}
+      /* bg-background is the same cream token its light neighbours use, and
+         py-20 the same vertical rhythm, so there is no border, shadow or
+         stripe at either edge — just a change of ground. */
+      className="relative overflow-hidden bg-background"
       style={
         {
           paddingTop: SECTION_PAD_Y,

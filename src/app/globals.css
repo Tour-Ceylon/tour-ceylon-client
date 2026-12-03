@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @import 'slick-carousel/slick/slick.css';
@@ -12,113 +11,75 @@
 
   /* ── Layout metrics ─────────────────────────────────────────────
      Single source of truth for anything that has to sit flush under
-     the sticky navbar. Never re-measure the navbar elsewhere — read
-     var(--navbar-height).
+     the header. Never re-measure the header elsewhere — read
+     var(--header-h).
 
-     Navbar = .nav-row-top (h-28 / 112px) + .nav-row-bottom
-     (nav h-11 / 44px, which is `hidden lg:flex`, so it only
-     contributes at the lg breakpoint and up).
+     THE HEADER IS ONE ROW, A CONSTANT HEIGHT, ON EVERY PAGE AND EVERY
+     BREAKPOINT — it no longer shrinks on scroll (see Header.tsx). Everything
+     below used to describe a two-row navbar whose PAINTED height scrolled
+     between an expanded and a collapsed pair of values, with a separate
+     constant FLOW height the <header> reserved regardless; those numbers
+     could legitimately disagree, and the difference was the point. They are
+     kept here — all pinned to --header-h now (or 0 for the second row, which
+     is gone) — purely so nothing downstream has to change: HeroScrollContext
+     still blends between *-expanded and *-collapsed every frame, but blending
+     between two equal values is just that value, so the "shrink" is a no-op
+     by construction rather than by deleting the machinery that used to
+     compute it. ScrollHero's pill-docking math reads the same tokens and
+     needs no changes either. */
+  --header-h: 72px;
 
-     --navbar-height is the STATIC, at-rest total. It must never become
-     scroll-driven: the hero's scroll ruler is offset by it, so a live value
-     there would move the very element whose position produces the progress.
-     The live (shrinking) height is built in HeroScrollContext from the
-     *-expanded / *-collapsed pairs below. */
-  --navbar-height: 112px;
-
-  /* Scroll-driven navbar shrink endpoints. Below lg the collapsed values equal
-     the expanded ones, so the navbar does not shrink there — the category row is
-     `hidden lg:flex`, the specified 112->80 / 44->36 figures are the desktop
-     layout, and keeping mobile static also leaves the mobile slide-down menu
-     behaving exactly as it does today. */
-  --navbar-top-expanded: 112px;
-  --navbar-top-collapsed: 112px;
+  --navbar-height: var(--header-h);
+  --navbar-top-expanded: var(--header-h);
+  --navbar-top-collapsed: var(--header-h);
   --navbar-cat-expanded: 0px;
   --navbar-cat-collapsed: 0px;
-  /* How much the navbar loses in total. The hero track subtracts this so the
-     next section still lands exactly on the docked pill's bottom edge. */
+  /* How much the header used to lose in total across its shrink. Always 0
+     now — there is no second row and no shrink left to lose. */
   --navbar-shrink: 0px;
 
-  /* WHERE A STICKY ELEMENT PINS so its top edge is flush against the navbar.
-     This is NOT --navbar-height, and the difference is the whole point.
+  /* The header's CURRENT height: var(--header-h) while it is visible, 0px
+     while it is hidden (slid away on scroll-down — see Header.tsx's scroll
+     handler, which sets this on documentElement in the same rAF callback
+     that toggles .site-header--hidden). Defined here as the "visible" value
+     so a page that hasn't scrolled yet, or hasn't hydrated Header's JS yet,
+     reads the correct resting state. */
+  --header-offset: var(--header-h);
 
-     --navbar-height is the constant FLOW height the <header> reserves (156px at
-     lg) — an invariant the hero depends on, since its scroll ruler is offset by
-     it. The PAINTED shell inside that header collapses to the two *-collapsed
-     rows below (116px at lg) as soon as you scroll. The header is sticky and
-     transparent beneath the painted shell, so reserving the larger number costs
-     nothing — but pinning to it leaves a 40px gap with the page sliding through
-     it, which is exactly the bug this variable exists to prevent.
+  /* WHERE A STICKY ELEMENT PINS so its top edge is flush against the header.
+     Reads --header-offset, NOT --header-h directly, so every sticky element
+     that pins under the header — detail-page sub-navs, booking sidebars, the
+     homepage's pinned panes — slides up with it and closes the gap the
+     instant the header hides, rather than leaving a --header-h-tall strip of
+     dead space above them. */
+  --navbar-pinned-top: var(--header-offset);
 
-     Composed from the collapsed pair rather than restated as a number, so it
-     tracks them at every breakpoint: below lg the collapsed values equal the
-     expanded ones and the category row is 0, making this simply the navbar
-     height there. Anything that pins (in-page section navs, booking sidebars,
-     the homepage's pinned panes) sits far enough down the page that the navbar
-     has always finished collapsing by the time it sticks. */
-  --navbar-pinned-top: calc(
-    var(--navbar-top-collapsed) + var(--navbar-cat-collapsed)
-  );
-
-  /* WHERE AN ANCHORED SECTION STOPS: clear of the navbar AND of the detail
+  /* WHERE AN ANCHORED SECTION STOPS: clear of the header AND of the detail
      pages' in-page section nav pinned underneath it, which is ~53px of its own
      (py-4 either side of a text-sm row, plus its bottom border). Used as
      scroll-margin-top on every section those navs link to, so a jump leaves the
      heading just below the bar rather than hidden behind it.
 
-     Derived from --navbar-pinned-top so it follows the navbar automatically;
-     the two were previously unrelated magic numbers, which is why the stays
-     page stopped 128px down and the packages page 224px down for the same
-     job. */
+     Derived from --navbar-pinned-top so it follows the header automatically
+     rather than being an unrelated magic number. */
   --navbar-pinned-anchor: calc(var(--navbar-pinned-top) + 4rem);
 
-  /* Hero scroll-track metrics (see ScrollHero.tsx).
-     Invariant: --hero-scroll-distance must stay larger than
-     --hero-image-height, otherwise the sticky pane unpins before the
-     collapse finishes. */
-  --hero-image-height: 34vh; /* image height at rest — stacked layout */
+  /* Hero search pill metrics (see ScrollHero.tsx). The hero itself is a plain
+     full-bleed section now — min-height: 100svh, no scroll track, no sticky
+     pane — so the only metrics left here are the pill's own size, not a
+     scroll distance or an image height to animate. --hero-search-height is
+     also still read directly as the pill's EXPANDED height below; the token
+     name predates the plain-section hero and was kept rather than renamed,
+     since nothing about its meaning actually changed. */
   --hero-search-height: 264px; /* search pill height, stacked layout */
-  /* How far the pill sits OVER the image. Zero on phones: there the pill is a
-     full-width section below the hero rather than a card docked onto it, so
-     any overlap just clips the photograph. Restored at lg. */
-  --hero-search-overlap: 0px;
-  --hero-scroll-distance: 72vh; /* scroll room the collapse animation gets */
 
-  /* The pill's flow arithmetic, as tokens so it can differ by breakpoint —
-     inline styles cannot be scoped to a media query, but the variables they
-     read can.
-
-     At lg the pill is pinned OVER the hero, so it must consume no flow: the
-     track pulls back by the pill's docked height and the track's own height
-     gives the same amount back. On a phone the pill is an ordinary section
-     under the hero, so both are zero and the track simply starts after it. */
-  --hero-track-pullback: 0px;
-  /* The hero track's own height. On a phone it is exactly the image: there is
-     no collapse to scroll through (see useHeroCollapseEnabled), so reserving
-     --hero-scroll-distance would just park the search card a screen below the
-     photograph. */
-  --hero-track-height: var(--hero-image-height);
-
-  /* Pill size at the two ends of the collapse (desktop only — see the
-     .hero-pill-* rules below).
-
-     The compact width is the EXACT sum of the collapsed parts, so flex free
-     space is zero and the icons cannot drift apart:
-       2   (box border 1px x2 — border-box, so it counts against this width)
-     + 46  (row padding 23x2)
-     + 234 (3 fields x [29x2 padding + 20 icon])
-     + 2   (2 dividers x 1px)
-     + 34  (search button: 7x2 padding + 20 icon)
-     = 318px
-     If you change any padding in the lg block below, recompute this. */
+  /* Pill size at its (permanently) expanded state — see the .hero-pill-*
+     rules below. --hero-pill-compact-width/-height still appear in those
+     rules' calc()s alongside var(--pill-expand, 1); with --pill-expand never
+     set any more they are inert, kept only so a collapsing treatment could be
+     reintroduced as a pure JS change if ever wanted again. */
   --hero-pill-expanded-width: 64rem; /* matches max-w-5xl */
   --hero-pill-compact-width: 318px;
-
-  /* Collapsed height. --hero-search-height above is the EXPANDED height and
-     doubles as the flow height the pill reserves (see .hero-pill-wrapper), so
-     the two must stay separate: the wrapper keeps reserving the expanded height
-     while the visible box shrinks to this. Below lg there is no collapse, so
-     this equals the stacked height. */
   --hero-pill-compact-height: 264px;
 
   /* Core palette */
@@ -185,64 +146,31 @@
   --sidebar-ring: oklch(0.708 0 0);
 }
 
-/* At lg+ the second navbar row (primary nav links) becomes visible and the
-   search pill lays out as a single horizontal row. */
+/* At lg+ the nav links become visible in the header's one row (see
+   Header.tsx's `hidden lg:flex`) and the search pill lays out as a single
+   horizontal row. The header's own height does not change at this
+   breakpoint any more — only these hero metrics do. */
 @media (min-width: 1024px) {
   :root {
-    --navbar-height: 156px;
-    --navbar-top-expanded: 112px;
-    --navbar-top-collapsed: 80px;
-    --navbar-cat-expanded: 44px;
-    --navbar-cat-collapsed: 36px;
-    --navbar-shrink: 40px; /* (112+44) - (80+36) */
-    --hero-image-height: 60vh;
-    --hero-scroll-distance: 110vh;
-    --hero-search-overlap: 44px;
-    --hero-search-height: 88px; /* expanded height = reserved flow height */
-    --hero-pill-compact-height: 58px; /* flat, docked pill */
-    --hero-track-pullback: calc(-1 * var(--hero-pill-compact-height));
-    --hero-track-height: calc(
-      var(--hero-scroll-distance) + var(--hero-pill-compact-height) -
-        var(--navbar-shrink)
-    );
+    --hero-search-height: 88px; /* the pill's expanded height at lg */
+    --hero-pill-compact-height: 58px; /* inert — see the note above */
   }
 }
 
-/* ── Hero search pill: scroll-driven collapse to an icons-only pill ──────────
-   ScrollHero publishes --pill-expand on the pill root from a single scroll-linked
-   motion value: 1 = fully expanded, 0 = fully compact. Every rule below is a
-   linear blend on that one number, written as
-
-       calc(COMPACT + var(--pill-expand) * (EXPANDED - COMPACT))
-
-   so the whole pill contracts in lockstep with one value and reverses exactly.
-   The fallback of 1 is what renders before hydration.
+/* ── Hero search pill ─────────────────────────────────────────────────────
+   The pill is permanently expanded now — ScrollHero no longer publishes
+   --pill-expand at all, so every `var(--pill-expand, 1)` below falls back to
+   its default of 1 and simply never changes. The calc()s are left in that
+   form rather than hardcoded, so if a collapsing treatment is ever wanted
+   again, resurrecting it is a JS change here and nowhere else; today they are
+   permanently at their EXPANDED endpoint, which is the whole point — the
+   pill must never shrink to icons.
 
    These rules OWN padding, gap, width and height for the pill rather than
    overriding Tailwind utilities, so there is no cascade-layer subtlety to
-   reason about. The base block applies at every width; the lg block replaces
-   the values with scroll-linked blends, because below lg the pill is a stacked
-   column where collapsing widths makes no sense.
-
-   At --pill-expand: 1 every lg value equals its base counterpart, so the
-   resting appearance is identical at and above the breakpoint. */
-
-/* Fixes the flow height the pill reserves. The visible box inside shrinks as it
-   collapses, but a sticky element occupies flow space equal to its height — if
-   that changed, everything below (including the scroll ruler that drives
-   progress) would drift upward as you scroll. */
-.hero-pill-wrapper {
-  /* Auto on phones: stacked, it is a normal section and sizing it to the
-     desktop reservation would either clip it or leave a gap. */
-  height: auto;
-}
-
-@media (min-width: 1024px) {
-  .hero-pill-wrapper {
-    height: var(--hero-search-height);
-  }
-}
-
+   reason about. The base block applies at every width; the lg block adds the
+   desktop-only sizing, because below lg the pill is a stacked column where a
+   measured width makes no sense. */
 .hero-pill-box {
   width: 100%;
   max-width: var(--hero-pill-expanded-width);
@@ -399,6 +327,14 @@
 }
 
 @theme inline {
+  /* The site's two typefaces, loaded once via next/font/google in
+     src/app/layout.tsx and exposed there as --font-inter/--font-playfair on
+     <html>. Every component reaches them only through these two tokens
+     (font-sans is Tailwind's own default-body category; font-display is
+     this site's heading/serif one) — never the next/font variable directly —
+     so the fallback stack lives in exactly one place. */
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-playfair), Georgia, "Times New Roman", serif;
   --color-gold: var(--gold);
   --color-gold-deep: var(--gold-deep);
   --color-gold-deep-text: var(--gold-deep-text);
@@ -453,7 +389,7 @@
 
   body {
     @apply bg-background text-foreground;
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
 
     /* No sideways scroll at any width. `clip` rather than `hidden` on purpose:
        `overflow-x: hidden` would turn body into a scroll container and break
@@ -529,22 +465,119 @@
    GLOBAL DESIGN SYSTEM — White & Navy Theme
    ============================================================ */
 
-/* ── Two-Row Glassmorphism Navbar ── */
-.nav-glass {
-  background: var(--navy-dark);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  box-shadow: 0 2px 24px 0 rgba(0, 0, 0, 0.3);
+/* ── Site header — one row, fixed on the home page, sticky everywhere else ──
+   .site-header carries the shared shell: position, height, the transition,
+   and a ::before gradient layer for the home page's transparent state (see
+   Header.tsx). .site-header--fixed picks position:fixed (home only — plain
+   `position: sticky` above is everywhere else's default, so it needs no
+   modifier of its own). --solid/--transparent pick the look, --hidden slides
+   it away on scroll-down (Header.tsx decides when, this just renders it).
+
+   box-shadow and backdrop-filter are both given a real, zero-strength value
+   at rest rather than `none`, which is what lets them transition smoothly
+   instead of snapping in the instant a class lands; transform (translateY(0),
+   not the keyword `none`) gets the same treatment for the same reason, so the
+   250ms slide is smooth in both directions rather than only on the way out.
+
+   WORTH KNOWING: translateY(0) is not the keyword `none`, so — same as
+   --hidden's translateY(-100%) — it still makes this element the containing
+   block for any fixed-position descendant, which a bare `position: fixed`
+   element otherwise would not be. Nothing inside the header currently relies
+   on `position: fixed` reaching past it (Clerk's and Radix's popovers portal
+   to document.body, not here), but a future addition that does would need to
+   either portal too or account for this. */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background-color: transparent;
+  box-shadow: 0 2px 20px rgba(0, 0, 0, 0);
+  backdrop-filter: blur(0px);
+  -webkit-backdrop-filter: blur(0px);
+  transform: translateY(0);
+  will-change: transform;
+  transition:
+    background-color 200ms ease,
+    box-shadow 200ms ease,
+    backdrop-filter 200ms ease,
+    transform 250ms ease;
 }
 
-/* Row 1 — Brand + utility actions (Sign in/up, currency, Trip Planner) */
-.nav-row-top {
-  /* removed border-bottom */
+.site-header--fixed {
+  position: fixed;
+  left: 0;
+  right: 0;
 }
 
-/* Row 2 — Primary nav links */
-.nav-row-bottom {
-  /* removed border-bottom and background */
+/* Slid fully out of view. The header keeps its children in the tab order
+   (nothing here removes them, nor should it — see Header.tsx's focus
+   handling, which is what re-shows it the moment Tab lands inside). */
+.site-header--hidden {
+  transform: translateY(-100%);
+}
+
+/* Respect prefers-reduced-motion at the CSS layer too, as a second line of
+   defence — Header.tsx already never sets --hidden while this is on, so this
+   rule should never need to do anything, but a transform transition is
+   exactly the kind of motion the preference exists to suppress, and it costs
+   nothing to make sure of it here as well. */
+@media (prefers-reduced-motion: reduce) {
+  .site-header {
+    transition:
+      background-color 200ms ease,
+      box-shadow 200ms ease,
+      backdrop-filter 200ms ease;
+  }
+}
+
+/* The legibility scrim behind a transparent header. A separate layer rather
+   than part of `background`, because a gradient cannot cross-fade into a flat
+   colour through one transitioned property — this fades to 0 opacity while
+   the header's own background-color fades in, at the same time and over the
+   same 200ms. */
+.site-header::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    to bottom,
+    rgba(10, 22, 40, 0.65),
+    rgba(10, 22, 40, 0)
+  );
+  opacity: 1;
+  transition: opacity 200ms ease;
+  pointer-events: none;
+}
+
+.site-header--solid {
+  background-color: var(--navy-dark);
+  box-shadow: 0 2px 20px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+
+.site-header--solid::before {
+  opacity: 0;
+}
+
+/* No properties of its own — .site-header's base rule above already IS the
+   transparent look. Applied anyway on the home page's transparent state
+   (see Header.tsx) so the two states are equally explicit in the markup and
+   neither reads as the "default" the other is a variant of. */
+.site-header--transparent {
+}
+
+/* Logo | nav | actions, the nav column truly centred regardless of how wide
+   the logo and the actions cluster each are — not a flex `justify-between`,
+   which only centres the middle item when the two edges happen to match.
+   Grid items stretch to the row's full height by default (no `align-items`
+   override here), which is what lets .nav-bottom-link's own height:100%
+   reach the bar's top and bottom edges. */
+.site-header-grid {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  column-gap: 1rem;
 }
 
 /* Logo icon bubble */
@@ -815,10 +848,8 @@ button:focus-visible svg {
    holds the tuning.
    ═══════════════════════════════════════════════════════════════════════════ */
 
-/* Playfair, reached only through the variable the section sets. Anything
-   outside that section has no --font-playfair and keeps Inter. */
 .rv-serif {
-  font-family: var(--font-playfair), Georgia, "Times New Roman", serif;
+  font-family: var(--font-display);
 }
 
 /* The quote's line clamp. display:-webkit-box is the half of the mechanism that
@@ -1022,3 +1053,177 @@ html[data-trt-splash="show"] #trt-reveal.trt-revealing {
     transition: opacity 200ms ease-out;
   }
 }
+
+/* ── Directional fill-on-hover ─────────────────────────────────────────────
+   Pairs with src/lib/ui/useDirectionalFill.ts, which sets --fx/--fy (percent,
+   relative to the element's own box) from the pointer event and toggles
+   data-fill="in"/"out". The fill/label colours are read from --fill/
+   --fill-text, set per usage by the .btn-fill--* modifiers below — plain
+   values off the core palette, never the semantic --primary/--accent tokens,
+   so the effect never reacts to the (unused-but-present) .dark class.
+
+   Keyboard focus (:focus-visible) shows the filled end-state unconditionally
+   — it has no pointer point to wipe from, so it just snaps there, on every
+   device and motion preference. The animated wipe itself is reserved for
+   devices with real hover (coarse/touch pointers never get it), and
+   prefers-reduced-motion swaps that wipe for a flat, fast colour change. */
+.btn-fill {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn-fill::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--fill);
+  clip-path: circle(0% at var(--fx, 50%) var(--fy, 50%));
+}
+
+.btn-fill:focus-visible::before {
+  clip-path: circle(150% at var(--fx, 50%) var(--fy, 50%));
+}
+
+.btn-fill:focus-visible {
+  color: var(--fill-text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  /* ::before is a dedicated pseudo-element no Tailwind utility ever
+     targets, so its own `transition` can be set outright with no risk of
+     clobbering anything else. The LABEL colour's 300ms fade, by contrast,
+     is left to each button's own `transition-colors`/`transition-all`
+     Tailwind utility (already present, or added alongside `btn-fill--*` at
+     each call site) rather than declared here — a second, blanket
+     `transition` rule on .btn-fill itself would replace (not merge with)
+     whatever that utility already declares for transform/shadow/etc. */
+  .btn-fill::before {
+    transition: clip-path 550ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  }
+
+  .btn-fill[data-fill="in"]::before {
+    clip-path: circle(150% at var(--fx, 50%) var(--fy, 50%));
+  }
+
+  .btn-fill[data-fill="in"] {
+    color: var(--fill-text);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-fill::before {
+    content: none;
+  }
+
+  .btn-fill {
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  .btn-fill[data-fill="in"],
+  .btn-fill:focus-visible {
+    background-color: var(--fill);
+    color: var(--fill-text);
+  }
+}
+
+/* Colour recipes — pick the one matching the button's own look and the
+   background it sits on. */
+.btn-fill--gold-on-dark {
+  --fill: var(--cream);
+  --fill-text: var(--navy-dark);
+}
+.btn-fill--gold-on-cream {
+  --fill: var(--navy-dark);
+  --fill-text: var(--cream);
+}
+.btn-fill--outline-on-dark {
+  --fill: var(--gold);
+  --fill-text: var(--navy-dark);
+}
+.btn-fill--outline-on-cream {
+  --fill: var(--navy-dark);
+  --fill-text: var(--cream);
+}
+/* The shared <Button>'s "default" variant (ui/button.tsx): a solid navy
+   pill on the site's cream pages — neither "gold" nor "outline" by class
+   name, but the same brand highlight on hover reads best here too. */
+.btn-fill--primary-on-cream {
+  --fill: var(--gold);
+  --fill-text: var(--navy-dark);
+}
+
+/* ── FAQ answer expand/collapse (src/components/home/FaqSection.tsx) ───────
+   grid-template-rows 0fr -> 1fr plus an opacity fade — no height/max-height
+   animation, so a variable-length answer never needs its height measured. */
+.faq-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+.faq-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .faq-panel {
+    transition: grid-template-rows 350ms cubic-bezier(0.2, 0.7, 0.2, 1), opacity 300ms ease;
+  }
+}
+.faq-panel-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ── Plan my trip — pinned stage (src/components/home/TripQuiz.tsx) ───────
+   The wrapper reserves ~120vh of scroll room (plus however much extra the
+   results screen needs — TripQuiz.tsx measures that and sets it as an
+   inline height override, since it's data-dependent), the stage inside it
+   is position:sticky so it locks in place for exactly that scroll distance,
+   then releases. Gated to desktop + no-reduced-motion ONLY — below that the
+   wrapper/stage are plain static/normal-flow (see the unprefixed rules),
+   matching "no pin" on mobile/tablet and under reduced motion. */
+.quiz-wrapper {
+  position: relative;
+  background-color: #0a1628;
+}
+
+.quiz-stage {
+  position: relative;
+}
+
+/* The row (map card + left column), as one block — centered as a unit
+   within the stage at lg+/no-reduced-motion (see the media query below);
+   a plain block otherwise, so mobile/tablet/reduced-motion keep their
+   existing stacked, top-to-bottom flow untouched. */
+.quiz-stage-inner {
+  position: relative;
+}
+
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .quiz-wrapper {
+    height: calc(100dvh + 120vh);
+  }
+
+  .quiz-stage {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* Vertically (and horizontally) centers the map-card/left-column row as
+     one block in the visible area below the header, so it no longer sits
+     flush at the top with dead space under it. The padding-top clears the
+     header the same way .quiz-stage's own used to; padding-bottom gives
+     the block a little breathing room at the bottom. */
+  .quiz-stage-inner {
+    height: 100%;
+    align-items: center;
+    justify-content: center;
+    padding-top: var(--header-offset);
+    padding-bottom: 24px;
+  }
+}
+

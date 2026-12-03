@@ -75,7 +75,7 @@ export function TransportSummaryCard({
     <aside
       id={id}
       aria-label="Transfer summary"
-      className="scroll-mt-32 overflow-hidden rounded-3xl border border-border border-t-4 border-t-accent bg-card shadow-sm"
+      className="scroll-mt-[var(--navbar-pinned-anchor)] overflow-hidden rounded-3xl border border-border border-t-4 border-t-accent bg-card shadow-sm"
     >
       <div className="bg-primary p-6 text-primary-foreground">
         <h3 className="text-lg font-black tracking-tight text-balance text-primary-foreground">Your Transfer</h3>

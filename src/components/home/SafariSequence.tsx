@@ -14,9 +14,25 @@ import { Binoculars, MapPin } from "lucide-react";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import { clamp01, lerp, smooth, STICKY_TOP } from "@/components/motion/pin";
 import { RevealGroup, RevealItem, useHydratedReducedMotion } from "@/components/motion/Reveal";
-import { useIsAtLeast } from "@/components/motion/useIsAtLeast";
 import { useHeadingEntrance } from "@/components/motion/useHeadingEntrance";
+import { useParallaxY, parallaxOverscanScale } from "@/components/ui/use-parallax";
 import type { UiListing } from "@/lib/mappers/listings";
+
+/**
+ * A subtle extra drift on SlidePhoto's photo layer, on top of (not instead
+ * of) the pin/scrub transform/opacity/borderRadius already on its wrapper.
+ *
+ * NOT useParallaxY: a slide inside this pinned stage doesn't meaningfully
+ * "cross the viewport" the way an ordinary scrolling image does — it's
+ * reparented between fixed slots by the stage's own scrub. What DOES move
+ * continuously is `distance` (index - pos), already computed in SlidePhoto,
+ * so the drift is a second useTransform off that SAME value — no new scroll
+ * observer, and the existing transform/borderRadius/opacity are untouched.
+ * PinnedSequence never mounts under reduced motion (see the gate in
+ * SafariSequence), so unlike StaysShowcase's equivalent this needs no
+ * `reduced` branch of its own.
+ */
+const SAFARI_PHOTO_PARALLAX_STRENGTH = 5;
 
 /**
  * Scroll-driven image sequence for the safari section.
@@ -43,13 +59,19 @@ import type { UiListing } from "@/lib/mappers/listings";
  *
  * WHY THE PINNED PART IS ITS OWN COMPONENT. useScroll attaches its observer in a
  * layout effect when the component mounts, and never re-attaches — nothing in
- * its dependencies changes afterwards. So if the element carrying `target` is
- * behind a `mounted`/breakpoint gate that is false on the first render, framer
- * measures a null ref once and scrollYProgress stays 0 for the life of the
- * page: a sequence that renders one slide and never moves. PinnedSequence is
- * therefore mounted only when it is definitely going to render the wrapper, so
- * its very first render already has the element. The gates live in
- * SafariSequence below, outside it.
+ * its dependencies changes afterwards. PinnedSequence is ALWAYS mounted
+ * whenever there are 2+ safaris (see SafariSequence below) rather than being
+ * swapped in by a `mounted`/breakpoint/reduced-motion flag: a flag like that
+ * flips from a client-only effect, so the element carrying `target` would not
+ * exist on PinnedSequence's own first render, and depending on how much else
+ * on the page is scheduling its own scroll observers in the same tick, framer
+ * can end up throwing "Target ref is defined but not hydrated" instead of the
+ * quieter failure this comment used to describe. Mounting it unconditionally
+ * means its wrapper is already in the tree the instant useScroll's layout
+ * effect runs, full stop. SafariStack is ALSO always mounted alongside it now
+ * — CSS (`hidden md:block motion-reduce:md:hidden` here, the inverse on
+ * SafariStack) picks exactly one, the same mechanism StaysShowcase.tsx uses
+ * for its own pinned-vs-list split.
  *
  * ONE VALUE DRIVES EVERYTHING. `pos` is scroll progress multiplied by (N - 1):
  * a CONTINUOUS float, where 1.6 means 60% of the way from slide 1 to slide 2.
@@ -74,8 +96,8 @@ import type { UiListing } from "@/lib/mappers/listings";
  * events, or uses scroll snapping, so leaving the section in either direction
  * happens at whatever speed the user chose.
  *
- * SELF-CONTAINED. Its own ref, its own useScroll, its own mounted gate. It
- * shares no state with the hero, the navbar or any other section.
+ * SELF-CONTAINED. Its own ref, its own useScroll. It shares no state with the
+ * hero, the navbar or any other section.
  */
 
 /**
@@ -223,9 +245,6 @@ const COPY_GONE_BEYOND = 0.3;
  *  half-slide beyond it. */
 const FADE_FROM = 1;
 const FADE_TO = 1.5;
-
-/** Below this the sequence is not attempted at all — see SafariStack. */
-const SEQUENCE_MIN_WIDTH = 768;
 
 /**
  * The centre photograph's ceiling.
@@ -533,6 +552,15 @@ function SlidePhoto({
     1 - smooth((Math.abs(d) - FADE_FROM) / (FADE_TO - FADE_FROM))
   );
 
+  /* The photo layer's own subtle parallax — see SAFARI_PHOTO_PARALLAX_STRENGTH.
+     Clamped to ±1 slide-step so a slide parked well off to the side, already
+     faded by `opacity` above, can never drift further than the paired
+     overscan scale covers. */
+  const photoParallaxY = useTransform(distance, (d) => {
+    const clamped = Math.max(-1, Math.min(1, d));
+    return `${clamped * SAFARI_PHOTO_PARALLAX_STRENGTH}%`;
+  });
+
   /* Slide 0 is the centre photograph and comes in from the left; every other
      slide is parked on a corner thumbnail at this point, so it only lifts and
      fades, last of all. */
@@ -560,12 +588,20 @@ function SlidePhoto({
           corner thumbnails show the same photo and the sequence looks broken
           rather than sparse. A neutral block is the honest rendering. */}
       {safari.hasImage ? (
-        <ImageWithFallback
-          src={safari.image}
-          alt=""
-          loading={eager ? undefined : "lazy"}
-          className="h-full w-full object-cover"
-        />
+        <motion.div
+          className="absolute inset-0 will-change-transform"
+          style={{
+            y: photoParallaxY,
+            scale: parallaxOverscanScale(SAFARI_PHOTO_PARALLAX_STRENGTH),
+          }}
+        >
+          <ImageWithFallback
+            src={safari.image}
+            alt=""
+            loading={eager ? undefined : "lazy"}
+            className="h-full w-full object-cover"
+          />
+        </motion.div>
       ) : (
         <div className="flex h-full w-full items-center justify-center bg-primary/10">
           <Binoculars
@@ -795,11 +831,65 @@ export function SafariHeading({
  * The stacked presentation: one photo above its copy, in normal flow. This is
  * what mobile gets, what reduced motion gets, and what renders on the server —
  * so the section is complete and readable in every case where the sequence
- * cannot run.
+ * cannot run. Always mounted alongside PinnedSequence now (see SafariSequence
+ * below); its own `md:hidden motion-reduce:md:block` is the other half of the
+ * CSS pair that picks exactly one of the two.
  */
-function SafariStack({ safaris }: { safaris: UiListing[] }) {
+/**
+ * SafariStack's photo — its own component (not inlined in the `.map()`
+ * below) since it needs its own ref and useParallaxY call. Not pinned/
+ * scrubbed (SafariStack is the non-pinned/narrow/reduced-motion presentation
+ * — see SafariSequence), so unlike SlidePhoto this genuinely crosses the
+ * viewport in normal scroll and the ordinary useParallaxY range applies;
+ * reduced motion is handled by the hook itself.
+ */
+function SafariStackPhoto({ safari }: { safari: UiListing }) {
+  const photoRef = useRef<HTMLDivElement>(null);
+  const photoParallaxY = useParallaxY(photoRef, {
+    strength: SAFARI_PHOTO_PARALLAX_STRENGTH,
+  });
+
+  if (!safari.hasImage) {
+    return (
+      <div className="flex aspect-[4/5] w-full items-center justify-center bg-primary/10">
+        <Binoculars className="h-16 w-16 text-primary/25" aria-hidden="true" />
+      </div>
+    );
+  }
+
   return (
-    <div className="mx-auto flex max-w-[560px] flex-col gap-16 px-4 sm:px-6 lg:px-8 py-16">
+    <div ref={photoRef} className="relative aspect-[4/5] w-full overflow-hidden">
+      <motion.div
+        className="absolute inset-0 will-change-transform"
+        style={{
+          y: photoParallaxY,
+          scale: parallaxOverscanScale(SAFARI_PHOTO_PARALLAX_STRENGTH),
+        }}
+      >
+        <ImageWithFallback
+          src={safari.image}
+          alt={safari.title}
+          loading="lazy"
+          className="h-full w-full object-cover"
+        />
+      </motion.div>
+    </div>
+  );
+}
+
+function SafariStack({
+  safaris,
+  className = "",
+}: {
+  safaris: UiListing[];
+  /** The `md:hidden motion-reduce:md:block` half of the CSS pair, passed by
+   *  SafariSequence only when PinnedSequence is also mounted alongside this —
+   *  the single-safari case below 2 items renders this alone, with no sibling
+   *  for the breakpoint to pick between, so it must stay plain there. */
+  className?: string;
+}) {
+  return (
+    <div className={`mx-auto flex max-w-[560px] flex-col gap-16 px-4 sm:px-6 lg:px-8 py-16 ${className}`}>
       <SafariHeading />
       {safaris.map((safari, index) => {
         const meta = safariMeta(safari);
@@ -818,21 +908,7 @@ function SafariStack({ safaris }: { safaris: UiListing[] }) {
               distance={24}
               className="mb-6 overflow-hidden rounded-2xl"
             >
-              {safari.hasImage ? (
-                <ImageWithFallback
-                  src={safari.image}
-                  alt={safari.title}
-                  loading="lazy"
-                  className="aspect-[4/5] w-full object-cover"
-                />
-              ) : (
-                <div className="flex aspect-[4/5] w-full items-center justify-center bg-primary/10">
-                  <Binoculars
-                    className="h-16 w-16 text-primary/25"
-                    aria-hidden="true"
-                  />
-                </div>
-              )}
+              <SafariStackPhoto safari={safari} />
             </RevealItem>
 
             <RevealItem
@@ -900,9 +976,12 @@ function SafariStack({ safaris }: { safaris: UiListing[] }) {
 /**
  * The pinned sequence itself.
  *
- * Mounted ONLY when it is going to render — see the note at the top about
- * useScroll and the null ref. There is deliberately no early return anywhere in
- * this component: the wrapper it measures must exist on its first render.
+ * Always mounted (whenever there are 2+ safaris — see SafariSequence below)
+ * rather than swapped in by a flag, so its wrapper exists on this component's
+ * very first render; see the note at the top about useScroll and the null
+ * ref. There is deliberately no early return anywhere in this component: the
+ * wrapper it measures must exist unconditionally. CSS, not JS, hides it below
+ * the breakpoint or under reduced motion.
  */
 function PinnedSequence({ safaris }: { safaris: UiListing[] }) {
   const count = safaris.length;
@@ -1019,7 +1098,7 @@ function PinnedSequence({ safaris }: { safaris: UiListing[] }) {
        parent is positioned. */
     <div
       ref={wrapperRef}
-      className="relative"
+      className="relative hidden md:block motion-reduce:md:hidden"
       style={{ height: `calc(100vh * ${count})` }}
     >
       <div className="sticky top-0 h-screen overflow-hidden">
@@ -1202,22 +1281,24 @@ function PinnedSequence({ safaris }: { safaris: UiListing[] }) {
 }
 
 export function SafariSequence({ safaris }: { safaris: UiListing[] }) {
-  const reduced = useHydratedReducedMotion();
-  const wideEnough = useIsAtLeast(SEQUENCE_MIN_WIDTH);
-
-  /* Mounted gate. The server has no scroll position, and framer attaches its
-     scroll observer in a microtask, so a real progress value can reach a
-     transform while React is still hydrating — a mismatch on any load that
-     starts part-way down the page. Note that this gate decides whether
-     PinnedSequence MOUNTS; it never sits inside it, gating styles on a wrapper
-     that is already rendered. That is the difference between a sequence that
-     works and one whose useScroll measured a null ref once and stayed at 0. */
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
-
-  if (!mounted || reduced || !wideEnough || safaris.length < 2) {
+  /* A single safari has no "previous/next" to hand over, so the sequence
+     never applies regardless of breakpoint or motion preference — this is
+     the one case with no CSS pair to pick between, so SafariStack renders
+     plain, on its own. */
+  if (safaris.length < 2) {
     return <SafariStack safaris={safaris} />;
   }
 
-  return <PinnedSequence safaris={safaris} />;
+  /* BOTH always mounted — neither is swapped in by a client-only
+     mounted/breakpoint/reduced-motion flag any more (see PinnedSequence's own
+     comment for why that used to risk a null target ref). CSS alone decides
+     which one is visible: `hidden md:block motion-reduce:md:hidden` on
+     PinnedSequence's wrapper, `md:hidden motion-reduce:md:block` here — the
+     same mechanism StaysShowcase.tsx uses for its own pinned-vs-list split. */
+  return (
+    <>
+      <PinnedSequence safaris={safaris} />
+      <SafariStack safaris={safaris} className="md:hidden motion-reduce:md:block" />
+    </>
+  );
 }

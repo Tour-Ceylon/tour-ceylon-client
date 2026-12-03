@@ -1,11 +1,10 @@
 /**
  * The hero carousel's photographs, in rotation order.
  *
- * Extracted out of ScrollHero so the root layout can <link rel="preload"> the
- * FIRST one without duplicating the URL. HERO_IMAGES[0] is the single most
- * important image on the site: it is what the user sees the instant the splash
- * screen dissolves, and the splash waits for it (see SplashContext). Reordering
- * this list therefore changes what gets preloaded and what readiness waits on.
+ * NO LONGER THE PRIMARY BACKGROUND — see HERO_POSTER_SRC below — but kept as
+ * the last-resort fallback for when the video (or, on a phone / under
+ * reduced motion, the poster) fails to load. Extracted out of ScrollHero so
+ * the root layout can reference these without duplicating a URL.
  */
 export const HERO_IMAGES = [
   "https://res.cloudinary.com/dzpcned7u/image/upload/v1784113538/wilpattu_sj3dj5.jpg",
@@ -14,5 +13,19 @@ export const HERO_IMAGES = [
   "https://res.cloudinary.com/dzpcned7u/image/upload/v1784007943/WELIGAMA_BAY_frf70p.jpg",
 ] as const;
 
-/** The one image the first paint of the homepage actually depends on. */
-export const HERO_PRIMARY_IMAGE = HERO_IMAGES[0];
+/**
+ * The hero's scrub video and its poster frame.
+ *
+ * HERO_POSTER_SRC is the single most important image on the site now: it is
+ * the `poster` for the `<video>`, the whole background under
+ * prefers-reduced-motion or whenever the video hasn't loaded yet, and — like
+ * HERO_IMAGES[0] before it — what the user sees the instant the splash
+ * screen dissolves, which is why the root layout preloads THIS rather than
+ * the carousel's first frame.
+ *
+ * hero-scrub.mp4 is built specifically for scrubbing (muted, no audio,
+ * all-intra) — see ScrollHero's rAF loop, which seeks it directly off scroll
+ * progress rather than playing it.
+ */
+export const HERO_VIDEO_SRC = "/videos/hero-scrub.mp4";
+export const HERO_POSTER_SRC = "/images/hero-poster.webp";

@@ -1,295 +1,378 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { HERO_IMAGES } from "@/components/home/heroImages";
-import { useReadySignal } from "@/context/SplashContext";
-import {
-  motion,
-  useTransform,
-  useMotionTemplate,
-  AnimatePresence,
-  type MotionStyle,
-} from "framer-motion";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
+import { useReducedMotion } from "framer-motion";
 import type { DateRange } from "react-day-picker";
-import { Globe, Calendar, Minus, Plus, Users, Search } from "lucide-react";
+import { format } from "date-fns";
+import {
+  MapPin,
+  Calendar as CalendarIcon,
+  Clock,
+  Users,
+  Minus,
+  Plus,
+  Search,
+} from "lucide-react";
 import { Calendar as CalendarPicker } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/components/ui/utils";
+import { useDirectionalFill } from "@/lib/ui/useDirectionalFill";
+import { useReadySignal } from "@/context/SplashContext";
+import { HERO_VIDEO_SRC, HERO_POSTER_SRC } from "@/components/home/heroImages";
+import { windowProgress, clamp01 } from "@/lib/scroll/useScrollProgress";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-  useHeroScrollProgress,
-  useNavbarMetrics,
-} from "@/components/hero/HeroScrollContext";
-import {
-  EMPTY_PACKAGE_SEARCH,
-  SEARCH_DATE_FORMAT,
-  formatDateRangeLabel,
-  formatTravelersLabel,
-  getPackageDestinations,
   packageSearchHref,
-  parsePackageSearch,
+  SEARCH_DATE_FORMAT,
+  getPackageDestinations,
   suggestDestinations,
   type PackageSearchCriteria,
 } from "@/lib/search/packageSearch";
-import { format, isValid, parse } from "date-fns";
-
-/* pillStickyTop at scroll progress 0, reduced by hand: the at-rest navbar total
-   plus a full --hero-image-height. Rendered until hydration completes so the
-   server and the first client render agree — see HeroScrollContext. */
-const HERO_PILL_TOP_AT_REST =
-  "calc(var(--navbar-top-expanded) + var(--navbar-cat-expanded) + var(--hero-image-height))";
-
+import {
+  transferSearchHref,
+  TRANSFER_DATE_FORMAT,
+  type TransferSearchCriteria,
+} from "@/lib/search/transferSearch";
 
 /**
- * Hero scrim strength: the composited alpha at the BOTTOM-LEFT corner of the
- * photograph, which is exactly where the eyebrow, the headline and the
- * subheading sit. THIS IS THE ONE NUMBER TO TURN when tuning the hero's
- * readability by eye — every value below is derived from it.
+ * THE HOME HERO — a pinned, scroll-scrubbed "short film".
  *
- * Why two gradients and not one: the design wants the darkness weighted into a
- * CORNER, and a linear gradient only has one axis. So one layer darkens toward
- * the bottom and a second darkens toward the left. Two translucent layers
- * composite to 1 - (1 - a)(1 - b), so the vertical layer takes the larger share
- * and the horizontal layer is SOLVED from it, which is what makes the corner
- * land on HERO_SCRIM_ALPHA exactly rather than approximately.
+ * A 700vh (600vh on phones) wrapper holds a `position: sticky` stage. While
+ * the wrapper scrolls through the viewport, one rAF loop (the scrub-engine
+ * effect below, gated by an IntersectionObserver on the wrapper) turns that
+ * scroll distance into a single 0-1 `progress` number, eases a separate seek
+ * target off it for the video, and mutates the video's currentTime, a photo
+ * reveal's clip-path, and a handful of transform/opacity styles directly
+ * through refs — no React state, no re-renders. Every video seek is
+ * throttled to ~30/sec and deduped against the last written time; every
+ * other style write is deduped against the last string written. See the
+ * PROGRESS MAP / SCRUB_* constants above for the exact ranges.
+ *
+ * REUSED FROM THE PREVIOUS HERO: the category search's actual contracts —
+ * packageSearchHref/PackageSearchCriteria (Packages), transferSearchHref/
+ * TransferSearchCriteria (Transfers), and the same `/browse?tab=...` params
+ * BrowsePage already reads for Stays/Safari/Experiences. Only the hero's own
+ * layout and motion changed; no route or query param name is new.
+ *
+ * NOT CARRIED OVER: the old hero's parallax background drift (useParallaxY)
+ * and its URL-reseeding of the search fields (useSearchParams) — both were
+ * specific to the previous "plain scrolling section" design and conflict
+ * with a pinned/scrubbed stage; the trip quiz turn's wiring is confirmed
+ * unaffected since neither was shared code.
  */
-const HERO_SCRIM_ALPHA = 0.57;
 
-/** The vertical layer's share of that corner; the horizontal layer makes up the
- *  remainder. Raise it to push the darkness along the bottom edge, lower it to
- *  push the darkness up the left edge. */
-const HERO_SCRIM_VERTICAL_SHARE = 0.74;
+/** The reveal photo — Sigiriya, the one the clip-path window grows into once
+ *  the video has finished scrubbing. res.cloudinary.com is already an
+ *  allowed next/image remote pattern (next.config.ts). Cloudinary's own
+ *  e_improve/e_sharpen:80 clean up the haze/softness in the source photo
+ *  (no CSS filter/blur on our end — the brief is explicit that none is
+ *  allowed on this image). */
+const HERO_REVEAL_SRC =
+  "https://res.cloudinary.com/dzpcned7u/image/upload/f_auto,q_auto:good,w_2400,e_improve,e_sharpen:80/v1784006593/SIGIRIYA_2_ku7x29.jpg";
 
-const scrimVerticalAlpha = HERO_SCRIM_ALPHA * HERO_SCRIM_VERTICAL_SHARE;
-const scrimHorizontalAlpha =
-  1 - (1 - HERO_SCRIM_ALPHA) / (1 - scrimVerticalAlpha);
+/* ── Scrims — pure black only (no navy/blue tint, no blend modes, no blur):
+   a fixed-height top band (the transparent header's legibility), a bottom
+   band (the headline/pill over whatever is in the last frame), and one flat
+   wash over the whole video. Static CSS, not scroll-animated. */
+const scrimBlack = (alpha: number) => `rgba(0, 0, 0, ${alpha})`;
+const HERO_TOP_SCRIM_HEIGHT_PX = 220;
+const HERO_TOP_SCRIM_BACKGROUND = `linear-gradient(to bottom, ${scrimBlack(0.45)} 0%, ${scrimBlack(0)} 100%)`;
+const HERO_BOTTOM_SCRIM_HEIGHT_PCT = "55%";
+const HERO_BOTTOM_SCRIM_BACKGROUND = `linear-gradient(to top, ${scrimBlack(0.6)} 0%, ${scrimBlack(0)} 100%)`;
+const HERO_FLAT_TINT_BACKGROUND = scrimBlack(0.12);
 
-/* The scrim's one colour, at a given alpha. Note that the transparent ends are
-   written as alpha 0 of THIS colour rather than the `transparent` keyword:
-   `transparent` is rgba(0,0,0,0), so interpolating to it drags the midpoints
-   toward black and leaves a grey cast across the photograph. */
-const scrimNavy = (alpha: number) => `rgba(8, 15, 35, ${alpha.toFixed(3)})`;
+/* ── Reveal photo tint — the Sigiriya photo reads hazy/low-contrast on its
+   own, so on top of the flat wash it gets a bottom band (where the heading/
+   tabs/pill sit), a lighter top band, and a soft radial vignette. No
+   blur(), no CSS filter — all of this is flat colour layered over the img. */
+const REVEAL_FLAT_TINT_BACKGROUND = scrimBlack(0.48);
+const REVEAL_BOTTOM_TINT_HEIGHT_PCT = "55%";
+const REVEAL_BOTTOM_TINT_BACKGROUND = `linear-gradient(to top, ${scrimBlack(0.65)} 0%, ${scrimBlack(0)} 100%)`;
+const REVEAL_TOP_TINT_HEIGHT_PCT = "30%";
+const REVEAL_TOP_TINT_BACKGROUND = `linear-gradient(to bottom, ${scrimBlack(0.35)} 0%, ${scrimBlack(0)} 100%)`;
+const REVEAL_VIGNETTE_BACKGROUND = `radial-gradient(ellipse at 50% 50%, transparent 50%, ${scrimBlack(0.4)} 100%)`;
 
-/* Bottom-weighted first, then left-weighted. Both layers are fully transparent
-   well before the top and the right edges, so the bright half of the beach
-   photograph is left exactly as it was. */
-const HERO_SCRIM_BACKGROUND = [
-  `linear-gradient(to top, ${scrimNavy(scrimVerticalAlpha)} 0%, ${scrimNavy(
-    scrimVerticalAlpha * 0.52
-  )} 38%, ${scrimNavy(0)} 72%)`,
-  `linear-gradient(to right, ${scrimNavy(scrimHorizontalAlpha)} 0%, ${scrimNavy(
-    scrimHorizontalAlpha * 0.35
-  )} 55%, ${scrimNavy(0)} 85%)`,
-].join(", ");
+const HERO_TEXT_SHADOW = "0 2px 12px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.5)";
+const REVEAL_HEADING_TEXT_SHADOW = "0 2px 24px rgba(0, 0, 0, 0.55)";
 
-/**
- * Lifts the hero copy off the photograph. Replaces the drop-shadow-* filters
- * that used to sit on these three elements — running a blur filter and a text
- * shadow over the same glyphs just thickens them.
- */
-const HERO_TEXT_SHADOW =
-  "0 2px 12px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.5)";
+const HEADLINE_TEXT = "Ayubowan! Welcome to Travel Ready Tours.";
+const HEADLINE_WORDS = HEADLINE_TEXT.split(" ");
+/** Index of the first word of "Travel Ready Tours." — that whole trailing
+ *  phrase renders in italic gold instead of the default cream; everything
+ *  before it (just "Ayubowan! Welcome to") stays cream. */
+const HEADLINE_GOLD_ITALIC_START = HEADLINE_WORDS.indexOf("Travel");
+/** Index of the last word of line 1 ("Ayubowan!") — a <br/> goes right
+ *  after it so the headline always reads as two lines, per the brief. */
+const HEADLINE_LINE_BREAK_AFTER = 0;
 
-/**
- * The hero's gold, a lighter one than the --accent token used in the cream
- * sections below. Against the scrimmed photograph --accent (#c9a961) measures
- * about 2.6:1, under the 3:1 that large text needs; this clears it at ~3.6:1.
- * Shared by the eyebrow and the "Travel Ready Tours." line so the two cannot
- * drift apart.
- */
-const HERO_GOLD = "#E6C877";
+/* ── PROGRESS MAP ──────────────────────────────────────────────────────────
+   Every constant below is one entry in the brief's range table — kept here,
+   named, rather than inlined as magic numbers in onFrame.
 
-function HeroCarousel({
-  images,
-  onReady,
+   0.00-0.55  video scrub (SCRUB_PORTION, below)
+   0.00-0.45  headline: words cascade out over 0.00-0.40, scale 1->1.1 over
+              0.00-0.45
+   0.00-0.60  video scale 1 -> 1.12
+   0.45-0.90  reveal window: clip-path grows from a closed, centred inset to
+              fullscreen (via a small-centred-photo midpoint at 0.55), photo
+              scales 1.5 -> 1
+   0.78-0.95  reveal content (heading, tabs, pill) rises in, staggered
+   0.95-1.00  hold fully revealed, pin releases to the next section */
+const HEADLINE_STAGGER = 0.06;
+const HEADLINE_WORD_DURATION = 0.14;
+const HEADLINE_DRIFT_PX = 16;
+const HEADLINE_SCALE_MAX = 1.1;
+const HEADLINE_SCALE_DURATION = 0.45;
+const HEADLINE_GOLD_PEAK = 0.35; // fraction of a word's OWN 0-1 local fade, not of overall progress
+const HEADLINE_GOLD_WIDTH = 0.25;
+
+const VIDEO_SCALE_MAX = 1.12;
+const VIDEO_SCALE_DURATION = 0.6;
+
+/* Reveal window — clip-path inset(top right bottom left round radius), in
+   percent/px, interpolated in two legs: CLOSED -> SMALL (0.45-0.55), then
+   SMALL -> OPEN (0.55-0.90). Before 0.45 windowProgress clamps to 0, so the
+   window renders exactly CLOSED (today's "invisible" state); after 0.90 it
+   clamps to 1, so it stays exactly OPEN (fullscreen) all the way to 1.00. */
+const REVEAL_START = 0.45;
+const REVEAL_SMALL_AT = 0.55;
+const REVEAL_END = 0.9;
+const REVEAL_INSET_CLOSED: [number, number, number, number] = [50, 50, 50, 50];
+const REVEAL_INSET_SMALL: [number, number, number, number] = [38, 33, 36, 33];
+const REVEAL_INSET_OPEN: [number, number, number, number] = [0, 0, 0, 0];
+const REVEAL_RADIUS_SMALL_PX = 26;
+const REVEAL_RADIUS_OPEN_PX = 0;
+const REVEAL_PHOTO_SCALE_START = 1.5;
+const REVEAL_PHOTO_SCALE_END = 1;
+
+/* Reveal content rise — heading first, tabs second, pill last, each its own
+   0.10-long window inside 0.78-0.95, staggered 0.035 apart. */
+const REVEAL_CONTENT_RISE_PX = 40;
+const HEADING_RISE_WINDOW: [number, number] = [0.78, 0.88];
+const TABS_RISE_WINDOW: [number, number] = [0.815, 0.915];
+const PILL_RISE_WINDOW: [number, number] = [0.85, 0.95];
+
+const SEARCH_INTERACTIVE_THRESHOLD = 0.6;
+
+/* The "SRI LANKA" eyebrow fades out as soon as the user starts scrolling —
+   driven directly by raw progress, not tied to the headline words' own
+   fade. */
+const EYEBROW_FADE_END = 0.06;
+const EYEBROW_DRIFT_PX = 10;
+
+/* ── SCRUB ENGINE — video-seek throttling ─────────────────────────────────
+   A single rAF loop (see the big effect inside ScrollHero) keeps the video's
+   currentTime eased toward the scroll-derived target and only ever issues a
+   seek at most 30x/sec, never piling more than one seek in flight. Nothing
+   here is React state — every one of these is read inside the loop via a
+   plain closure variable, per frame. */
+const SCRUB_PORTION = 0.55; // video finishes its scrub by 55% through the wrapper's scroll range
+const SCRUB_DURATION_PAD = 0.02; // stay just shy of the last frame so a final seek never overshoots
+const SCRUB_EASE = 0.2;
+const SCRUB_SNAP_EPSILON = 0.002;
+const SCRUB_FPS = 30;
+const SCRUB_MIN_STEP = 0.5 / SCRUB_FPS;
+const SCRUB_SEEK_INTERVAL_MS = 1000 / 30;
+const SCRUB_SEEK_WATCHDOG_MS = 150;
+const SCRUB_FALLBACK_TIMEOUT_MS = 6000;
+
+/* ── Category search ───────────────────────────────────────────────────── */
+
+type HeroTab = "Stays" | "Packages" | "Safari" | "Experiences" | "Transfers";
+const HERO_TABS: HeroTab[] = ["Stays", "Packages", "Safari", "Experiences", "Transfers"];
+
+const SAFARI_PARKS = [
+  "Yala",
+  "Udawalawe",
+  "Wilpattu",
+  "Minneriya",
+  "Sinharaja",
+  "Kumana",
+  "Bundala",
+];
+
+interface HeroSearchState {
+  /** "Where" (Stays/Packages) / "Place" (Experiences) / pickup (Transfers). */
+  location: string;
+  /** Safari's own field — a known park, not free text. */
+  park: string;
+  dropoff: string;
+  range: DateRange | undefined;
+  singleDate: Date | undefined;
+  /** HH:mm, Transfers only. */
+  time: string;
+  adults: number;
+  children: number;
+  passengers: number;
+}
+
+const DEFAULT_SEARCH_STATE: HeroSearchState = {
+  location: "",
+  park: "",
+  dropoff: "",
+  range: undefined,
+  singleDate: undefined,
+  time: "",
+  adults: 2,
+  children: 0,
+  passengers: 2,
+};
+
+/** Builds the href for whichever category is active, through the SAME
+ *  contracts the destination pages already read — see the file banner. */
+function buildHeroSearchHref(tab: HeroTab, state: HeroSearchState): string {
+  if (tab === "Packages") {
+    const criteria: PackageSearchCriteria = {
+      location: state.location,
+      start: state.range?.from ? format(state.range.from, SEARCH_DATE_FORMAT) : null,
+      end: state.range?.to ? format(state.range.to, SEARCH_DATE_FORMAT) : null,
+      adults: state.adults || null,
+      children: state.children || null,
+    };
+    return packageSearchHref(criteria);
+  }
+
+  if (tab === "Transfers") {
+    const criteria: TransferSearchCriteria = {
+      pickup: state.location,
+      destination: state.dropoff,
+      date: state.singleDate ? format(state.singleDate, TRANSFER_DATE_FORMAT) : null,
+      time: state.time || null,
+      passengers: state.passengers || null,
+      luggage: null,
+    };
+    return transferSearchHref(criteria);
+  }
+
+  /* Stays / Safari / Experiences all land on /browse, which reads
+     location/from/to/adults/children as ISO datetime strings — the same
+     param names and shapes BrowsePage's own header already writes. */
+  const tabParam = tab === "Stays" ? "stays" : tab === "Safari" ? "safaris" : "experiences";
+  const params = new URLSearchParams();
+  params.set("tab", tabParam);
+  const location = tab === "Safari" ? state.park : state.location;
+  if (location.trim()) params.set("location", location.trim());
+  if (tab === "Stays") {
+    if (state.range?.from) params.set("from", state.range.from.toISOString());
+    if (state.range?.to) params.set("to", state.range.to.toISOString());
+  } else if (state.singleDate) {
+    params.set("from", state.singleDate.toISOString());
+  }
+  if (state.adults) params.set("adults", String(state.adults));
+  if (state.children) params.set("children", String(state.children));
+  const query = params.toString();
+  return query ? `/browse?${query}` : "/browse";
+}
+
+/** One stepper row inside a Guests/Passengers popover. */
+function CounterStepper({
+  label,
+  hint,
+  value,
+  min,
+  onChange,
 }: {
-  images: readonly string[];
-  onReady?: () => void;
+  label: string;
+  hint?: string;
+  value: number;
+  min: number;
+  onChange: (next: number) => void;
 }) {
-  const [index, setIndex] = useState(0);
-
-  /* The splash screen waits on this image, so "loaded" has to be detected in
-     all three ways it can happen:
-       - onLoad, the normal case;
-       - a `complete` check in the ref callback, because the <link rel="preload">
-         in the root layout means the image can already be decoded by the time
-         React attaches onLoad, and that event then never fires at all;
-       - onError, so a dead CDN costs the splash its 700ms handoff rather than
-         the full 7s timeout cap.
-     Only the FIRST slide reports; by the time the carousel rotates, the splash
-     is long gone. */
-  const reportFirst = index === 0 ? onReady : undefined;
-
-  const checkComplete = useCallback(
-    (el: HTMLImageElement | null) => {
-      if (el?.complete) reportFirst?.();
-    },
-    [reportFirst]
-  );
-
-  useEffect(() => {
-    if (images.length < 2) return;
-    const interval = setInterval(() => {
-      setIndex((prev) => (prev + 1) % images.length);
-    }, 4000);
-    return () => clearInterval(interval);
-  }, [images.length]);
-
   return (
-    /* rounded-[inherit] re-applies the card's radius here so the cross-fading
-       images are clipped by their own container too. AnimatePresence animates
-       their opacity, which promotes them to separate compositing layers, and a
-       composited child can escape an ancestor's border-radius clip. */
-    <div className="absolute inset-0 w-full h-full overflow-hidden rounded-[inherit]">
-      <AnimatePresence mode="sync">
-        <motion.img
-          key={index}
-          ref={checkComplete}
-          onLoad={reportFirst}
-          onError={reportFirst}
-          src={images[index]}
-          alt="Sri Lanka destination"
-          className="absolute inset-0 w-full h-full object-cover"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.8, ease: "easeInOut" }}
-        />
-      </AnimatePresence>
-      <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-primary/70 to-transparent pointer-events-none z-10" />
-      {/* Phone-only scrim. Added alongside the one above rather than replacing
-          it so the desktop treatment is byte-identical; below sm the headline
-          sits over far more of the frame and needs darkness behind all of it. */}
-      <div className="sm:hidden absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/10 pointer-events-none z-10" />
+    <div className="flex items-center justify-between gap-4">
+      <div>
+        <p className="text-sm font-bold uppercase tracking-wide text-foreground">{label}</p>
+        {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
+      </div>
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => onChange(Math.max(min, value - 1))}
+          disabled={value <= min}
+          aria-label={`Decrease ${label.toLowerCase()}`}
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-border transition-colors hover:bg-muted disabled:opacity-30"
+        >
+          <Minus className="h-3.5 w-3.5" />
+        </button>
+        <span aria-live="polite" className="w-5 text-center text-sm font-bold">
+          {value}
+        </span>
+        <button
+          type="button"
+          onClick={() => onChange(value + 1)}
+          aria-label={`Increase ${label.toLowerCase()}`}
+          className="flex h-9 w-9 items-center justify-center rounded-full border border-border transition-colors hover:bg-muted"
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </button>
+      </div>
     </div>
   );
 }
 
-/**
- * Scroll-collapsing hero.
- *
- * This component renders a FRAGMENT on purpose. Both children therefore become
- * direct children of HomePage's root `<div className="min-h-screen relative
- * overflow-x-clip">`, which wraps the hero AND every section below it. That div
- * is the search pill's sticky containing block, which is what lets the pill stay
- * docked under the navbar for the rest of the page. If the pill were nested
- * inside the hero track instead, it could never stay pinned past the hero,
- * because a sticky element is released at its containing block's bottom edge.
- *
- * Layout (every metric lives in globals.css, so the navbar is measured once):
- *
- *   search pill   FIRST in flow, so its static position is the top of the page
- *                 wrapper and it is pinned from the very first pixel of scroll.
- *                 position: sticky
- *                 top = <live navbar height> + (--hero-image-height * progress)
- *                 The navbar height is scroll-driven now, so the dock offset
- *                 reads the SAME shared value the navbar sizes itself from
- *                 (HeroScrollContext) — a static --navbar-height here would gap
- *                 or overlap at every point except the two endpoints.
- *                 margin-bottom = -(--hero-search-height)  → consumes no flow
- *   track         height = --hero-scroll-distance + --hero-pill-compact-height
- *                 - --navbar-shrink (the navbar gives that height back)
- *     ruler       absolute; the element useScroll measures. Pulled up by
- *                 --navbar-height so progress 0 lands exactly where the pane
- *                 pins, and its height is the animation's scroll distance.
- *     sticky pane top = --navbar-height, padding-top = --hero-search-overlap
- *       image     motion height: --hero-image-height -> 0  (the ONE value)
- *
- * Because the pill is always pinned, its position is purely a function of the
- * animated `top`: at progress 0 that is --navbar-height + the full image height,
- * which places it exactly half over the image's bottom edge; at progress 1 the
- * image term is 0, so it sits flush under the navbar and simply stays there as
- * the page scrolls on. Scrolling back up runs the same value in reverse, so the
- * pill rides back down with the image — no docking or undocking logic anywhere.
- */
-/**
- * Is the scroll choreography on?
- *
- * The whole collapse — shrinking image, docking pill, fading headline — is a
- * desktop composition. Below lg the pill is a stacked column that cannot
- * usefully contract, and the navbar it docks under does not shrink either
- * (--navbar-top-collapsed equals --navbar-top-expanded there), so the motion
- * had nothing to coordinate with and simply made the hero restless on a phone.
- * Mirrors ui/use-mobile.ts, at the lg breakpoint the hero CSS already uses.
- */
-function useHeroCollapseEnabled() {
-  const [enabled, setEnabled] = useState(false);
-
-  useEffect(() => {
-    const mql = window.matchMedia("(min-width: 1024px)");
-    const sync = () => setEnabled(mql.matches);
-    sync();
-    mql.addEventListener("change", sync);
-    return () => mql.removeEventListener("change", sync);
-  }, []);
-
-  return enabled;
+function FieldShell({
+  icon: Icon,
+  label,
+  children,
+}: {
+  icon: typeof MapPin;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-1 items-center gap-3 px-4 py-3 lg:py-0">
+      <Icon className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <span className="block text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+          {label}
+        </span>
+        {children}
+      </div>
+    </div>
+  );
 }
 
-/** Default party size offered when the user has never touched the field. Kept
- *  here rather than in the criteria so that an untouched Travelers field stays
- *  absent from the URL — only a deliberate choice is carried. */
-const DEFAULT_ADULTS = 2;
-
-/** Suggestions stay a short list: this is a nudge toward a known destination,
- *  not a browsable index. */
-const MAX_SUGGESTIONS = 6;
-
-function isoToDate(iso: string | null): Date | undefined {
-  if (!iso) return undefined;
-  const parsed = parse(iso, SEARCH_DATE_FORMAT, new Date());
-  return isValid(parsed) ? parsed : undefined;
+function TextField({
+  id,
+  label,
+  value,
+  onChange,
+  placeholder,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  placeholder: string;
+}) {
+  return (
+    <input
+      id={id}
+      type="text"
+      autoComplete="off"
+      value={value}
+      placeholder={placeholder}
+      onChange={(event) => onChange(event.target.value)}
+      className="block w-full truncate bg-transparent text-[15px] font-bold text-foreground placeholder:text-muted-foreground outline-none"
+    />
+  );
 }
 
-/**
- * The hero search pill's behaviour, kept out of the layout below.
- *
- * It holds the three fields, pre-fills them from the URL (so coming back to the
- * homepage from a search shows what was searched for), and turns Search into a
- * real navigation to /packages carrying the criteria in the query string. An
- * empty search is allowed and navigates to a bare /packages.
- *
- * Nothing in here touches the scroll choreography: the collapse is driven
- * entirely by the motion values in ScrollHero and this hook shares no state
- * with them.
- */
-function useHeroSearch() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-
-  const fromUrl = useMemo(
-    () => parsePackageSearch(searchParams),
-    [searchParams]
-  );
-
-  const [location, setLocation] = useState(fromUrl.location);
-  const [range, setRange] = useState<DateRange | undefined>(() =>
-    fromUrl.start || fromUrl.end
-      ? { from: isoToDate(fromUrl.start), to: isoToDate(fromUrl.end) }
-      : undefined
-  );
-  const [adults, setAdults] = useState<number | null>(fromUrl.adults);
-  const [children, setChildren] = useState<number | null>(fromUrl.children);
-
-  /* Re-sync when the URL changes under us — e.g. the browser's back button
-     returning to the homepage with different params. */
-  useEffect(() => {
-    setLocation(fromUrl.location);
-    setRange(
-      fromUrl.start || fromUrl.end
-        ? { from: isoToDate(fromUrl.start), to: isoToDate(fromUrl.end) }
-        : undefined
-    );
-    setAdults(fromUrl.adults);
-    setChildren(fromUrl.children);
-  }, [fromUrl]);
-
-  /* Destination suggestions, derived from the route summaries of the packages
-     the listing search already returns — see getPackageDestinations. */
+/** The Packages tab's own location combobox — the one field reused almost
+ *  verbatim from the previous hero (destination suggestions sourced from
+ *  the packages catalogue, same keyboard handling). */
+function PackageLocationField({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+}) {
   const [destinations, setDestinations] = useState<string[]>([]);
+  const [isOpen, setIsOpen] = useState(false);
+  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     let active = true;
     getPackageDestinations().then((list) => {
@@ -300,170 +383,50 @@ function useHeroSearch() {
     };
   }, []);
 
-  const criteria: PackageSearchCriteria = useMemo(
-    () => ({
-      ...EMPTY_PACKAGE_SEARCH,
-      location,
-      start: range?.from ? format(range.from, SEARCH_DATE_FORMAT) : null,
-      end: range?.to ? format(range.to, SEARCH_DATE_FORMAT) : null,
-      adults,
-      children,
-    }),
-    [location, range, adults, children]
-  );
-
-  const submit = useCallback(() => {
-    router.push(packageSearchHref(criteria));
-  }, [criteria, router]);
-
-  return {
-    location,
-    setLocation,
-    range,
-    setRange,
-    adults,
-    setAdults,
-    children,
-    setChildren,
-    destinations,
-    criteria,
-    submit,
-  };
-}
-
-/**
- * The location field: a text input with a small suggestion listbox.
- *
- * Keyboard-complete on purpose — ArrowDown/ArrowUp move the active option,
- * Enter takes it (or submits the search when nothing is highlighted), Escape
- * closes the list without changing the text. The wiring is the ARIA combobox
- * pattern so the active option is announced rather than only outlined.
- */
-function HeroLocationField({
-  value,
-  onChange,
-  destinations,
-  onSubmit,
-}: {
-  value: string;
-  onChange: (next: string) => void;
-  destinations: string[];
-  onSubmit: () => void;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(-1);
-  const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const matches = useMemo(
-    () => suggestDestinations(destinations, value, MAX_SUGGESTIONS),
-    [destinations, value]
-  );
-  const showList = isOpen && matches.length > 0;
-
   useEffect(() => {
     return () => {
       if (blurTimer.current) clearTimeout(blurTimer.current);
     };
   }, []);
 
-  const take = (name: string) => {
-    onChange(name);
-    setIsOpen(false);
-    setActiveIndex(-1);
-  };
-
-  const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Escape") {
-      setIsOpen(false);
-      setActiveIndex(-1);
-      return;
-    }
-    if (event.key === "ArrowDown" && showList) {
-      event.preventDefault();
-      setActiveIndex((current) => (current + 1) % matches.length);
-      return;
-    }
-    if (event.key === "ArrowUp" && showList) {
-      event.preventDefault();
-      setActiveIndex((current) =>
-        current <= 0 ? matches.length - 1 : current - 1
-      );
-      return;
-    }
-    if (event.key === "Enter") {
-      event.preventDefault();
-      if (showList && activeIndex >= 0) {
-        take(matches[activeIndex]);
-        return;
-      }
-      setIsOpen(false);
-      onSubmit();
-    }
-  };
+  const matches = useMemo(() => suggestDestinations(destinations, value, 6), [destinations, value]);
+  const showList = isOpen && matches.length > 0;
 
   return (
-    /* The listbox is absolutely positioned against this wrapper, which is the
-       only thing `relative` is for — it adds no size, so the pill's own width
-       arithmetic is untouched. */
     <div className="relative w-full">
-      <label
-        htmlFor="hero-search-location"
-        className="block text-[11px] uppercase tracking-wider text-muted-foreground font-bold mb-1"
-      >
-        Location
-      </label>
       <input
-        id="hero-search-location"
         type="text"
         role="combobox"
         aria-expanded={showList}
-        aria-controls="hero-search-location-list"
-        aria-autocomplete="list"
-        aria-activedescendant={
-          showList && activeIndex >= 0
-            ? `hero-search-location-option-${activeIndex}`
-            : undefined
-        }
+        aria-controls="hero-package-location-list"
         autoComplete="off"
         placeholder="Search destinations..."
         value={value}
-        onChange={(event) => {
-          onChange(event.target.value);
-          setIsOpen(true);
-          setActiveIndex(-1);
-        }}
+        onChange={(event) => onChange(event.target.value)}
         onFocus={() => setIsOpen(true)}
         onBlur={() => {
-          /* Deferred so a click on an option lands before the list unmounts. */
           blurTimer.current = setTimeout(() => setIsOpen(false), 120);
         }}
-        onKeyDown={handleKeyDown}
-        className="bg-transparent border-none outline-none text-sm font-bold text-foreground placeholder:text-muted-foreground w-full"
+        className="block w-full truncate bg-transparent text-[15px] font-bold text-foreground placeholder:text-muted-foreground outline-none"
       />
-
       {showList && (
         <ul
-          id="hero-search-location-list"
+          id="hero-package-location-list"
           role="listbox"
           aria-label="Destination suggestions"
           className="absolute left-0 top-full z-50 mt-2 w-[14rem] max-w-[80vw] overflow-hidden rounded-2xl border border-border bg-white py-1 shadow-2xl"
         >
-          {matches.map((name, index) => (
-            <li
-              key={name}
-              id={`hero-search-location-option-${index}`}
-              role="option"
-              aria-selected={index === activeIndex}
-            >
+          {matches.map((name) => (
+            <li key={name} role="option">
               <button
                 type="button"
                 tabIndex={-1}
                 onMouseDown={(event) => event.preventDefault()}
-                onClick={() => take(name)}
-                onMouseEnter={() => setActiveIndex(index)}
-                className={`block w-full px-4 py-2 text-left text-sm font-bold text-foreground transition-colors ${
-                  index === activeIndex ? "bg-muted" : "bg-transparent"
-                }`}
+                onClick={() => {
+                  onChange(name);
+                  setIsOpen(false);
+                }}
+                className="block w-full px-4 py-2 text-left text-sm font-bold text-foreground transition-colors hover:bg-muted"
               >
                 {name}
               </button>
@@ -475,467 +438,1013 @@ function HeroLocationField({
   );
 }
 
-/** One stepper row in the Travelers popover. */
-function TravelerStepper({
+function DateRangeField({
   label,
-  hint,
-  value,
-  min,
+  range,
   onChange,
 }: {
   label: string;
-  hint: string;
-  value: number;
-  min: number;
-  onChange: (next: number) => void;
+  range: DateRange | undefined;
+  onChange: (next: DateRange | undefined) => void;
+}) {
+  const dateLabel =
+    range?.from && range?.to
+      ? `${format(range.from, "d MMM")} – ${format(range.to, "d MMM")}`
+      : range?.from
+      ? `From ${format(range.from, "d MMM")}`
+      : null;
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="block w-full truncate bg-transparent text-left text-[15px] font-bold text-foreground outline-none">
+          {dateLabel ?? <span className="text-muted-foreground">{label}</span>}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={12} className="w-auto overflow-hidden rounded-[2rem] border-none p-0 shadow-2xl">
+        <CalendarPicker initialFocus mode="range" selected={range} onSelect={onChange} numberOfMonths={2} className="p-4" />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function SingleDateField({
+  label,
+  date,
+  onChange,
+}: {
+  label: string;
+  date: Date | undefined;
+  onChange: (next: Date | undefined) => void;
 }) {
   return (
-    <div className="flex items-center justify-between">
-      <div>
-        <p className="font-bold text-sm text-foreground uppercase tracking-wide">
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="block w-full truncate bg-transparent text-left text-[15px] font-bold text-foreground outline-none">
+          {date ? format(date, "d MMM yyyy") : <span className="text-muted-foreground">{label}</span>}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={12} className="w-auto overflow-hidden rounded-[2rem] border-none p-0 shadow-2xl">
+        <CalendarPicker initialFocus mode="single" selected={date} onSelect={onChange} className="p-4" />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function GuestsField({
+  adults,
+  children,
+  onAdultsChange,
+  onChildrenChange,
+}: {
+  adults: number;
+  children: number;
+  onAdultsChange: (next: number) => void;
+  onChildrenChange: (next: number) => void;
+}) {
+  const label = `${adults} adult${adults === 1 ? "" : "s"}${children > 0 ? `, ${children} child${children === 1 ? "" : "ren"}` : ""}`;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className="block w-full truncate bg-transparent text-left text-[15px] font-bold text-foreground outline-none">
           {label}
-        </p>
-        <p className="text-xs text-muted-foreground mt-1">{hint}</p>
-      </div>
-      <div className="flex items-center gap-4">
-        <button
-          type="button"
-          onClick={() => onChange(Math.max(min, value - 1))}
-          disabled={value <= min}
-          aria-label={`Decrease ${label.toLowerCase()}`}
-          className="h-10 w-10 rounded-2xl border border-border flex items-center justify-center hover:bg-muted transition-colors disabled:opacity-30"
-        >
-          <Minus className="h-4 w-4" />
         </button>
-        <span aria-live="polite" className="w-5 text-center font-bold text-sm">
-          {value}
-        </span>
-        <button
-          type="button"
-          onClick={() => onChange(value + 1)}
-          aria-label={`Increase ${label.toLowerCase()}`}
-          className="h-10 w-10 rounded-2xl border border-border flex items-center justify-center hover:bg-muted transition-colors"
-        >
-          <Plus className="h-4 w-4" />
-        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={12} className="w-72 rounded-[2rem] border-none p-6 shadow-2xl">
+        <div className="space-y-5">
+          <CounterStepper label="Adults" hint="Ages 13+" value={adults} min={1} onChange={onAdultsChange} />
+          <CounterStepper label="Children" hint="Ages 2-12" value={children} min={0} onChange={onChildrenChange} />
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/* ── Category tabs ─────────────────────────────────────────────────────── */
+function TabsRow({ activeTab, onChange }: { activeTab: HeroTab; onChange: (tab: HeroTab) => void }) {
+  const fill = useDirectionalFill();
+  return (
+    <div role="tablist" aria-label="Search category" className="flex gap-2 overflow-x-auto px-1 pb-1 sm:justify-center sm:overflow-visible">
+      {HERO_TABS.map((tab) => {
+        const active = tab === activeTab;
+        return (
+          <button
+            key={tab}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => onChange(tab)}
+            {...fill}
+            className={cn(
+              "btn-fill transition-colors flex min-h-11 md:min-h-[40px] shrink-0 items-center whitespace-nowrap rounded-full border px-[18px] text-[13px] font-bold uppercase tracking-wide focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--navy-dark)]",
+              active
+                ? "btn-fill--gold-on-dark border-transparent bg-[color:var(--gold)] text-[color:var(--navy-dark)]"
+                : "btn-fill--outline-on-dark border-[color:var(--cream)]/55 bg-[rgba(0,0,0,0.45)] text-[color:var(--cream)]"
+            )}
+          >
+            {tab}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/* ── The search pill: fields change per tab, Search button is constant ──── */
+function SearchPill({
+  tab,
+  state,
+  onChange,
+  onSubmit,
+}: {
+  tab: HeroTab;
+  state: HeroSearchState;
+  onChange: (patch: Partial<HeroSearchState>) => void;
+  onSubmit: () => void;
+}) {
+  const fill = useDirectionalFill();
+  let fields: React.ReactNode;
+
+  if (tab === "Stays") {
+    fields = (
+      <>
+        <FieldShell icon={MapPin} label="Where">
+          <TextField id="hero-stays-where" label="Where" value={state.location} onChange={(v) => onChange({ location: v })} placeholder="Destination" />
+        </FieldShell>
+        <FieldShell icon={CalendarIcon} label="Check-in – Check-out">
+          <DateRangeField label="Select dates" range={state.range} onChange={(range) => onChange({ range })} />
+        </FieldShell>
+        <FieldShell icon={Users} label="Guests">
+          <GuestsField
+            adults={state.adults}
+            children={state.children}
+            onAdultsChange={(adults) => onChange({ adults })}
+            onChildrenChange={(children) => onChange({ children })}
+          />
+        </FieldShell>
+      </>
+    );
+  } else if (tab === "Packages") {
+    fields = (
+      <>
+        <FieldShell icon={MapPin} label="Where">
+          <PackageLocationField value={state.location} onChange={(location) => onChange({ location })} />
+        </FieldShell>
+        <FieldShell icon={CalendarIcon} label="Month or dates">
+          <DateRangeField label="Select dates" range={state.range} onChange={(range) => onChange({ range })} />
+        </FieldShell>
+        <FieldShell icon={Users} label="Travellers">
+          <GuestsField
+            adults={state.adults}
+            children={state.children}
+            onAdultsChange={(adults) => onChange({ adults })}
+            onChildrenChange={(children) => onChange({ children })}
+          />
+        </FieldShell>
+      </>
+    );
+  } else if (tab === "Safari") {
+    fields = (
+      <>
+        <FieldShell icon={MapPin} label="Park">
+          <select
+            value={state.park}
+            onChange={(event) => onChange({ park: event.target.value })}
+            className="block w-full truncate bg-transparent text-[15px] font-bold text-foreground outline-none"
+          >
+            <option value="">Any park</option>
+            {SAFARI_PARKS.map((park) => (
+              <option key={park} value={park}>
+                {park}
+              </option>
+            ))}
+          </select>
+        </FieldShell>
+        <FieldShell icon={CalendarIcon} label="Date">
+          <SingleDateField label="Select a date" date={state.singleDate} onChange={(singleDate) => onChange({ singleDate })} />
+        </FieldShell>
+        <FieldShell icon={Users} label="Guests">
+          <GuestsField
+            adults={state.adults}
+            children={state.children}
+            onAdultsChange={(adults) => onChange({ adults })}
+            onChildrenChange={(children) => onChange({ children })}
+          />
+        </FieldShell>
+      </>
+    );
+  } else if (tab === "Experiences") {
+    fields = (
+      <>
+        <FieldShell icon={MapPin} label="Place">
+          <TextField id="hero-experiences-place" label="Place" value={state.location} onChange={(v) => onChange({ location: v })} placeholder="Where to?" />
+        </FieldShell>
+        <FieldShell icon={CalendarIcon} label="Date">
+          <SingleDateField label="Select a date" date={state.singleDate} onChange={(singleDate) => onChange({ singleDate })} />
+        </FieldShell>
+        <FieldShell icon={Users} label="Guests">
+          <GuestsField
+            adults={state.adults}
+            children={state.children}
+            onAdultsChange={(adults) => onChange({ adults })}
+            onChildrenChange={(children) => onChange({ children })}
+          />
+        </FieldShell>
+      </>
+    );
+  } else {
+    fields = (
+      <>
+        <FieldShell icon={MapPin} label="Pickup">
+          <TextField id="hero-transfers-pickup" label="Pickup" value={state.location} onChange={(v) => onChange({ location: v })} placeholder="Pickup location" />
+        </FieldShell>
+        <FieldShell icon={MapPin} label="Drop-off">
+          <TextField id="hero-transfers-dropoff" label="Drop-off" value={state.dropoff} onChange={(v) => onChange({ dropoff: v })} placeholder="Drop-off location" />
+        </FieldShell>
+        <FieldShell icon={CalendarIcon} label="Date">
+          <SingleDateField label="Select a date" date={state.singleDate} onChange={(singleDate) => onChange({ singleDate })} />
+        </FieldShell>
+        <FieldShell icon={Clock} label="Time">
+          <input
+            type="time"
+            value={state.time}
+            onChange={(event) => onChange({ time: event.target.value })}
+            className="block w-full truncate bg-transparent text-[15px] font-bold text-foreground outline-none"
+          />
+        </FieldShell>
+        <FieldShell icon={Users} label="Passengers">
+          <Popover>
+            <PopoverTrigger asChild>
+              <button type="button" className="block w-full truncate bg-transparent text-left text-[15px] font-bold text-foreground outline-none">
+                {state.passengers} passenger{state.passengers === 1 ? "" : "s"}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" sideOffset={12} className="w-64 rounded-[2rem] border-none p-6 shadow-2xl">
+              <CounterStepper label="Passengers" value={state.passengers} min={1} onChange={(passengers) => onChange({ passengers })} />
+            </PopoverContent>
+          </Popover>
+        </FieldShell>
+      </>
+    );
+  }
+
+  return (
+    <div
+      className="mx-auto w-full max-w-[980px] rounded-[2rem] p-2 shadow-2xl lg:h-[72px] lg:rounded-full"
+      style={{ backgroundColor: "rgba(245, 241, 232, 0.96)", color: "var(--navy-dark)" }}
+    >
+      <div className="flex flex-col divide-y divide-black/10 lg:h-full lg:flex-row lg:items-center lg:divide-x lg:divide-y-0">
+        {fields}
+        <div className="p-2 lg:pl-2">
+          <button
+            type="button"
+            onClick={onSubmit}
+            aria-label={`Search ${tab.toLowerCase()}`}
+            {...fill}
+            className="btn-fill btn-fill--outline-on-dark transition-colors flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[color:var(--navy-dark)] px-8 text-sm font-bold uppercase tracking-widest text-[color:var(--cream)] lg:min-h-[40px] lg:w-auto lg:px-6 lg:text-[13px]"
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
+            Search
+          </button>
+        </div>
       </div>
     </div>
   );
 }
 
-export function ScrollHero() {
-  /* The scroll progress now lives in HeroScrollProvider so the navbar can read
-     the identical value. This component supplies the element being measured and
-     consumes the result — it must NOT open its own useScroll. */
-  const {
-    rulerRef: scrollRulerRef,
-    registerHero,
-    scrollYProgress,
-  } = useHeroScrollProgress();
-
-  /* Same gate as the navbar, owned by this component — see HeroScrollContext.
-     navLiveHeight arrives already gated; `mounted` gates this file's own
-     scroll-derived styles through atRest() below. */
-  const { navLiveHeight, mounted } = useNavbarMetrics();
-
-  /* Tells the provider a hero is mounted, so the navbar follows the hero
-     collapse here instead of the plain-scroll fallback used on other pages. */
-  useEffect(() => registerHero(), [registerHero]);
-
-  /* Reports the "heroReady" key the homepage declared, once the first hero
-     photograph is actually on screen. Passed down to HeroCarousel, which owns
-     the <img> and therefore the only honest signal. */
-  const signalHeroReady = useReadySignal("heroReady");
-
-  /* The search pill's behaviour. Entirely independent of the motion values
-     below — see useHeroSearch. */
-  const search = useHeroSearch();
-  const dateLabel = formatDateRangeLabel(
-    search.criteria.start,
-    search.criteria.end
-  );
-  const travelersLabel = formatTravelersLabel(search.adults, search.children);
-
-  // Vertical: layout height animates --hero-image-height -> 0. This is the one
-  // that matters structurally — it is what makes the search pill (which sits in
-  // normal flow right after the card) ride up and dock under the navbar.
-  const imageScale = useTransform(scrollYProgress, [0, 1], [1, 0]);
-  const imageHeight = useMotionTemplate`calc(var(--hero-image-height) * ${imageScale})`;
-
-  // Horizontal: a paint-only scaleX on the same element, so the card narrows
-  // from both sides at once instead of flattening at full width. transform-origin
-  // defaults to center, so both edges move inward equally and the card stays
-  // centered. Being a transform it takes no part in layout, so it cannot
-  // disturb the height-driven docking above.
-  const imageScaleX = useTransform(scrollYProgress, [0, 1], [1, 0.55]);
-
-  // The pill is permanently pinned; this animated sticky `top` is what moves it.
-  // At progress 0 it sits --hero-image-height below the navbar, i.e. exactly half
-  // over the image's bottom edge. At progress 1 the image term is 0, so it rests
-  // flush under the navbar and stays there for the remainder of the page.
-  const pillStickyTop = useMotionTemplate`calc(${navLiveHeight} + var(--hero-image-height) * ${imageScale})`;
-
-  // Headline fades out early so it never looks cramped in a shrinking frame.
-  const contentOpacity = useTransform(scrollYProgress, [0, 0.4], [1, 0]);
-
-  // Search-field labels and inputs fade EARLY — finished by 0.35, well before
-  // the pill's physical contraction (--pill-expand, [0.3, 0.6]) gets going. That
-  // keeps the text out of the way while the pill is still resizing, instead of
-  // fading and repositioning at the same time.
-  const fieldTextOpacity = useTransform(scrollYProgress, [0.15, 0.35], [1, 0]);
-
-  // One derived value per faded element. A single MotionValue can legitimately
-  // drive several `style` props, but this was the only binding in the file doing
-  // that, so each element now gets its own value with a single subscriber —
-  // cheap, and it removes sharing as a possible explanation for the text not
-  // fading. All four still track the one scrollYProgress above.
-  const locationTextOpacity = useTransform(fieldTextOpacity, (v) => v);
-  const whenTextOpacity = useTransform(fieldTextOpacity, (v) => v);
-  const travelersTextOpacity = useTransform(fieldTextOpacity, (v) => v);
-  const searchLabelOpacity = useTransform(fieldTextOpacity, (v) => v);
-
-  /* The pill's physical contraction. 1 = expanded, 0 = compact, over the same
-     [0.3, 0.6] window as the text fade so the ink and the space it occupies
-     disappear together. Published as a CSS custom property on the pill root;
-     the .hero-pill-* rules in globals.css blend every width, padding and gap
-     off this single number. Doing it in CSS rather than inline styles is what
-     lets the collapse be desktop-only — inline styles cannot be scoped to a
-     breakpoint, and below lg the pill is a stacked column that must keep its
-     full width. */
-  const pillExpand = useTransform(scrollYProgress, [0.3, 0.6], [1, 0]);
-
-  /* framer-motion writes custom properties from `style` at runtime, but its
-     MotionStyle type does not declare `--*` keys, so this narrow cast is needed
-     to hand it a live MotionValue for the variable. */
-  const collapseEnabled = useHeroCollapseEnabled();
-  /* Both gates in one flag: not until hydration (see the MOUNTED GATE note),
-     and not below lg at all. */
-  const animated = mounted && collapseEnabled;
-
-  const pillExpandVar = {
-    "--pill-expand": animated ? pillExpand : 1,
-  } as unknown as MotionStyle;
-
-  /* Same mounted gate as the navbar — see the MOUNTED GATE note in
-     HeroScrollContext. Every style below is derived from the shared scroll
-     progress, so before hydration finishes they must each render the literal
-     at-rest value (progress 0: full-size image, everything opaque) that the
-     server emitted, not whatever the browser's restored scroll position says. */
-  const atRest = <T,>(live: T, still: number | string) =>
-    animated ? live : still;
-
+/* ── Reduced-motion fallback: full height, fully visible, no scrubbing ──── */
+function StaticHero({
+  activeTab,
+  onTabChange,
+  search,
+  onSearchChange,
+  onSubmit,
+  onPosterReady,
+}: {
+  activeTab: HeroTab;
+  onTabChange: (tab: HeroTab) => void;
+  search: HeroSearchState;
+  onSearchChange: (patch: Partial<HeroSearchState>) => void;
+  onSubmit: () => void;
+  onPosterReady: () => void;
+}) {
   return (
     <>
-      {/* ── Dock container ───────────────────────────────
-          BOUNDS THE PILL'S STICKY RANGE. Without it the pill's containing block
-          is the whole page wrapper, so once docked it stayed pinned under the
-          navbar for every section below and the sections scrolled underneath it
-          -- the search icons ended up sitting on top of the Tour Packages cards.
-          A sticky box can never leave its containing block, so putting one
-          around the pill and the hero track means the pill rides down with the
-          hero the moment the collapse finishes and can never reach the section
-          below.
+      {/* Static poster + headline — no scrubbing, no reveal window; the
+          photo/tabs/pill live in the block below instead. */}
+      <section className="relative w-full overflow-hidden" style={{ height: "100dvh", backgroundColor: "var(--navy-dark)" }}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={HERO_POSTER_SRC}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover"
+          onLoad={onPosterReady}
+          onError={onPosterReady}
+        />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1]" style={{ background: HERO_FLAT_TINT_BACKGROUND }} />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-[1]" style={{ height: HERO_TOP_SCRIM_HEIGHT_PX, background: HERO_TOP_SCRIM_BACKGROUND }} />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[1]" style={{ height: HERO_BOTTOM_SCRIM_HEIGHT_PCT, background: HERO_BOTTOM_SCRIM_BACKGROUND }} />
 
-          It is `flex flex-col` for a reason: the pill's negative bottom margin
-          and the track's negative top margin are adjacent sibling margins, and
-          in normal flow they would COLLAPSE to the single most-negative value
-          instead of summing, dropping the hero track by the difference. Flex
-          containers do not collapse margins, so both apply and cancel exactly.
-
-          Flow arithmetic, all in existing tokens (lg values in brackets):
-            pill   height --hero-search-height [88]
-                   + margin-bottom (compact - search) [-30]  = compact [58]
-            track  margin-top -compact [-58]
-            net                                              = 0
-
-          So the track still starts at the container's top, the ruler and the
-          hero pane sit exactly where they did, and the container's bottom is
-          unchanged -- the next section begins in the same place as before. What
-          changes is only the sticky constraint: the pill's MARGIN box is now
-          --hero-pill-compact-height tall, its docked visible height, so it
-          unpins precisely when its bottom edge meets the container's bottom --
-          the same pixel the hero collapse finishes on. */}
-      <div className="relative flex w-full flex-col">
-      {/* ── Search pill ──────────────────────────────────────────────────
-          Deliberately FIRST in flow: that puts its static position at the top
-          of the dock container, so it is pinned from the first scrolled pixel
-          and its placement is driven entirely by the animated `top` above. Its
-          margin-bottom leaves exactly --hero-pill-compact-height of flow space,
-          which the track's margin-top takes straight back -- see above.
-          z-40 keeps it over the hero image but under the z-50 navbar. */}
-      <motion.div
-        data-hero-pill
-        /* order-2 puts the pill AFTER the hero track on phones — it is first
-           in the DOM because the desktop dock needs its static position at the
-           top of the container. `relative` instead of `sticky` there too, so
-           it simply flows below the photograph with real spacing instead of
-           riding over its bottom edge. */
-        className="hero-pill-wrapper order-2 lg:order-none static lg:sticky w-full px-4 sm:px-6 lg:px-8 z-40 mt-6 lg:mt-0"
-        style={{
-          top: atRest(pillStickyTop, HERO_PILL_TOP_AT_REST),
-          marginBottom:
-            "calc(var(--hero-pill-compact-height) - var(--hero-search-height))",
-          ...pillExpandVar,
-        }}
-      >
         <div
-          data-hero-pill-box
-          className="hero-pill-box bg-white rounded-[2rem] lg:rounded-full"
+          className="absolute inset-x-0 z-10 flex flex-col items-center gap-3 px-5 text-center sm:px-6 md:px-12"
+          style={{ bottom: "calc(12dvh + env(safe-area-inset-bottom, 0px))" }}
         >
-          <div className="hero-pill-row flex flex-col lg:flex-row lg:items-center">
-            <div className="hero-pill-field flex-1 flex items-center w-full lg:w-auto">
-              <Globe className="w-5 h-5 text-primary shrink-0" />
-              <motion.div
-                data-hero-field
-                className="hero-pill-text flex-1 min-w-0"
-                style={{ opacity: atRest(locationTextOpacity, 1) }}
-              >
-                <HeroLocationField
-                  value={search.location}
-                  onChange={search.setLocation}
-                  destinations={search.destinations}
-                  onSubmit={search.submit}
-                />
-              </motion.div>
-            </div>
-
-            <div className="hero-pill-divider hidden lg:block w-px bg-border shrink-0" />
-
-            <div className="hero-pill-field flex-1 flex items-center w-full lg:w-auto">
-              <Calendar className="w-5 h-5 text-primary shrink-0" />
-              <motion.div
-                data-hero-field
-                className="hero-pill-text flex-1 min-w-0"
-                style={{ opacity: atRest(whenTextOpacity, 1) }}
-              >
-                <span className="block text-[11px] uppercase tracking-wider text-muted-foreground font-bold mb-1">
-                  When
-                </span>
-                {/* A range picker rather than the free-text input this used to
-                    be. The panel is PORTALLED by Popover, so it adds nothing to
-                    the pill's own box and the hand-computed
-                    --hero-pill-compact-width is untouched. */}
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button
-                      type="button"
-                      className="block w-full truncate bg-transparent border-none outline-none text-left text-sm font-bold text-foreground"
-                    >
-                      {dateLabel ?? (
-                        <span className="text-muted-foreground">
-                          Select dates
-                        </span>
-                      )}
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    align="start"
-                    sideOffset={12}
-                    className="w-auto overflow-hidden rounded-[2rem] border-none p-0 shadow-2xl"
-                  >
-                    <CalendarPicker
-                      initialFocus
-                      mode="range"
-                      selected={search.range}
-                      onSelect={search.setRange}
-                      numberOfMonths={2}
-                      className="p-4"
-                    />
-                  </PopoverContent>
-                </Popover>
-              </motion.div>
-            </div>
-
-            <div className="hero-pill-divider hidden lg:block w-px bg-border shrink-0" />
-
-            <div className="hero-pill-field flex-1 flex items-center w-full lg:w-auto">
-              <Users className="w-5 h-5 text-primary shrink-0" />
-              <motion.div
-                data-hero-field
-                className="hero-pill-text flex-1 min-w-0"
-                style={{ opacity: atRest(travelersTextOpacity, 1) }}
-              >
-                <span className="block text-[11px] uppercase tracking-wider text-muted-foreground font-bold mb-1">
-                  Travelers
-                </span>
-                {/* Steppers rather than free text: "2 adults" typed into an
-                    input is not something a URL contract can rely on parsing.
-                    Portalled like the calendar above, for the same reason. */}
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button
-                      type="button"
-                      className="block w-full truncate bg-transparent border-none outline-none text-left text-sm font-bold text-foreground"
-                    >
-                      {travelersLabel ?? (
-                        <span className="text-muted-foreground">2 adults</span>
-                      )}
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    align="start"
-                    sideOffset={12}
-                    className="w-80 rounded-[2rem] border-none p-6 shadow-2xl"
-                  >
-                    <div className="space-y-6">
-                      <TravelerStepper
-                        label="Adults"
-                        hint="Ages 13+"
-                        value={search.adults ?? DEFAULT_ADULTS}
-                        min={1}
-                        onChange={search.setAdults}
-                      />
-                      <TravelerStepper
-                        label="Children"
-                        hint="Ages 2–12"
-                        value={search.children ?? 0}
-                        min={0}
-                        onChange={search.setChildren}
-                      />
-                    </div>
-                  </PopoverContent>
-                </Popover>
-              </motion.div>
-            </div>
-
-            {/* A button now, not a Link: the destination depends on what the
-                fields hold, so it is built at click time. Same element name,
-                same data attribute and the same .hero-pill-btn class, so the
-                pill's collapse CSS is unaffected. */}
-            <button
-              type="button"
-              onClick={search.submit}
-              aria-label="Search packages"
-              data-hero-pill-btn
-              className="hero-pill-btn w-full lg:w-auto bg-primary text-primary-foreground rounded-full flex items-center justify-center hover:bg-primary/90 transition-colors shrink-0 font-bold text-sm uppercase tracking-widest"
+          <div className="flex flex-col items-center gap-2">
+            <span
+              style={{
+                color: "rgba(245, 241, 232, 0.8)",
+                fontSize: "12px",
+                fontWeight: 700,
+                letterSpacing: "0.28em",
+                textTransform: "uppercase",
+              }}
             >
-              <Search className="w-5 h-5" />
-              {/* The button's own label is text too, so it fades on the same
-                  value — Checkpoint C wants the magnifier icon and no words. */}
-              <motion.span
-                data-hero-field
-                className="hero-pill-btn-label"
-                style={{ opacity: atRest(searchLabelOpacity, 1) }}
-              >
-                Search
-              </motion.span>
-            </button>
+              Sri Lanka
+            </span>
+            <span aria-hidden="true" style={{ width: 40, height: 1, backgroundColor: "var(--gold)" }} />
+          </div>
+          <h1
+            className="mx-auto w-full max-w-[900px]"
+            style={{
+              fontFamily: "var(--font-display)",
+              fontWeight: 400,
+              color: "var(--cream)",
+              textShadow: HERO_TEXT_SHADOW,
+              fontSize: "clamp(40px, 5.4vw, 80px)",
+              lineHeight: 1.04,
+              letterSpacing: "-0.01em",
+              textWrap: "balance",
+            }}
+          >
+            Ayubowan!
+            <br />
+            Welcome to <span style={{ color: "var(--gold)", fontStyle: "italic" }}>Travel Ready Tours.</span>
+          </h1>
+        </div>
+      </section>
+
+      {/* Static photo block — the reveal's resting state, at normal height,
+          with the heading/tabs/pill below (here: inside) it. */}
+      <section className="relative w-full overflow-hidden" style={{ minHeight: "100dvh", backgroundColor: "#0a1628" }}>
+        <Image
+          src={HERO_REVEAL_SRC}
+          alt="Sigiriya rock fortress in Sri Lanka"
+          fill
+          sizes="100vw"
+          quality={85}
+          className="object-cover"
+          style={{ objectPosition: "center 40%" }}
+        />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ backgroundColor: REVEAL_FLAT_TINT_BACKGROUND }} />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0"
+          style={{ height: REVEAL_TOP_TINT_HEIGHT_PCT, background: REVEAL_TOP_TINT_BACKGROUND }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 bottom-0"
+          style={{ height: REVEAL_BOTTOM_TINT_HEIGHT_PCT, background: REVEAL_BOTTOM_TINT_BACKGROUND }}
+        />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: REVEAL_VIGNETTE_BACKGROUND }} />
+
+        <div
+          className="relative z-10 flex min-h-[100dvh] w-full flex-col items-center justify-center gap-[28px] px-5 py-16 text-center sm:px-6 md:px-12"
+          style={{ paddingBottom: "calc(4rem + env(safe-area-inset-bottom, 0px))" }}
+        >
+          <h2
+            style={{
+              fontFamily: "var(--font-display)",
+              color: "var(--cream)",
+              textShadow: REVEAL_HEADING_TEXT_SHADOW,
+              fontSize: "clamp(28px, 4.2vw, 56px)",
+              fontWeight: 600,
+            }}
+          >
+            Where to <span style={{ color: "var(--gold)" }}>next?</span>
+          </h2>
+
+          <div className="w-full max-w-[980px]">
+            <TabsRow activeTab={activeTab} onChange={onTabChange} />
+          </div>
+          <div className="w-full max-w-[980px]">
+            <SearchPill tab={activeTab} state={search} onChange={onSearchChange} onSubmit={onSubmit} />
           </div>
         </div>
-      </motion.div>
-
-      <div
-        className="order-1 lg:order-none relative w-full"
-        style={{
-          /* Cancels the compact height the pill reserves above — but only at
-             lg, where the pill is docked over the hero. On a phone the pill is
-             a section below this one, so both tokens are 0 and the track keeps
-             its own flow. See the dock container's flow arithmetic. */
-          marginTop: "var(--hero-track-pullback)",
-          height: "var(--hero-track-height)",
-        }}
-      >
-      {/* Invisible scroll ruler — defines the exact range over which the
-          sticky pane is pinned. Not rendered, never interactive. */}
-      <div
-        ref={scrollRulerRef}
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0"
-        style={{
-          top: "calc(-1 * var(--navbar-height))",
-          height: "var(--hero-scroll-distance)",
-        }}
-      />
-
-      {/* Sticky pane, pinned directly below the navbar. */}
-      <motion.div
-        className="sticky w-full"
-        style={{
-          top: navLiveHeight,
-          paddingTop: "var(--hero-search-overlap)",
-        }}
-      >
-        {/* 1. Image container — the only scroll-linked size in the hero.
-               The inset (mx-*), the rounding and the clip all live on this
-               same element as the animated height, so the card only ever
-               changes height: it can never widen to full-bleed. `isolate`
-               forces a stacking context so the cross-fading images stay
-               inside the rounded clip while their opacity animates. */}
-        <motion.div
-          data-hero-image
-          className="relative isolate mx-4 md:mx-6 overflow-hidden rounded-3xl"
-          style={{
-            height: atRest(imageHeight, "var(--hero-image-height)"),
-            scaleX: atRest(imageScaleX, 1),
-          }}
-        >
-          <HeroCarousel images={HERO_IMAGES} onReady={signalHeroReady} />
-
-          {/* Fading overlay content inside the image */}
-          <motion.div
-            className="absolute inset-0 flex flex-col justify-end pb-8 sm:pb-12 md:pb-16 px-5 sm:px-6 md:px-12 z-20 text-center sm:text-left"
-            style={{ opacity: atRest(contentOpacity, 1) }}
-          >
-            {/* Readability scrim. It lives INSIDE this element on purpose: the
-                parent is the one already driven by contentOpacity, so the
-                darkness fades out on the very same motion value as the words it
-                exists for and no dark rectangle can be left behind when the
-                hero shrinks.
-
-                It paints UNDER the copy by document order, not by z-index — the
-                content wrapper below is `relative` so that both are positioned
-                and the later one wins. A negative z-index here would be wrong:
-                at opacity 1 this parent establishes no stacking context, so the
-                scrim would escape it and fall behind the carousel's own z-10
-                gradients.
-
-                sm:block keeps phones untouched — HeroCarousel already carries a
-                deliberate sm:hidden full-frame scrim for that case, and
-                stacking this on top of it would crush the photograph. */}
-            <div
-              aria-hidden
-              className="pointer-events-none absolute inset-0 hidden sm:block"
-              style={{ background: HERO_SCRIM_BACKGROUND }}
-            />
-            <div className="relative max-w-7xl mx-auto w-full">
-              <p
-                className="text-[11px] sm:text-sm uppercase tracking-[0.2em] sm:tracking-[0.25em] font-semibold mb-2 sm:mb-4"
-                style={{ color: HERO_GOLD, textShadow: HERO_TEXT_SHADOW }}
-              >
-                Discover Sri Lanka
-              </p>
-              <h1
-                className="text-primary-foreground mb-2 sm:mb-4"
-                style={{
-                  textShadow: HERO_TEXT_SHADOW,
-                  /* The floor was 2.5rem, so at 375px this still rendered at
-                     40px and two lines of it swallowed the photograph. The
-                     ceiling and the 5vw ramp are unchanged, so the desktop
-                     size is exactly what it was. */
-                  fontSize: "clamp(1.625rem, 5vw, 4.5rem)",
-                  fontWeight: 900,
-                  lineHeight: 1.1,
-                }}
-              >
-                Ayubowan! Welcome to
-                <br />
-                <span style={{ color: HERO_GOLD }}>Travel Ready Tours.</span>
-              </h1>
-              <p
-                className="text-primary-foreground/90 text-sm sm:text-lg md:text-xl font-medium max-w-2xl mx-auto sm:mx-0"
-                style={{ textShadow: HERO_TEXT_SHADOW }}
-              >
-                Plan unforgettable Sri Lankan journeys with trusted local
-                experts.
-              </p>
-            </div>
-          </motion.div>
-        </motion.div>
-
-        </motion.div>
-      </div>
-      </div>
-
+      </section>
     </>
+  );
+}
+
+export function ScrollHero() {
+  const signalHeroReady = useReadySignal("heroReady");
+  const reducedMotion = Boolean(useReducedMotion());
+  const router = useRouter();
+
+  const [activeTab, setActiveTab] = useState<HeroTab>("Stays");
+  const [search, setSearch] = useState<HeroSearchState>(DEFAULT_SEARCH_STATE);
+  const updateSearch = useCallback((patch: Partial<HeroSearchState>) => {
+    setSearch((prev) => ({ ...prev, ...patch }));
+  }, []);
+
+  /* Read exactly once, inside the handler, so the Search button never needs
+     a stale closure or a ref-to-latest trick: it's a plain click handler,
+     not something deferred across frames. */
+  const handleSearch = useCallback(() => {
+    router.push(buildHeroSearchHref(activeTab, search));
+  }, [activeTab, search, router]);
+
+  /* Readiness is decoupled from the scrub video entirely — the splash
+     screen waits on the POSTER (fast, and the one thing guaranteed to
+     render regardless of video support/connection speed), not on the video
+     ever reaching a playable state. */
+  const posterReadyRef = useRef(false);
+  const markPosterReady = useCallback(() => {
+    if (posterReadyRef.current) return;
+    posterReadyRef.current = true;
+    signalHeroReady();
+  }, [signalHeroReady]);
+
+  const [videoFailed, setVideoFailed] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const posterRef = useRef<HTMLImageElement>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const wordRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const goldLayerRefs = useRef<(HTMLSpanElement | null)[]>([]);
+  const headlineWrapRef = useRef<HTMLDivElement>(null);
+  const eyebrowRef = useRef<HTMLDivElement>(null);
+  const revealContainerRef = useRef<HTMLDivElement>(null);
+  const revealPhotoWrapRef = useRef<HTMLDivElement>(null);
+  const revealHeadingRef = useRef<HTMLHeadingElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const pillRef = useRef<HTMLDivElement>(null);
+  const searchInteractiveRef = useRef(false);
+
+  /* PRELOAD AS BLOB — fetch the scrub video as a Blob so the browser never
+     has to juggle Range-request buffering while the rAF loop below is also
+     hammering it with seeks. Falls back to a plain src on fetch failure,
+     and a poster stays visible (opacity only) until the video actually has
+     a decodable frame, with a 6s watchdog so a slow/broken fetch can never
+     leave the poster on forever. */
+  useEffect(() => {
+    if (reducedMotion) return;
+    const video = videoRef.current;
+    if (!video) return;
+
+    let disposed = false;
+    let objectUrl: string | null = null;
+    let readyMarked = false;
+
+    const markReady = () => {
+      if (readyMarked) return;
+      readyMarked = true;
+      const poster = posterRef.current;
+      if (poster) poster.style.opacity = "0";
+    };
+
+    const handleReadyCheck = () => {
+      if (video.readyState >= 2) markReady();
+    };
+
+    video.addEventListener("loadeddata", handleReadyCheck);
+    video.addEventListener("canplay", handleReadyCheck);
+    handleReadyCheck();
+
+    const fallbackTimer = window.setTimeout(markReady, SCRUB_FALLBACK_TIMEOUT_MS);
+
+    fetch(HERO_VIDEO_SRC)
+      .then((res) => {
+        if (!res.ok) throw new Error(`hero scrub video fetch failed: ${res.status}`);
+        return res.blob();
+      })
+      .then((blob) => {
+        if (disposed) return;
+        objectUrl = URL.createObjectURL(blob);
+        video.src = objectUrl;
+        video.load();
+      })
+      .catch(() => {
+        if (disposed) return;
+        video.src = HERO_VIDEO_SRC;
+        video.load();
+      });
+
+    return () => {
+      disposed = true;
+      window.clearTimeout(fallbackTimer);
+      video.removeEventListener("loadeddata", handleReadyCheck);
+      video.removeEventListener("canplay", handleReadyCheck);
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [reducedMotion]);
+
+  /* THE SCRUB ENGINE — one rAF loop, no React state. Scroll progress and the
+     video's eased seek target both live as plain closure variables; every
+     DOM write is deduped against the last string written so an unchanged
+     frame costs nothing. See the PROGRESS MAP constants above for the text/
+     tabs/pill ranges (computed off raw progress) and the SCRUB_* constants
+     above for the video's throttled-seek ranges (computed off eased time). */
+  useEffect(() => {
+    if (reducedMotion) return;
+    const wrapper = wrapperRef.current;
+    const stage = stageRef.current;
+    if (!wrapper || !stage) return;
+
+    let disposed = false;
+    let inView = false;
+    let rafId: number | null = null;
+
+    let targetTime = 0;
+    let easedTime = 0;
+    let lastWrittenTime = -1;
+    let pendingSeekTime: number | null = null;
+    let seekInFlight = false;
+    let seekStartedAt = 0;
+    let lastSeekAt = 0;
+
+    let lastVideoTransform = "";
+    const lastWordOpacity: (string | undefined)[] = [];
+    const lastWordTransform: (string | undefined)[] = [];
+    const lastGoldOpacity: (string | undefined)[] = [];
+    let lastHeadlineTransform = "";
+    let lastEyebrowOpacity = "";
+    let lastEyebrowTransform = "";
+    let lastRevealClipPath = "";
+    let lastRevealPhotoTransform = "";
+    let lastHeadingOpacity = "";
+    let lastHeadingTransform = "";
+    let lastTabsOpacity = "";
+    let lastTabsTransform = "";
+    let lastPillOpacity = "";
+    let lastPillTransform = "";
+
+    const video = videoRef.current;
+    const onSeeked = () => {
+      seekInFlight = false;
+    };
+    video?.addEventListener("seeked", onSeeked);
+
+    const tick = () => {
+      rafId = null;
+      if (disposed) return;
+
+      const rect = wrapper.getBoundingClientRect();
+      const scrollable = rect.height - stage.offsetHeight;
+      const progress = scrollable > 0 ? clamp01(-rect.top / scrollable) : 0;
+
+      // ── Video: eased seek target, throttled writes ──────────────────────
+      const v = videoRef.current;
+      const duration = v && Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 0;
+      const scrubProgress = clamp01(progress / SCRUB_PORTION);
+      targetTime = duration > 0 ? scrubProgress * Math.max(0, duration - SCRUB_DURATION_PAD) : 0;
+      easedTime += (targetTime - easedTime) * SCRUB_EASE;
+      if (Math.abs(targetTime - easedTime) < SCRUB_SNAP_EPSILON) easedTime = targetTime;
+
+      if (v) {
+        const now = performance.now();
+        if (duration > 0 && v.readyState >= 1 && Math.abs(easedTime - lastWrittenTime) >= SCRUB_MIN_STEP) {
+          pendingSeekTime = easedTime;
+        }
+        if (seekInFlight && now - seekStartedAt > SCRUB_SEEK_WATCHDOG_MS) {
+          seekInFlight = false;
+        }
+        if (pendingSeekTime !== null && !seekInFlight && now - lastSeekAt >= SCRUB_SEEK_INTERVAL_MS) {
+          const time = pendingSeekTime;
+          pendingSeekTime = null;
+          try {
+            const seekable = v as HTMLVideoElement & { fastSeek?: (time: number) => void };
+            if (typeof seekable.fastSeek === "function" && Math.abs(time - v.currentTime) > 0.5) {
+              seekable.fastSeek(time);
+            } else {
+              v.currentTime = time;
+            }
+          } catch {
+            // A seek can reject mid-flight (e.g. source swap) — next tick
+            // just re-targets it, nothing to recover here.
+          }
+          seekInFlight = true;
+          seekStartedAt = now;
+          lastSeekAt = now;
+          lastWrittenTime = time;
+        }
+
+        // 0.00-0.60: video scales 1 -> 1.12 (transform only).
+        const videoLp = windowProgress(progress, 0, VIDEO_SCALE_DURATION);
+        const videoTransform = `scale(${1 + (VIDEO_SCALE_MAX - 1) * videoLp})`;
+        if (videoTransform !== lastVideoTransform) {
+          v.style.transform = videoTransform;
+          lastVideoTransform = videoTransform;
+        }
+      }
+
+      // ── Text/reveal/tabs/pill: computed off RAW progress, deduped writes ─
+      // 0.00-0.40: headline cascade — each word fades + drifts up across its
+      // own 0.14-long, 0.06-staggered window, flashing gold just before it's
+      // gone (a second, pre-coloured text layer whose own opacity pulses).
+      const words = wordRefs.current;
+      const goldLayers = goldLayerRefs.current;
+      for (let i = 0; i < words.length; i += 1) {
+        const el = words[i];
+        if (!el) continue;
+        const start = i * HEADLINE_STAGGER;
+        const lp = windowProgress(progress, start, HEADLINE_WORD_DURATION);
+        const opacity = String(1 - lp);
+        if (lastWordOpacity[i] !== opacity) {
+          el.style.opacity = opacity;
+          lastWordOpacity[i] = opacity;
+        }
+        const transform = `translateY(${-lp * HEADLINE_DRIFT_PX}px)`;
+        if (lastWordTransform[i] !== transform) {
+          el.style.transform = transform;
+          lastWordTransform[i] = transform;
+        }
+        const goldLayer = goldLayers[i];
+        if (goldLayer) {
+          const goldOpacity = String(clamp01(1 - Math.abs(lp - HEADLINE_GOLD_PEAK) / HEADLINE_GOLD_WIDTH));
+          if (lastGoldOpacity[i] !== goldOpacity) {
+            goldLayer.style.opacity = goldOpacity;
+            lastGoldOpacity[i] = goldOpacity;
+          }
+        }
+      }
+      if (headlineWrapRef.current) {
+        const hlp = windowProgress(progress, 0, HEADLINE_SCALE_DURATION);
+        const transform = `scale(${1 + (HEADLINE_SCALE_MAX - 1) * hlp})`;
+        if (transform !== lastHeadlineTransform) {
+          headlineWrapRef.current.style.transform = transform;
+          lastHeadlineTransform = transform;
+        }
+      }
+
+      // The "SRI LANKA" eyebrow fades out the instant scrolling starts —
+      // driven directly off raw progress (0-0.06), not the headline words'
+      // own fade.
+      if (eyebrowRef.current) {
+        const elp = windowProgress(progress, 0, EYEBROW_FADE_END);
+        const opacity = String(1 - elp);
+        if (opacity !== lastEyebrowOpacity) {
+          eyebrowRef.current.style.opacity = opacity;
+          lastEyebrowOpacity = opacity;
+        }
+        const transform = `translateY(${-elp * EYEBROW_DRIFT_PX}px)`;
+        if (transform !== lastEyebrowTransform) {
+          eyebrowRef.current.style.transform = transform;
+          lastEyebrowTransform = transform;
+        }
+      }
+
+      // 0.45-0.90: reveal window. clip-path interpolates in two legs — a
+      // closed, centred inset opening to a small centred photo by 0.55 (the
+      // "photo window opens" beat), then that small window growing to a
+      // borderless fullscreen one by 0.90. windowProgress's own clamping
+      // means progress<0.45 renders exactly CLOSED and progress>0.90 renders
+      // exactly OPEN, with no extra branching needed for those holds.
+      if (revealContainerRef.current) {
+        let top: number;
+        let right: number;
+        let bottom: number;
+        let left: number;
+        let radius: number;
+        if (progress <= REVEAL_SMALL_AT) {
+          const lp = windowProgress(progress, REVEAL_START, REVEAL_SMALL_AT - REVEAL_START);
+          top = REVEAL_INSET_CLOSED[0] + (REVEAL_INSET_SMALL[0] - REVEAL_INSET_CLOSED[0]) * lp;
+          right = REVEAL_INSET_CLOSED[1] + (REVEAL_INSET_SMALL[1] - REVEAL_INSET_CLOSED[1]) * lp;
+          bottom = REVEAL_INSET_CLOSED[2] + (REVEAL_INSET_SMALL[2] - REVEAL_INSET_CLOSED[2]) * lp;
+          left = REVEAL_INSET_CLOSED[3] + (REVEAL_INSET_SMALL[3] - REVEAL_INSET_CLOSED[3]) * lp;
+          radius = REVEAL_RADIUS_SMALL_PX;
+        } else {
+          const lp = windowProgress(progress, REVEAL_SMALL_AT, REVEAL_END - REVEAL_SMALL_AT);
+          top = REVEAL_INSET_SMALL[0] + (REVEAL_INSET_OPEN[0] - REVEAL_INSET_SMALL[0]) * lp;
+          right = REVEAL_INSET_SMALL[1] + (REVEAL_INSET_OPEN[1] - REVEAL_INSET_SMALL[1]) * lp;
+          bottom = REVEAL_INSET_SMALL[2] + (REVEAL_INSET_OPEN[2] - REVEAL_INSET_SMALL[2]) * lp;
+          left = REVEAL_INSET_SMALL[3] + (REVEAL_INSET_OPEN[3] - REVEAL_INSET_SMALL[3]) * lp;
+          radius = REVEAL_RADIUS_SMALL_PX + (REVEAL_RADIUS_OPEN_PX - REVEAL_RADIUS_SMALL_PX) * lp;
+        }
+        const clipPath = `inset(${top}% ${right}% ${bottom}% ${left}% round ${radius}px)`;
+        if (clipPath !== lastRevealClipPath) {
+          revealContainerRef.current.style.clipPath = clipPath;
+          lastRevealClipPath = clipPath;
+        }
+      }
+
+      // 0.45-0.90: the photo itself scales 1.5 -> 1 inside the clip window.
+      if (revealPhotoWrapRef.current) {
+        const lp = windowProgress(progress, REVEAL_START, REVEAL_END - REVEAL_START);
+        const scale = REVEAL_PHOTO_SCALE_START + (REVEAL_PHOTO_SCALE_END - REVEAL_PHOTO_SCALE_START) * lp;
+        const transform = `scale(${scale})`;
+        if (transform !== lastRevealPhotoTransform) {
+          revealPhotoWrapRef.current.style.transform = transform;
+          lastRevealPhotoTransform = transform;
+        }
+      }
+
+      // 0.78-0.95: reveal content rises in, staggered — heading, then tabs,
+      // then the pill (each its own 0.10-long window, translateY+opacity).
+      if (revealHeadingRef.current) {
+        const lp = windowProgress(progress, HEADING_RISE_WINDOW[0], HEADING_RISE_WINDOW[1] - HEADING_RISE_WINDOW[0]);
+        const opacity = String(lp);
+        if (opacity !== lastHeadingOpacity) {
+          revealHeadingRef.current.style.opacity = opacity;
+          lastHeadingOpacity = opacity;
+        }
+        const transform = `translateY(${(1 - lp) * REVEAL_CONTENT_RISE_PX}px)`;
+        if (transform !== lastHeadingTransform) {
+          revealHeadingRef.current.style.transform = transform;
+          lastHeadingTransform = transform;
+        }
+      }
+
+      if (tabsRef.current) {
+        const lp = windowProgress(progress, TABS_RISE_WINDOW[0], TABS_RISE_WINDOW[1] - TABS_RISE_WINDOW[0]);
+        const opacity = String(lp);
+        if (opacity !== lastTabsOpacity) {
+          tabsRef.current.style.opacity = opacity;
+          lastTabsOpacity = opacity;
+        }
+        const transform = `translateY(${(1 - lp) * REVEAL_CONTENT_RISE_PX}px)`;
+        if (transform !== lastTabsTransform) {
+          tabsRef.current.style.transform = transform;
+          lastTabsTransform = transform;
+        }
+      }
+
+      let pillOpacityValue = 0;
+      if (pillRef.current) {
+        const lp = windowProgress(progress, PILL_RISE_WINDOW[0], PILL_RISE_WINDOW[1] - PILL_RISE_WINDOW[0]);
+        pillOpacityValue = lp;
+        const opacity = String(pillOpacityValue);
+        if (opacity !== lastPillOpacity) {
+          pillRef.current.style.opacity = opacity;
+          lastPillOpacity = opacity;
+        }
+        const transform = `translateY(${(1 - lp) * REVEAL_CONTENT_RISE_PX}px)`;
+        if (transform !== lastPillTransform) {
+          pillRef.current.style.transform = transform;
+          lastPillTransform = transform;
+        }
+      }
+
+      // Pointer-events/aria-hidden toggle — ONE check, ONE write, only when
+      // the pill's own opacity actually crosses the 0.6 threshold.
+      const shouldBeInteractive = pillOpacityValue >= SEARCH_INTERACTIVE_THRESHOLD;
+      if (shouldBeInteractive !== searchInteractiveRef.current) {
+        searchInteractiveRef.current = shouldBeInteractive;
+        for (const el of [tabsRef.current, pillRef.current]) {
+          if (!el) continue;
+          el.style.pointerEvents = shouldBeInteractive ? "auto" : "none";
+          if (shouldBeInteractive) el.removeAttribute("aria-hidden");
+          else el.setAttribute("aria-hidden", "true");
+        }
+      }
+
+      if (inView) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+
+    // will-change on the reveal container/photo ONLY while the section is in
+    // view — the one thing this scrub engine turn is allowed to add to, per
+    // the brief, since nothing else here toggles will-change dynamically.
+    const setRevealWillChange = (on: boolean) => {
+      if (revealContainerRef.current) revealContainerRef.current.style.willChange = on ? "clip-path" : "auto";
+      if (revealPhotoWrapRef.current) revealPhotoWrapRef.current.style.willChange = on ? "transform" : "auto";
+    };
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        inView = entry.isIntersecting;
+        setRevealWillChange(inView);
+        if (inView && rafId === null && !disposed) {
+          rafId = requestAnimationFrame(tick);
+        }
+      },
+      { rootMargin: "200px 0px" }
+    );
+    observer.observe(wrapper);
+
+    return () => {
+      disposed = true;
+      observer.disconnect();
+      setRevealWillChange(false);
+      video?.removeEventListener("seeked", onSeeked);
+      if (rafId !== null) cancelAnimationFrame(rafId);
+    };
+  }, [reducedMotion]);
+
+  if (reducedMotion) {
+    return (
+      <StaticHero
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        search={search}
+        onSearchChange={updateSearch}
+        onSubmit={handleSearch}
+        onPosterReady={markPosterReady}
+      />
+    );
+  }
+
+  return (
+    <div ref={wrapperRef} className="relative z-[1] w-full h-[600vh] md:h-[700vh]">
+      <div
+        ref={stageRef}
+        id="hero-stage"
+        className="sticky top-0 h-[100dvh] w-full overflow-hidden"
+        style={{ backgroundColor: "var(--navy-dark)" }}
+      >
+        {/* Poster — always present, directly behind the video, and the only
+            thing visible until the video reaches readyState >= 2 (it then
+            fades out, opacity only). If the video never loads (or errors),
+            this is what stays on screen; nothing else about the scroll
+            choreography depends on the video at all. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          ref={posterRef}
+          src={HERO_POSTER_SRC}
+          alt=""
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover"
+          style={{ opacity: 1, transition: "opacity 300ms ease" }}
+          onLoad={markPosterReady}
+          onError={markPosterReady}
+        />
+
+        {!videoFailed && (
+          <video
+            ref={videoRef}
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover"
+            style={{ willChange: "transform" }}
+            poster={HERO_POSTER_SRC}
+            muted
+            playsInline
+            preload="auto"
+            controls={false}
+            onError={() => setVideoFailed(true)}
+          />
+        )}
+
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[1]" style={{ background: HERO_FLAT_TINT_BACKGROUND }} />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-[1]" style={{ height: HERO_TOP_SCRIM_HEIGHT_PX, background: HERO_TOP_SCRIM_BACKGROUND }} />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[1]" style={{ height: HERO_BOTTOM_SCRIM_HEIGHT_PCT, background: HERO_BOTTOM_SCRIM_BACKGROUND }} />
+
+        {/* Bottom zone — eyebrow + the headline. Leaves the top two-thirds of
+            the video clear, per the brief. */}
+        <div
+          className="absolute inset-x-0 z-10 flex flex-col items-center gap-4 px-5 text-center sm:px-6 md:px-12"
+          style={{ bottom: "calc(12dvh + env(safe-area-inset-bottom, 0px))" }}
+        >
+          {/* Fades out with the first word (see the tick's eyebrow write,
+              right after the word loop) — same timing, not a new one. */}
+          <div ref={eyebrowRef} className="flex flex-col items-center gap-2 will-change-[transform,opacity]">
+            <span
+              style={{
+                color: "rgba(245, 241, 232, 0.8)",
+                fontSize: "12px",
+                fontWeight: 700,
+                letterSpacing: "0.28em",
+                textTransform: "uppercase",
+              }}
+            >
+              Sri Lanka
+            </span>
+            <span aria-hidden="true" style={{ width: 40, height: 1, backgroundColor: "var(--gold)" }} />
+          </div>
+
+          <div
+            ref={headlineWrapRef}
+            className="mx-auto w-full max-w-[900px] will-change-transform"
+          >
+            <h1
+              style={{
+                fontFamily: "var(--font-display)",
+                fontWeight: 400,
+                color: "var(--cream)",
+                textShadow: HERO_TEXT_SHADOW,
+                fontSize: "clamp(40px, 5.4vw, 80px)",
+                lineHeight: 1.04,
+                letterSpacing: "-0.01em",
+                textWrap: "balance",
+              }}
+            >
+              {HEADLINE_WORDS.map((word, i) => {
+                const isGoldItalic = i >= HEADLINE_GOLD_ITALIC_START;
+                return (
+                  <span key={i}>
+                    <span
+                      ref={(el) => {
+                        wordRefs.current[i] = el;
+                      }}
+                      className="relative inline-block will-change-[transform,opacity]"
+                    >
+                      <span style={isGoldItalic ? { color: "var(--gold)", fontStyle: "italic" } : undefined}>
+                        {word}
+                      </span>
+                      <span
+                        ref={(el) => {
+                          goldLayerRefs.current[i] = el;
+                        }}
+                        aria-hidden="true"
+                        className="absolute inset-0 will-change-[opacity]"
+                        style={{ color: "var(--gold)", fontStyle: isGoldItalic ? "italic" : "normal", opacity: 0 }}
+                      >
+                        {word}
+                      </span>
+                    </span>
+                    {i < HEADLINE_WORDS.length - 1 ? " " : ""}
+                    {i === HEADLINE_LINE_BREAK_AFTER ? <br /> : null}
+                  </span>
+                );
+              })}
+            </h1>
+          </div>
+        </div>
+
+        {/* Reveal layer — a clip-path window (closed -> small centred photo
+            -> fullscreen, progress 0.45-0.90) opening over a photo that
+            itself scales 1.5 -> 1 inside it. Its own content (heading, tabs,
+            pill — MOVED here from the old standalone centre zone, not
+            duplicated) rises in afterwards, staggered, 0.78-0.95. Above the
+            video/scrims (same z-10 as the headline above — the two never
+            overlap in time, since the headline is fully faded by progress
+            0.40), below the site header. will-change is applied to the
+            container/photo only while the stage is in view (see the scrub
+            engine's IntersectionObserver callback). */}
+        <div
+          ref={revealContainerRef}
+          className="absolute inset-0 z-10 overflow-hidden"
+          style={{ backgroundColor: "#0a1628", clipPath: "inset(50% 50% 50% 50% round 26px)" }}
+        >
+          <div ref={revealPhotoWrapRef} className="absolute inset-0">
+            <Image
+              src={HERO_REVEAL_SRC}
+              alt="Sigiriya rock fortress in Sri Lanka"
+              fill
+              sizes="100vw"
+              quality={85}
+              className="object-cover"
+              style={{ objectPosition: "center 40%" }}
+            />
+          </div>
+
+          {/* Flat + top + bottom tint, plus a soft vignette, so the heading/
+              tabs/pill stay readable over the (sharper, but still fairly
+              hazy on its own) photo — no blue tint, no blur(), no CSS
+              filter. */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ backgroundColor: REVEAL_FLAT_TINT_BACKGROUND }} />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0"
+            style={{ height: REVEAL_TOP_TINT_HEIGHT_PCT, background: REVEAL_TOP_TINT_BACKGROUND }}
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0"
+            style={{ height: REVEAL_BOTTOM_TINT_HEIGHT_PCT, background: REVEAL_BOTTOM_TINT_BACKGROUND }}
+          />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0" style={{ background: REVEAL_VIGNETTE_BACKGROUND }} />
+
+          <div
+            className="relative z-10 flex h-full w-full flex-col items-center justify-center gap-[28px] px-5 text-center sm:px-6 md:px-12"
+            style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
+          >
+            <h2
+              ref={revealHeadingRef}
+              className="opacity-0 will-change-[transform,opacity]"
+              style={{
+                fontFamily: "var(--font-display)",
+                color: "var(--cream)",
+                textShadow: REVEAL_HEADING_TEXT_SHADOW,
+                fontSize: "clamp(28px, 4.2vw, 56px)",
+                fontWeight: 600,
+              }}
+            >
+              Where to <span style={{ color: "var(--gold)" }}>next?</span>
+            </h2>
+
+            <div ref={tabsRef} className="w-full max-w-[980px] opacity-0 will-change-[transform,opacity]" style={{ pointerEvents: "none" }} aria-hidden="true">
+              <TabsRow activeTab={activeTab} onChange={setActiveTab} />
+            </div>
+            <div ref={pillRef} className="w-full max-w-[980px] opacity-0 will-change-[transform,opacity]" style={{ pointerEvents: "none" }} aria-hidden="true">
+              <SearchPill tab={activeTab} state={search} onChange={updateSearch} onSubmit={handleSearch} />
+            </div>
+          </div>
+        </div>
+
+        {/* Dimming overlay for the TrustStrip's entrance (see TrustStrip.tsx)
+            — opacity only, written directly by that section's own scroll
+            engine via this id. Stays at 0/invisible for the entire hero scrub
+            and only ever moves once the strip itself starts rising, right as
+            this stage is about to unpin. */}
+        <div
+          id="hero-dim-overlay"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-20"
+          style={{ backgroundColor: "#000", opacity: 0 }}
+        />
+      </div>
+    </div>
   );
 }

@@ -515,7 +515,7 @@ export function PaymentDetailsPage() {
         </div>
 
         <div className="lg:col-span-1">
-          <div className="sticky top-32">
+          <div className="sticky top-[calc(var(--header-offset)_+_1.5rem)]">
             {renderBookingSummary()}
           </div>
         </div>

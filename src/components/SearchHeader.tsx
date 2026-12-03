@@ -135,7 +135,7 @@ export function SearchHeader({
   };
 
   return (
-    <div className={cn("w-full sticky top-0 z-40 bg-background/80 backdrop-blur-xl border-b border-border/60 py-2 transition-all duration-300", className)}>
+    <div className={cn("w-full sticky top-[var(--header-offset)] z-40 bg-background/80 backdrop-blur-xl border-b border-border/60 py-2 transition-all duration-300", className)}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6">
         <div className="bg-card rounded-2xl md:rounded-[2rem] shadow-2xl shadow-primary/5 border border-border/80 flex flex-col md:flex-row md:items-stretch p-1 gap-1 h-auto md:h-[72px]">
           
