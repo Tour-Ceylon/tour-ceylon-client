@@ -27,8 +27,10 @@ async function handleRequest(req: NextRequest, props: { params: Promise<{ path: 
     const headers = new Headers();
     const contentType = req.headers.get("content-type");
     const authorization = req.headers.get("authorization");
+    const idempotencyKey = req.headers.get("idempotency-key");
     if (contentType) headers.set("content-type", contentType);
     if (authorization) headers.set("authorization", authorization);
+    if (idempotencyKey) headers.set("idempotency-key", idempotencyKey);
 
     let body: any = undefined;
     if (req.method !== "GET" && req.method !== "HEAD") {

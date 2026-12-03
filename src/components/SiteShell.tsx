@@ -1,7 +1,8 @@
 "use client";
 
 import { Suspense } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
+import { useHydratedReducedMotion } from "@/components/motion/Reveal";
 import Link from "next/link";
 import Image from "next/image";
 import { Header } from "@/components/Header";
@@ -13,7 +14,7 @@ import { ENTRANCE_VIEWPORT, fadeRise } from "@/components/motion/easings";
 import { useDirectionalFill } from "@/lib/ui/useDirectionalFill";
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
-  const reduced = Boolean(useReducedMotion());
+  const reduced = Boolean(useHydratedReducedMotion());
   const joinFill = useDirectionalFill();
 
   return (

@@ -5,7 +5,6 @@ import {
   motion,
   useMotionTemplate,
   useMotionValueEvent,
-  useReducedMotion,
   useScroll,
   useTransform,
   type MotionValue,
@@ -14,7 +13,7 @@ import Link from "next/link";
 import { Binoculars, MapPin } from "lucide-react";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import { clamp01, lerp, smooth, STICKY_TOP } from "@/components/motion/pin";
-import { RevealGroup, RevealItem } from "@/components/motion/Reveal";
+import { RevealGroup, RevealItem, useHydratedReducedMotion } from "@/components/motion/Reveal";
 import { useIsAtLeast } from "@/components/motion/useIsAtLeast";
 import { useHeadingEntrance } from "@/components/motion/useHeadingEntrance";
 import { useParallaxY, parallaxOverscanScale } from "@/components/ui/use-parallax";
@@ -467,7 +466,7 @@ function Entrance({
   style?: React.CSSProperties;
   children: React.ReactNode;
 }) {
-  const reduced = Boolean(useReducedMotion());
+  const reduced = Boolean(useHydratedReducedMotion());
 
   /* smooth() is this section's own easing — the same smoothstep the heading and
      the slide journeys run through. Deliberately not a spring: a spring would
@@ -649,7 +648,7 @@ function SlideCopy({
      real height for that centring to work from. */
   const transform = useMotionTemplate`translate3d(0, ${y}px, 0)`;
 
-  const reduced = Boolean(useReducedMotion());
+  const reduced = Boolean(useHydratedReducedMotion());
   const meta = safariMeta(safari);
   /* The park, not the pickup town — see UiListing.park. Falls back to the
      listing's location when the record names no park. */
@@ -1265,7 +1264,7 @@ function PinnedSequence({ safaris }: { safaris: UiListing[] }) {
 }
 
 export function SafariSequence({ safaris }: { safaris: UiListing[] }) {
-  const reduced = useReducedMotion();
+  const reduced = useHydratedReducedMotion();
   const wideEnough = useIsAtLeast(SEQUENCE_MIN_WIDTH);
 
   /* Mounted gate. The server has no scroll position, and framer attaches its

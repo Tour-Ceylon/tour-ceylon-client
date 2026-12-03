@@ -11,13 +11,13 @@ import {
 import { useRouter } from "next/navigation";
 import {
   motion,
-  useReducedMotion,
   useScroll,
   useTransform,
   type MotionValue,
   type Transition,
   type Variants,
 } from "framer-motion";
+import { useHydratedReducedMotion } from "@/components/motion/Reveal";
 import {
   TransportLocationField,
   useTransportLocationSuggestions,
@@ -487,7 +487,7 @@ function Vehicle({
 
 export function TransportSection() {
   const router = useRouter();
-  const reduced = Boolean(useReducedMotion());
+  const reduced = Boolean(useHydratedReducedMotion());
 
   /**
    * THE VEHICLES' SCROLL SOURCE.

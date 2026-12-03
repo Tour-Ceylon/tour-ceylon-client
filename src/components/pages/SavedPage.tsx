@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { ChevronLeft } from "lucide-react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
+import { useHydratedReducedMotion } from "@/components/motion/Reveal";
 
 import { AccountWishlist } from "@/components/account/AccountWishlist";
 import { useRequireSignedIn } from "@/hooks/useRequireSignedIn";
@@ -20,7 +21,7 @@ import { AccountPageSkeleton } from "@/components/account/AccountPageSkeleton";
  */
 export function SavedPage() {
   const { isLoaded, isSignedIn } = useRequireSignedIn("/saved");
-  const reduced = useReducedMotion();
+  const reduced = useHydratedReducedMotion();
 
   if (!isLoaded) return <AccountPageSkeleton />;
 
