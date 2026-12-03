@@ -1,8 +1,9 @@
 "use client";
 
-import { type RefObject } from "react";
+import { type RefObject, useEffect } from "react";
 import {
-  useScroll,
+  scroll,
+  useMotionValue,
   useTransform,
   useReducedMotion,
   type MotionValue,
@@ -26,19 +27,36 @@ import {
  * tool there: that case wants a small offset derived from the stage's OWN
  * progress value instead (see the call sites in SafariSequence.tsx /
  * StaysShowcase.tsx / ExperienceGallery.tsx for the pattern).
+ *
+ * NOT framer-motion's useScroll({ target: ref }). That hook re-checks
+ * `ref.current` itself, from inside a layout effect and then a deferred
+ * microtask, and throws "Target ref is defined but not hydrated" if the two
+ * disagree — which this codebase hit in practice once enough OTHER useScroll
+ * instances were mounting in the same tick elsewhere on the page (see
+ * ExperienceGallery.tsx's and SafariSequence.tsx's own notes on this error).
+ * Calling framer-motion's plain `scroll()` function imperatively, from this
+ * hook's OWN effect, sidesteps that machinery entirely: an effect only runs
+ * after commit, so `ref.current` is simply read once, already attached — no
+ * ref-pending check, no shared microtask queue, nothing for a sibling
+ * component's own scroll setup to race against.
  */
 export function useParallaxY(
   ref: RefObject<HTMLElement>,
   { strength, disabled }: { strength: number; disabled?: boolean }
 ): MotionValue<string> {
   const reduced = Boolean(useReducedMotion());
-
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start end", "end start"],
-  });
-
   const inactive = Boolean(disabled) || reduced;
+
+  const scrollYProgress = useMotionValue(0);
+
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    return scroll((progress) => scrollYProgress.set(progress), {
+      target: element,
+      offset: ["start end", "end start"],
+    });
+  }, [ref, scrollYProgress]);
 
   return useTransform(
     scrollYProgress,
