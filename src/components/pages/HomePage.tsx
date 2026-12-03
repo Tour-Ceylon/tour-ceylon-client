@@ -3,13 +3,15 @@
 import { Suspense } from "react";
 import { useRequireReady } from "@/context/SplashContext";
 import { ScrollHero } from "@/components/home/ScrollHero";
-import { PackagesSection } from "@/components/home/PackagesSection";
-import { WhyChooseUs } from "@/components/home/WhyChooseUs";
+import { TrustStrip } from "@/components/home/TrustStrip";
+import { TripQuiz } from "@/components/home/TripQuiz";
+import { PackagesGridSection } from "@/components/home/PackagesGridSection";
 import { ExperienceGallery } from "@/components/home/ExperienceGallery";
+import { FaqSection } from "@/components/home/FaqSection";
+import { HowItWorks } from "@/components/home/HowItWorks";
+import { PanoramaScroll } from "@/components/home/PanoramaScroll";
 import { SafariShowcase } from "@/components/home/SafariShowcase";
 import { StaysSection } from "@/components/home/StaysSection";
-import { TransportSection } from "@/components/home/TransportSection";
-import { TravelerReviews } from "@/components/home/TravelerReviews";
 
 /**
  * What the splash screen waits for before it hands over.
@@ -42,13 +44,15 @@ export function HomePage() {
       <Suspense fallback={null}>
         <ScrollHero />
       </Suspense>
-      <PackagesSection />
-      <WhyChooseUs />
-      <ExperienceGallery />
-      <SafariShowcase />
+      <TrustStrip />
+      <TripQuiz />
+      <PackagesGridSection />
       <StaysSection />
-      <TransportSection />
-      <TravelerReviews />
+      <SafariShowcase />
+      <ExperienceGallery />
+      <HowItWorks />
+      <FaqSection />
+      <PanoramaScroll />
     </div>
   );
 }
