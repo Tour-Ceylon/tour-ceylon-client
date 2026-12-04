@@ -315,6 +315,14 @@ export function StayDetailTemplate({
       checkInDate && checkOutDate ? `${checkInDate} to ${checkOutDate}` : checkInDate;
     const perNightTotal = selection.currencySubtotals[0]?.perNight ?? 0;
 
+    const rawPolicy = String(
+      (listing as any)?.stay_property?.payment_policy ||
+      (listing as any)?.stayProperty?.paymentPolicy ||
+      (listing as any)?.payment_policy ||
+      ""
+    ).toLowerCase();
+    const allowPayAtProperty = !["online_only", "full_online_payment", "online_payment"].includes(rawPolicy);
+
     const itemWithMultiRooms = {
       ...tripItem,
       variantName: selection.label ?? tripItem.variantName,
@@ -326,6 +334,7 @@ export function StayDetailTemplate({
       checkOutDate,
       travelCount: Math.max(1, selection.totalRooms),
       passengers: guestCount,
+      allowPayAtProperty,
       selectedRooms: selection.summary.map((entry) => ({
         roomId: entry.option.id,
         roomName: entry.option.name,

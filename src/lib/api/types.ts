@@ -602,7 +602,9 @@ export interface BookingInquiryRequest {
   }>;
   /** How the guest intends to pay (FLOW-1): a real field, no longer text inside specialRequests. */
   paymentMethod?: PaymentMethodValue;
-  /** Ignored by the server (FLOW-3): totals are computed from the cart lines. */
+  /** Sent for backwards compatibility; recomputed server-side from the cart lines (FLOW-3). */
+  subtotal?: number;
+  total?: number;
   currency?: string;
 }
 

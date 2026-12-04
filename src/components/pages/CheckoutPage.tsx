@@ -30,12 +30,14 @@ export function CheckoutPage() {
   const [step, setStep] = useState<1 | 2>(1);
   const [pendingStep2, setPendingStep2] = useState(false);
   const [pendingSubmit, setPendingSubmit] = useState(false);
+  const allowPayAtProperty = cart.every((item: any) => item.allowPayAtProperty !== false);
   const [paymentPreference, setPaymentPreference] = useState<"online" | "pay_at_property">(
     ONLINE_PAYMENTS_ENABLED ? "online" : "pay_at_property"
   );
   const createdInquiry = useRef<{ id: string; reference: string; createdAt?: string } | null>(null);
   const idempotencyKeyRef = useRef<string | null>(null);
-  const payingOnline = ONLINE_PAYMENTS_ENABLED && paymentPreference === "online";
+  const effectivePreference = !allowPayAtProperty && ONLINE_PAYMENTS_ENABLED ? "online" : paymentPreference;
+  const payingOnline = ONLINE_PAYMENTS_ENABLED && effectivePreference === "online";
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -191,12 +193,17 @@ export function CheckoutPage() {
     try {
       const cartItems = cart.map((item) => {
         const rawDate = item.travelDate || `${dates.start}T09:00:00`;
-        const endDate = (item as any).checkOutDate || (item as any).travelDateEnd || (rawDate.includes(" to ") ? rawDate.split(" to ")[1].trim() : undefined);
+        const rangeParts = rawDate.includes(" to ") ? rawDate.split(" to ").map((p) => p.trim()) : null;
+        const startOnly = rangeParts ? rangeParts[0] : rawDate.split("T")[0].trim();
+        const normalizedStart = /^\d{4}-\d{2}-\d{2}$/.test(startOnly) ? `${startOnly}T09:00:00` : startOnly;
+        const rawEnd = (item as any).checkOutDate || (item as any).travelDateEnd || (rangeParts ? rangeParts[1] : undefined);
+        const endOnly = typeof rawEnd === "string" ? rawEnd.split("T")[0].trim() : undefined;
+        const normalizedEnd = endOnly && /^\d{4}-\d{2}-\d{2}$/.test(endOnly) ? `${endOnly}T11:00:00` : rawEnd;
         return {
           listingId: item.listingId || item.id,
           title: item.title,
-          travelDate: rawDate,
-          travelDateEnd: endDate,
+          travelDate: normalizedStart,
+          travelDateEnd: normalizedEnd,
           travelDateRaw: rawDate,
           // Stays send their room count; everything else sends the headcount it is priced for.
           travelCount: (item as any).selectedRooms?.length || (item as any).checkInDate
@@ -248,8 +255,10 @@ export function CheckoutPage() {
             emergencyContact: form.emergencyContact || undefined,
             numberOfTravelers: form.numberOfTravelers,
             specialRequests: form.specialRequests || undefined,
-            paymentMethod: paymentPreference,
+            paymentMethod: effectivePreference,
             cartItems,
+            subtotal,
+            total,
             currency: summaryCurrency || "USD",
           });
 
@@ -337,7 +346,7 @@ export function CheckoutPage() {
                       <Sparkles className="w-4 h-4" />
                     </div>
                     <div>
-                      <p className="font-bold text-slate-800">Have a Tour Ceylon account?</p>
+                      <p className="font-bold text-slate-800">Have a Travel Ready Tours account?</p>
                       <p className="text-slate-600">Sign in to auto-fill your contact details and track your booking.</p>
                     </div>
                   </div>
@@ -518,39 +527,41 @@ export function CheckoutPage() {
                 </label>
               )}
 
-              <label
-                onClick={() => setPaymentPreference("pay_at_property")}
-                className={`flex items-start gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
-                  paymentPreference === "pay_at_property"
-                    ? "border-primary bg-primary/[0.03] shadow-xs"
-                    : "border-border hover:border-slate-300"
-                }`}
-              >
-                <input
-                  type="radio"
-                  name="paymentPreference"
-                  checked={paymentPreference === "pay_at_property"}
-                  onChange={() => setPaymentPreference("pay_at_property")}
-                  className="mt-2.5 size-4 accent-primary shrink-0"
-                />
-                <div
-                  className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
-                    paymentPreference === "pay_at_property"
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-slate-100 text-slate-600"
+              {allowPayAtProperty && (
+                <label
+                  onClick={() => setPaymentPreference("pay_at_property")}
+                  className={`flex items-start gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                    effectivePreference === "pay_at_property"
+                      ? "border-primary bg-primary/[0.03] shadow-xs"
+                      : "border-border hover:border-slate-300"
                   }`}
                 >
-                  <Building2 className="w-5 h-5" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="font-semibold text-foreground flex items-center gap-2" style={{ fontSize: "0.9375rem" }}>
-                    <span>Pay at Property</span>
+                  <input
+                    type="radio"
+                    name="paymentPreference"
+                    checked={effectivePreference === "pay_at_property"}
+                    onChange={() => setPaymentPreference("pay_at_property")}
+                    className="mt-2.5 size-4 accent-primary shrink-0"
+                  />
+                  <div
+                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
+                      effectivePreference === "pay_at_property"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    <Building2 className="w-5 h-5" />
                   </div>
-                  <p className="text-muted-foreground text-xs mt-1.5 leading-relaxed">
-                    Pay directly at the property upon check-in or arrival. Availability will be verified and confirmed by the host.
-                  </p>
-                </div>
-              </label>
+                  <div className="flex-1 min-w-0">
+                    <div className="font-semibold text-foreground flex items-center gap-2" style={{ fontSize: "0.9375rem" }}>
+                      <span>Pay at Property</span>
+                    </div>
+                    <p className="text-muted-foreground text-xs mt-1.5 leading-relaxed">
+                      Pay directly at the property upon check-in or arrival. Availability will be verified and confirmed by the host.
+                    </p>
+                  </div>
+                </label>
+              )}
             </div>
           </>
         )}

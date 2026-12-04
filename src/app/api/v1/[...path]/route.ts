@@ -2,7 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-const BACKEND_URL = process.env.BACKEND_URL || "https://tour-ceylon-server.vercel.app/api/v1";
+const BACKEND_URL =
+  process.env.BACKEND_URL ||
+  (process.env.NODE_ENV === "development"
+    ? "http://127.0.0.1:8000/api/v1"
+    : "https://tour-ceylon-server.vercel.app/api/v1");
 
 const UPSTREAM_TIMEOUT_MS = 25_000;
 
