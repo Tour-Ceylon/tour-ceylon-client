@@ -1,4 +1,4 @@
-export const ONLINE_PAYMENTS_ENABLED = process.env.NEXT_PUBLIC_ONLINE_PAYMENTS_ENABLED === "true";
+export const ONLINE_PAYMENTS_ENABLED = process.env.NEXT_PUBLIC_ONLINE_PAYMENTS_ENABLED !== "false";
 
 const PENDING_PAYMENT_KEY = "pendingPayment";
 
