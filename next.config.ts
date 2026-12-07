@@ -8,6 +8,19 @@ const lanDevOrigins = ["192.168.1.13", ...(process.env.NEXT_DEV_ORIGINS?.split("
 const nextConfig: NextConfig = {
   allowedDevOrigins: lanDevOrigins,
   outputFileTracingRoot: path.join(process.cwd()),
+  async headers() {
+    return [
+      {
+        source: "/(.*)",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
+        ],
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {

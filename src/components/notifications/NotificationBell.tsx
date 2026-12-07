@@ -68,9 +68,14 @@ export function NotificationBell({ className = "" }: NotificationBellProps) {
         return;
       }
 
-      const isTimeout = status === 504 || /timed out/i.test(message);
-      if (isTimeout) {
-        console.warn("[notifications] upstream timed out — will retry on next poll:", message);
+      const isTransientNetworkError =
+        status === 502 ||
+        status === 503 ||
+        status === 504 ||
+        err instanceof TypeError ||
+        /timed out|failed to fetch|networkerror|load failed|aborted/i.test(message);
+      if (isTransientNetworkError) {
+        console.warn("[notifications] transient network/upstream issue — will retry on next poll:", message);
         setError("Notifications are temporarily unavailable. Please try again shortly.");
         setIsAuthError(false);
         return;

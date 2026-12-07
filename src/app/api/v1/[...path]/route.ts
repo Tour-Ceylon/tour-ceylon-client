@@ -13,6 +13,17 @@ const UPSTREAM_TIMEOUT_MS = 25_000;
 async function handleRequest(req: NextRequest, props: { params: Promise<{ path: string[] }> }) {
   const params = await props.params;
   const pathParts = params.path || [];
+  if (
+    pathParts.some(
+      (part) =>
+        part === ".." ||
+        part.includes("..") ||
+        part.includes("\\") ||
+        /^https?:/i.test(part)
+    )
+  ) {
+    return NextResponse.json({ detail: "Invalid API path" }, { status: 400 });
+  }
   const path = pathParts.join("/");
   const originalUrl = req.nextUrl.pathname;
   const hasTrailingSlash = originalUrl.endsWith("/");
