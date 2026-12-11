@@ -8,11 +8,12 @@ import { TransportSummaryCard } from "@/components/transport/TransportSummaryCar
 import { useTrip } from "@/context/TripContext";
 import type { BookingConfirmationItem } from "@/context/TripContext";
 import { createPaymentCheckout, createTransportBooking } from "@/lib/api/services";
-import { ONLINE_PAYMENTS_ENABLED, redirectToGateway, savePendingPayment } from "@/lib/payments";
+import { ONLINE_PAYMENTS_ENABLED, savePendingPayment, startOnsitePayment } from "@/lib/payments";
 import { cn } from "@/components/ui/utils";
 import { format, parseISO } from "date-fns";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
+import { PhoneInput } from "@/components/ui/PhoneInput";
 
 const TRANSPORT_STEPS = ["Choose Vehicle", "Review & Request", "Confirmation"];
 const CONTACT_STORAGE_KEY = "transportRequestContact";
@@ -121,6 +122,7 @@ export function TransportReviewPage() {
   const [payOnline, setPayOnline] = React.useState(ONLINE_PAYMENTS_ENABLED);
   // Set once the booking exists, so a payment retry never creates a second booking.
   const createdBooking = React.useRef<{ id: string; reference: string } | null>(null);
+  const countryManuallyEditedRef = React.useRef(false);
 
   // Auto-fill from signed-in user if empty
   React.useEffect(() => {
@@ -335,9 +337,20 @@ export function TransportReviewPage() {
             amount: total,
             currency: draft.vehicle.currency || "USD",
           });
-          clearDraft();
-          redirectToGateway(checkout.url, checkout.method, checkout.fields);
-          return; // the browser leaves for the payment page
+          await startOnsitePayment(checkout.url, checkout.method, checkout.fields, {
+            onCompleted: () => {
+              clearDraft();
+            },
+            onDismissed: () => {
+              setIsSubmitting(false);
+              setSubmitError("Payment window was closed. Your transfer request is still saved — click Pay to retry.");
+            },
+            onError: (msg) => {
+              setIsSubmitting(false);
+              setSubmitError(msg);
+            },
+          });
+          return;
         } catch (paymentError) {
           // The booking already exists, so keep the form and let the customer retry the payment.
           console.error("Could not start online payment", paymentError);
@@ -458,18 +471,22 @@ export function TransportReviewPage() {
                   />
                 </Field>
                 <Field id="tr-phone" label="Phone number" error={errors.phone} hint="Your driver may call or message you on this number.">
-                  <input
+                  <PhoneInput
                     id="tr-phone"
                     name="phone"
-                    type="tel"
-                    inputMode="tel"
-                    autoComplete="tel"
-                    placeholder="+44 7700 900123"
+                    placeholder="77 123 4567"
                     value={form.phone}
-                    onChange={(e) => update("phone", e.target.value)}
+                    onChange={(val) => update("phone", val)}
+                    onCountryDetected={(country) => {
+                      if (!countryManuallyEditedRef.current) {
+                        update("country", country.name);
+                      }
+                    }}
+                    invalid={!!errors.phone}
                     aria-invalid={!!errors.phone}
                     aria-describedby={errors.phone ? "tr-phone-error" : "tr-phone-hint"}
-                    className={FIELD_CLASS}
+                    inputClassName="!h-11 !bg-background !border-border !font-normal !text-sm"
+                    buttonClassName="!h-11 !border-border"
                   />
                 </Field>
               </div>
@@ -481,7 +498,10 @@ export function TransportReviewPage() {
                   autoComplete="country-name"
                   placeholder="e.g. United Kingdom"
                   value={form.country}
-                  onChange={(e) => update("country", e.target.value)}
+                  onChange={(e) => {
+                    countryManuallyEditedRef.current = true;
+                    update("country", e.target.value);
+                  }}
                   className={FIELD_CLASS}
                 />
               </Field>

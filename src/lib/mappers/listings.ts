@@ -98,6 +98,8 @@ export interface UiHotelRoomOption {
   count?: number;
   total_units?: number;
   memberIds?: string[];
+  roomAmenities?: string[];
+  roomView?: string;
 }
 
 export interface UiSafariOption {
@@ -125,9 +127,15 @@ export interface UiExperienceOption {
   name: string;
   occupancyLabel: string | null;
   bookingLabel: string;
+  booking_unit?: string;
   price: number;
   currency: CurrencyCode;
   isRecommended: boolean;
+  description?: string;
+  durationLabel?: string;
+  timeSlots?: string[];
+  inclusions?: string[];
+  childPrice?: number | null;
 }
 
 export const BROWSE_TABS = [
@@ -1342,6 +1350,12 @@ export function getHotelRoomOptions(
         images: roomImageUrls(roomType),
         count: unitCount,
         memberIds: [variant.id],
+        roomAmenities: Array.isArray((roomType as any)?.metadata?.roomAmenities)
+          ? (roomType as any).metadata.roomAmenities
+          : [],
+        roomView: typeof (roomType as any)?.metadata?.roomView === "string"
+          ? (roomType as any).metadata.roomView
+          : undefined,
       });
     });
   } else {
@@ -1366,6 +1380,12 @@ export function getHotelRoomOptions(
         images: roomImageUrls(rt),
         count: unitCount,
         memberIds: [rt.id || `rt_${index}`],
+        roomAmenities: Array.isArray((rt as any)?.metadata?.roomAmenities)
+          ? (rt as any).metadata.roomAmenities
+          : [],
+        roomView: typeof (rt as any)?.metadata?.roomView === "string"
+          ? (rt as any).metadata.roomView
+          : undefined,
       });
     });
   }
@@ -1439,6 +1459,9 @@ export function getTransferOptions(listing: ListingResponse): UiTransferOption[]
 
 export function getExperienceOptions(listing: ListingResponse): UiExperienceOption[] {
   const variants = Array.isArray(listing.variants) ? listing.variants : [];
+  const extraPackages: any[] = Array.isArray((listing.activity_detail as any)?.extra_details?.packages)
+    ? (listing.activity_detail as any).extra_details.packages
+    : [];
 
   return variants
     .filter((variant) => variant.pricing)
@@ -1446,15 +1469,26 @@ export function getExperienceOptions(listing: ListingResponse): UiExperienceOpti
       if (left.is_default !== right.is_default) return left.is_default ? -1 : 1;
       return (left.pricing?.amount ?? Number.MAX_SAFE_INTEGER) - (right.pricing?.amount ?? Number.MAX_SAFE_INTEGER);
     })
-    .map((variant) => ({
-      id: variant.id,
-      name: variant.name,
-      occupancyLabel: formatRangeLabel(variant.capacity_min, variant.capacity_max),
-      bookingLabel: formatBookingUnitLabel(variant.booking_unit),
-      price: variant.pricing?.amount ?? 0,
-      currency: variant.pricing?.currency ?? listing.base_currency,
-      isRecommended: variant.is_default,
-    }));
+    .map((variant, idx) => {
+      const matched =
+        extraPackages.find((p) => p?.name && p.name === variant.name) ||
+        extraPackages[idx];
+      return {
+        id: variant.id,
+        name: variant.name,
+        occupancyLabel: formatRangeLabel(variant.capacity_min, variant.capacity_max),
+        bookingLabel: formatBookingUnitLabel(variant.booking_unit),
+        booking_unit: variant.booking_unit,
+        price: variant.pricing?.amount ?? 0,
+        currency: variant.pricing?.currency ?? listing.base_currency,
+        isRecommended: variant.is_default,
+        description: matched?.description || undefined,
+        durationLabel: matched?.durationLabel || undefined,
+        timeSlots: Array.isArray(matched?.timeSlots) ? matched.timeSlots : undefined,
+        inclusions: Array.isArray(matched?.inclusions) ? matched.inclusions : undefined,
+        childPrice: matched?.childPrice != null ? Number(matched.childPrice) : null,
+      };
+    });
 }
 
 export function getSelectedVariant(

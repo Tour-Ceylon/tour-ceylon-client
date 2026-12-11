@@ -9,5 +9,5 @@
 export const TRIPADVISOR = {
   rating: null as number | null,
   reviewCount: null as number | null,
-  url: "",
+  url: "https://www.tripadvisor.com/Attraction_Review-g293962-d34196448-Reviews-Travel_Ready_Tours-Colombo_Western_Province.html",
 };

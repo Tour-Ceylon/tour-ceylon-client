@@ -233,6 +233,12 @@ function roomAmenities(
       .forEach((item: string) => amenities.push(toTitleCase(item)));
   }
 
+  if (Array.isArray(option.roomAmenities)) {
+    option.roomAmenities
+      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      .forEach((item) => amenities.push(item.trim()));
+  }
+
   const cribs = Number((option.bedConfiguration as Record<string, any>)?.cribs);
   if (Number.isFinite(cribs) && cribs > 0) amenities.push(`${cribs} Crib${cribs !== 1 ? "s" : ""}`);
 
@@ -300,6 +306,7 @@ export function RoomCard({
     option.size ? `${option.size} ${option.sizeUnit || "sqm"}` : null,
     option.maxGuests ? `Max ${option.maxGuests} guests` : null,
     bedLabel(option),
+    option.roomView && option.roomView !== "None / Standard" ? option.roomView : null,
   ].filter(Boolean);
 
   return (

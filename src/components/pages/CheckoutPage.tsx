@@ -7,12 +7,13 @@ import { FormAlert } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
 import { ArrowRight, ArrowLeft, ShieldCheck, Sparkles, CreditCard, Building2, Lock } from "lucide-react";
 import { createBookingInquiry, createPaymentCheckout, getListingAvailability } from "@/lib/api/services";
-import { ONLINE_PAYMENTS_ENABLED, redirectToGateway, savePendingPayment } from "@/lib/payments";
+import { ONLINE_PAYMENTS_ENABLED, savePendingPayment, startOnsitePayment } from "@/lib/payments";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal, cartItemQuantity } from "@/lib/pricing/bookingTotals";
 import type { BookingInquiryResponse } from "@/lib/api/types";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
+import { PhoneInput } from "@/components/ui/PhoneInput";
 
 export function CheckoutPage() {
   const router = useRouter();
@@ -28,6 +29,7 @@ export function CheckoutPage() {
   const { openAuthModal } = useAuthModal();
 
   const [step, setStep] = useState<1 | 2>(1);
+  const nationalityManuallyEditedRef = useRef(false);
   const [pendingStep2, setPendingStep2] = useState(false);
   const [pendingSubmit, setPendingSubmit] = useState(false);
   const allowPayAtProperty = cart.every((item: any) => item.allowPayAtProperty !== false);
@@ -307,8 +309,17 @@ export function CheckoutPage() {
           currency: checkout.currency,
         });
         // Keep the cart & contact details intact until /payment/return confirms the hold/charge,
-        // so pressing Back or cancelling on PayHere never drops the guest into an empty cart.
-        redirectToGateway(checkout.url, checkout.method, checkout.fields);
+        // so dismissing the PayHere popup never drops the guest into an empty cart.
+        await startOnsitePayment(checkout.url, checkout.method, checkout.fields, {
+          onDismissed: () => {
+            setIsSubmitting(false);
+            setSubmitError("Payment window was closed. Your details are still saved — click Pay again whenever you're ready.");
+          },
+          onError: (msg) => {
+            setIsSubmitting(false);
+            setSubmitError(msg);
+          },
+        });
         return;
       }
 
@@ -404,12 +415,17 @@ export function CheckoutPage() {
                   <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
                     Phone number <span className="text-red-500">*</span>
                   </label>
-                  <input
-                    type="tel"
+                  <PhoneInput
                     value={form.phone}
-                    onChange={(e) => handleChange("phone", e.target.value)}
-                    placeholder="+1 234 567 8900"
-                    className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+                    onChange={(val) => handleChange("phone", val)}
+                    onCountryDetected={(country) => {
+                      if (!nationalityManuallyEditedRef.current) {
+                        handleChange("nationality", country.name);
+                      }
+                    }}
+                    placeholder="77 123 4567"
+                    inputClassName="!h-[50px] !bg-input-background !border-border !font-normal !text-sm"
+                    buttonClassName="!h-[50px] !border-border"
                   />
                 </div>
               </div>
@@ -422,8 +438,11 @@ export function CheckoutPage() {
                   <input
                     type="text"
                     value={form.nationality}
-                    onChange={(e) => handleChange("nationality", e.target.value)}
-                    placeholder="e.g., American, British"
+                    onChange={(e) => {
+                      nationalityManuallyEditedRef.current = true;
+                      handleChange("nationality", e.target.value);
+                    }}
+                    placeholder="e.g., Sri Lanka, United Kingdom"
                     className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
                   />
                 </div>
