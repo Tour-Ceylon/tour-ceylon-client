@@ -35,12 +35,13 @@ import {
  * would silently stop working.
  */
 
-/** Unchanged from the grid this replaced — four stays, which is inside the
- *  showcase's useful 3-to-MAX_STAYS range. */
-const STAYS_PER_PAGE = 4;
+/** Up to MAX_STAYS (5) ride the showcase; asking for exactly that many keeps
+ *  the API call and the display cap in lockstep. */
+const STAYS_PER_PAGE = 5;
 
-/** The routes the old cards used, kept exactly. */
-const stayHref = (id: string) => `/browse?tab=Stays&listingId=${id}`;
+/** The stay's own detail page — same route every other homepage section's
+ *  listing cards link to (PackageCarousel, TripQuiz, FeaturedShowcase, ...). */
+const stayHref = (id: string) => `/detail/${id}`;
 const ALL_STAYS_HREF = "/browse?tab=Stays";
 
 /**
@@ -90,7 +91,6 @@ function toItem(stay: UiListing): StayShowcaseItem {
       stay.price > 0
         ? formatCurrency(stay.price, stay.baseCurrency)
         : undefined,
-    chips: stay.highlights,
     photo: stayPhoto(stay),
     href: stayHref(stay.id),
   };
@@ -134,7 +134,7 @@ export function StaysSection() {
      it. */
   if (isLoading) {
     return (
-      <section className="relative bg-primary px-8 pb-[10vh] pt-24">
+      <section id="stays" className="relative bg-primary px-8 pb-[10vh] pt-24">
         <div className="mx-auto max-w-[1440px]">
           <StaysHeading className="mb-16" />
           <div className="flex min-h-[320px] flex-col items-center justify-center">
@@ -150,7 +150,7 @@ export function StaysSection() {
 
   if (items.length === 0) {
     return (
-      <section className="relative bg-primary px-8 pb-[10vh] pt-24">
+      <section id="stays" className="relative bg-primary px-8 pb-[10vh] pt-24">
         <div className="mx-auto max-w-[1440px]">
           <StaysHeading className="mb-16" />
           <div className="rounded-2xl border border-dashed border-white/15 py-20 text-center">
@@ -170,16 +170,16 @@ export function StaysSection() {
   }
 
   return (
-    /* NO padding-top and NO horizontal padding here: the pinned stage is the
-       first thing in this branch, so padding above it would leave a strip of
-       empty navy and move where the stage pins. Both presentations supply their
-       own insets — the stage from inside the sticky pane, the stack from its
-       own wrapper. */
-    <section className="relative bg-primary pb-[10vh]">
+    /* NO padding anywhere on this element: the pinned stage, the vertical
+       list and the single-card layout all size and pad themselves (and all
+       three paint their own black background), so any padding here would
+       either leave a strip of mismatched background or shift where the
+       stage pins. */
+    <section id="stays" className="relative" style={{ backgroundColor: "#000" }}>
       <StaysShowcase
         items={items}
         moreHref={ALL_STAYS_HREF}
-        moreLabel="More Stays"
+        moreLabel="View all stays"
       />
     </section>
   );

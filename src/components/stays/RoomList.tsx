@@ -76,7 +76,8 @@ export function RoomList({
     return true;
   };
 
-  const visibleRoomOptions = roomOptions.filter((option) =>
+  const pricedRoomOptions = roomOptions.filter((option) => Number(option.price) > 0);
+  const visibleRoomOptions = pricedRoomOptions.filter((option) =>
     roomFilters.every((filterId) => roomMatchesFilter(option, filterId))
   );
 

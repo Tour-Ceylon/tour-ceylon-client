@@ -2,13 +2,28 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-const BACKEND_URL = process.env.BACKEND_URL || "https://tour-ceylon-server.vercel.app/api/v1";
+const BACKEND_URL =
+  process.env.BACKEND_URL ||
+  (process.env.NODE_ENV === "development"
+    ? "http://127.0.0.1:8000/api/v1"
+    : "https://tour-ceylon-server.vercel.app/api/v1");
 
 const UPSTREAM_TIMEOUT_MS = 25_000;
 
 async function handleRequest(req: NextRequest, props: { params: Promise<{ path: string[] }> }) {
   const params = await props.params;
   const pathParts = params.path || [];
+  if (
+    pathParts.some(
+      (part) =>
+        part === ".." ||
+        part.includes("..") ||
+        part.includes("\\") ||
+        /^https?:/i.test(part)
+    )
+  ) {
+    return NextResponse.json({ detail: "Invalid API path" }, { status: 400 });
+  }
   const path = pathParts.join("/");
   const originalUrl = req.nextUrl.pathname;
   const hasTrailingSlash = originalUrl.endsWith("/");
@@ -27,8 +42,10 @@ async function handleRequest(req: NextRequest, props: { params: Promise<{ path: 
     const headers = new Headers();
     const contentType = req.headers.get("content-type");
     const authorization = req.headers.get("authorization");
+    const idempotencyKey = req.headers.get("idempotency-key");
     if (contentType) headers.set("content-type", contentType);
     if (authorization) headers.set("authorization", authorization);
+    if (idempotencyKey) headers.set("idempotency-key", idempotencyKey);
 
     let body: any = undefined;
     if (req.method !== "GET" && req.method !== "HEAD") {

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { TripProvider } from "@/context/TripContext";
 import { ClerkProvider } from "@clerk/nextjs";
@@ -9,7 +10,29 @@ import { AuthModalProvider } from "@/components/auth/AuthModalProvider";
 import { SplashProvider } from "@/context/SplashContext";
 import { SplashScreen } from "@/components/SplashScreen";
 import { SplashReveal } from "@/components/SplashReveal";
-import { HERO_PRIMARY_IMAGE } from "@/components/home/heroImages";
+import { HERO_POSTER_SRC } from "@/components/home/heroImages";
+
+/* The site's two typefaces, loaded ONCE here rather than per-component (every
+   homepage section used to instantiate its own Playfair_Display with the
+   same --font-playfair variable name — nine copies of one font). Each
+   becomes a CSS variable on <html> below; globals.css's --font-sans/
+   --font-display theme tokens are the only things any component should
+   reference. Weights/styles here are the union of what every former
+   per-component instance asked for, so nothing in the rendered page changes. */
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600", "700"],
+  display: "swap",
+  variable: "--font-inter",
+});
+
+const playfairDisplay = Playfair_Display({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
+  display: "swap",
+  variable: "--font-playfair",
+});
 
 export const metadata: Metadata = {
   title: "Travel Ready Tours - Plan Sri Lanka with Confidence",
@@ -52,7 +75,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${inter.variable} ${playfairDisplay.variable}`}
+    >
       <head>
         {/* 2.9MB of GIF: give it the earliest possible start so the overlay
             never shows a blank frame over #091620. */}
@@ -63,15 +90,18 @@ export default function RootLayout({
           href="/images/splashscreen.gif"
           fetchPriority="high"
         />
-        {/* The hero's first photograph - the one thing behind the splash whose
-            absence would be visible the instant the overlay dissolves. The
-            splash also WAITS on this image (see ScrollHero's heroReady
-            signal), so preloading it shortens the hold as well as smoothing
-            the handoff. */}
+        {/* The hero's poster frame - the one thing behind the splash whose
+            absence would be visible the instant the overlay dissolves. It is
+            the video's `poster`, the whole background on a phone or under
+            reduced motion, and the first frame the splash waits on (see
+            ScrollHero's heroReady signal) - the video itself is deliberately
+            NOT preloaded here: a <link rel="preload" as="video"> would compete
+            with the poster and the splash GIF for bandwidth on the one thing
+            that actually needs to arrive fast. */}
         <link
           rel="preload"
           as="image"
-          href={HERO_PRIMARY_IMAGE}
+          href={HERO_POSTER_SRC}
           fetchPriority="high"
         />
       </head>

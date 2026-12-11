@@ -77,9 +77,36 @@ function resolvePackageMedia(pkg: any) {
   };
 }
 
+/** The package's own stops, in itinerary order. `pkg.destinations` (a real
+ *  array of destination records) wins when present; most "tour" listings
+ *  only ever carry a single `destination`, though, with the REAL multi-stop
+ *  itinerary living in the route string instead (tour_detail.route_summary,
+ *  e.g. "Colombo • Kandy • Ella • Galle") — so that string is split on its
+ *  own "•"/"·" separator as the next fallback, before finally falling back
+ *  to the one `destination` this listing does carry. Used both for the
+ *  package card's own "route" line and (src/components/home/TripQuiz.tsx)
+ *  to look each stop up in src/lib/geo/sriLankaTowns.ts for the results
+ *  island's route line. */
+function destinationNamesOf(pkg: any, route: string): string[] {
+  if (pkg.destinations && pkg.destinations.length > 0) {
+    return pkg.destinations
+      .map((d: any) => d.name || d.destination_name || "")
+      .filter(hasValue);
+  }
+  if (route) {
+    const stops = route
+      .split(/[•·]/)
+      .map((stop: string) => stop.trim())
+      .filter(Boolean);
+    if (stops.length > 0) return stops;
+  }
+  return pkg.destination?.name ? [pkg.destination.name] : [];
+}
+
 export function packageToCardView(pkg: any): PackageCardView {
   const media = resolvePackageMedia(pkg);
   const tourDetail = pkg.tour_detail || pkg.tourDetail || {};
+  const route = pkg.route || pkg.route_label || tourDetail.route_summary || "";
 
   return {
     id: pkg.id,
@@ -88,14 +115,12 @@ export function packageToCardView(pkg: any): PackageCardView {
     description: pkg.description || "",
     image: media.image,
     imageAlt: media.imageAlt,
-    route: pkg.route || pkg.route_label || tourDetail.route_summary || "",
+    route,
     durationLabel: formatDurationDays(pkg.duration || tourDetail.duration_days || 0),
     nightsLabel: formatNights(pkg.nights || Math.max(0, (tourDetail.duration_days || 1) - 1)),
     includes: pkg.includes || pkg.included_items || tourDetail.included_items || [],
     highlights: pkg.highlights || pkg.itinerary_highlights || tourDetail.itinerary_highlights || [],
-    destinationNames: pkg.destinations 
-      ? pkg.destinations.map((d: any) => d.name || d.destination_name || "") 
-      : pkg.destination ? [pkg.destination.name] : [],
+    destinationNames: destinationNamesOf(pkg, route),
     basePrice: pkg.basePrice || pkg.base_price || pkg.from_price?.amount || 0,
     currency: packageCurrency(pkg),
     category: pkg.category || pkg.listing_type || "",

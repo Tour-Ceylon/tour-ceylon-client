@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
 import { CheckCircle, MessageCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { PhoneInput } from "@/components/ui/PhoneInput";
 import { createQuoteRequest } from "@/lib/api/services";
 
 /**
@@ -35,6 +36,7 @@ export function QuoteRequestPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reference, setReference] = useState<string | null>(null);
+  const countryManuallyEditedRef = useRef(false);
 
   // Fill in what the account already knows, without overwriting anything the guest typed.
   const accountEmail = user?.primaryEmailAddress?.emailAddress ?? "";
@@ -137,13 +139,34 @@ export function QuoteRequestPage() {
           Email
           <input className={`${field} mt-1`} type="email" value={value.email} onChange={set("email")} required />
         </label>
-        <label className="text-sm font-semibold">
-          Phone (with country code)
-          <input className={`${field} mt-1`} value={value.phone} onChange={set("phone")} required maxLength={20} />
-        </label>
+        <div className="text-sm font-semibold">
+          <span>Phone (with country code)</span>
+          <PhoneInput
+            value={value.phone}
+            onChange={(val) => setForm((prev) => ({ ...prev, phone: val }))}
+            onCountryDetected={(country) => {
+              if (!countryManuallyEditedRef.current) {
+                setForm((prev) => ({ ...prev, nationality: country.name }));
+              }
+            }}
+            required
+            className="mt-1"
+            inputClassName="!h-11 !bg-background !border-border !font-normal !text-sm"
+            buttonClassName="!h-11 !border-border"
+          />
+        </div>
         <label className="text-sm font-semibold">
           Country
-          <input className={`${field} mt-1`} value={value.nationality} onChange={set("nationality")} maxLength={100} />
+          <input
+            className={`${field} mt-1`}
+            value={value.nationality}
+            onChange={(e) => {
+              countryManuallyEditedRef.current = true;
+              setForm((prev) => ({ ...prev, nationality: e.target.value }));
+            }}
+            placeholder="e.g., Sri Lanka, United Kingdom"
+            maxLength={100}
+          />
         </label>
         <label className="text-sm font-semibold">
           Travelers

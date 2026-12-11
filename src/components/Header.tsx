@@ -1,18 +1,20 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
-  Heart, Globe, DollarSign, User, Compass, LogOut,
-  Home, Navigation, Star, Car, X, Menu, ChevronDown, Package, Luggage
+  Heart, User, LogOut,
+  Home, Navigation, Star, Car, X, Menu, Package, Luggage
 } from "lucide-react";
 import { useUser, UserButton, useClerk } from '@clerk/nextjs';
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useReducedMotion } from "framer-motion";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
-import { motion } from "framer-motion";
-import { useNavbarMetrics } from "@/components/hero/HeroScrollContext";
+import { cn } from "@/components/ui/utils";
+import { useDirectionalFill } from "@/lib/ui/useDirectionalFill";
 
 const navItems = [
   { label: "Packages", path: "/packages", icon: Package },
@@ -21,6 +23,31 @@ const navItems = [
   { label: "Experiences", path: "/browse?tab=experiences", icon: Star },
   { label: "Transport", path: "/browse?tab=transport", icon: Car },
 ];
+
+/** scrollY past which the home page's transparent header turns solid. */
+const SOLID_SCROLL_THRESHOLD = 80;
+
+/** Below this scrollY the header always shows, regardless of direction. */
+const ALWAYS_SHOW_SCROLL_Y = 80;
+
+/** Scroll deltas smaller than this are noise — ignored so a shaky trackpad or
+ *  a sub-pixel scroll-anchoring correction can't flicker the header. */
+const HIDE_IGNORE_PX = 8;
+
+/**
+ * --header-offset: the header's height when it is visible, 0 when it is
+ * hidden — read by every sticky element that pins flush under the header
+ * (detail-page sub-navs, booking sidebars, the homepage's pinned panes; see
+ * --navbar-pinned-top in globals.css, which now aliases this instead of a
+ * flat --header-h) so they slide up and close the gap exactly when the
+ * header does, from the same scroll handler that moves the header itself.
+ */
+function setHeaderOffsetVar(isHidden: boolean) {
+  document.documentElement.style.setProperty(
+    "--header-offset",
+    isHidden ? "0px" : "var(--header-h)"
+  );
+}
 
 function HeaderContent() {
   const pathname = usePathname();
@@ -32,15 +59,115 @@ function HeaderContent() {
   const activeTab = searchParams.get("tab");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  /* Shared with the hero pill — see HeroScrollContext. Never call useScroll here:
-     a second observer would drift a frame behind the pill's dock offset.
+  /* Only the home page gets the transparent-over-hero treatment; every other
+     page is solid navy from the very first paint (no flash, no transition to
+     watch for) — see the .site-header--* classes in globals.css. */
+  const isHome = pathname === "/";
 
-     useNavbarMetrics, never the context directly: Header hydrates inside its own
-     <Suspense> boundary, so the mounted gate has to belong to THIS component.
-     All three heights below come from it, so the whole navbar flips from its
-     static SSR values to the live ones on one signal, in one render. */
-  const { navTopRowHeight, navCategoryRowHeight, navLiveHeight } =
-    useNavbarMetrics();
+  const [scrolledPastThreshold, setScrolledPastThreshold] = useState(false);
+
+  /* Hide-on-scroll-down / show-on-scroll-up. */
+  const [hidden, setHidden] = useState(false);
+
+  /* Keyboard users: a Tab press can land focus inside the header even while
+     it is (visually) slid away, since the transform that hides it does not
+     remove its children from the tab order. onFocus/onBlur here are React's
+     delegated focusin/focusout, which DO bubble, so one pair of handlers on
+     the <header> covers every link and button inside it. The relatedTarget
+     check on blur is what tells "focus moved to another control inside this
+     header" (stay forced-open) apart from "focus left the header entirely"
+     (let scrolling decide again). */
+  const [focusWithin, setFocusWithin] = useState(false);
+  const handleHeaderBlur = (event: React.FocusEvent<HTMLElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+      setFocusWithin(false);
+    }
+  };
+
+  const reducedMotion = Boolean(useReducedMotion());
+  const fill = useDirectionalFill();
+
+  useEffect(() => {
+    /* Forced open: the mobile menu is open, focus is inside the header, or
+       the user has asked for reduced motion — in which case the header
+       simply never slides away rather than only skipping the animation. None
+       of these need a scroll listener: there is nothing left to decide. */
+    const forceVisible = mobileMenuOpen || focusWithin || reducedMotion;
+
+    if (forceVisible) {
+      setHidden(false);
+      setHeaderOffsetVar(false);
+      if (isHome) {
+        setScrolledPastThreshold(window.scrollY > SOLID_SCROLL_THRESHOLD);
+      }
+      return;
+    }
+
+    let rafId = 0;
+    let ticking = false;
+    /* The scrollY the hide/show decision was last anchored to — NOT updated
+       on every frame, only when a decision is made. That is what lets small
+       same-direction movements accumulate past HIDE_IGNORE_PX instead of
+       each one individually resetting the comparison back to 0. */
+    let anchorY = window.scrollY;
+
+    const decide = () => {
+      ticking = false;
+      const y = window.scrollY;
+
+      if (isHome) {
+        setScrolledPastThreshold(y > SOLID_SCROLL_THRESHOLD);
+      }
+
+      if (y < ALWAYS_SHOW_SCROLL_Y) {
+        anchorY = y;
+        setHidden(false);
+        setHeaderOffsetVar(false);
+        return;
+      }
+
+      const delta = y - anchorY;
+      if (Math.abs(delta) < HIDE_IGNORE_PX) return;
+
+      anchorY = y;
+      const goingDown = delta > 0;
+      setHidden(goingDown);
+      setHeaderOffsetVar(goingDown);
+    };
+
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      rafId = requestAnimationFrame(decide);
+    };
+
+    /* Adopts the current scroll position immediately — a page can load
+       already scrolled (restoration, a hash link, a back-navigation), and
+       SiteShell persists across client-side navigations rather than
+       remounting Header, so without this a header left hidden on the page
+       you navigated FROM would stay hidden on the page you land on, even
+       though that page's own scroll position says it should be showing.
+       Next.js can apply its own navigation scroll reset in a commit that
+       lands just after this one, so a second read on the following frame is
+       what lets the later, correct position win. */
+    decide();
+    const resyncFrame = requestAnimationFrame(decide);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      cancelAnimationFrame(rafId);
+      cancelAnimationFrame(resyncFrame);
+    };
+    /* `pathname`, not just `isHome`: two non-home routes both leave isHome
+       false, but each is a fresh page whose scroll position the effect must
+       re-adopt — see the comment above. */
+  }, [mobileMenuOpen, focusWithin, reducedMotion, isHome, pathname]);
+
+  /* Solid whenever we're not on the home page, once scrolled past the
+     threshold on the home page, OR whenever the mobile menu is open — a
+     transparent panel over the hero is unreadable once it is full of nav
+     links and buttons of its own. */
+  const isSolid = !isHome || scrolledPastThreshold || mobileMenuOpen;
 
   const handleSignOut = async () => {
     try {
@@ -60,153 +187,139 @@ function HeaderContent() {
 
   return (
     <header
-      className="sticky top-0 z-50 pointer-events-none"
-      style={{ height: "var(--navbar-height)" }}
+      className={cn(
+        "site-header",
+        isHome && "site-header--fixed",
+        isSolid ? "site-header--solid" : "site-header--transparent",
+        hidden && "site-header--hidden"
+      )}
+      style={{ height: "var(--header-h)" }}
+      onFocus={() => setFocusWithin(true)}
+      onBlur={handleHeaderBlur}
     >
-      {/* The painted shell. Its height is scroll-driven while the <header> above
-          keeps reserving the static --navbar-height, so nothing below the navbar
-          shifts as it shrinks — which is what keeps the hero's scroll ruler (and
-          therefore this very value) stable. */}
-      <motion.div
-        className="nav-glass pointer-events-auto relative"
-        style={{ height: navLiveHeight }}
-      >
-      {/* ── ROW 1: Brand + Utility actions ── */}
-      <div className="nav-row-top">
-        <motion.div
-          className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between"
-          style={{ height: navTopRowHeight }}
-        >
+      <div className="site-header-grid mx-auto h-full max-w-7xl px-4 sm:px-6">
+        {/* Logo — left */}
+        <Link href="/" className="flex items-center no-underline shrink-0 group">
+          <Image
+            src="/images/trt-logo.webp"
+            alt="Travel Ready Tours"
+            width={1196}
+            height={778}
+            priority
+            className="h-11 lg:h-[52px] w-auto object-contain transition-transform group-hover:scale-105"
+          />
+        </Link>
 
-          {/* Logo */}
-          <Link href="/" className="flex items-center gap-4 no-underline shrink-0 group">
-            <img 
-              src="https://res.cloudinary.com/dzpcned7u/image/upload/v1778790446/a1b65fc2-bf24-42b4-a5df-6af1cb9c7038_cyvk3h.png" 
-              alt="Tour Ceylon Logo"
-              className="h-16 w-auto object-contain transition-transform group-hover:scale-105"
-            />
-            <span className="text-2xl font-black tracking-tighter text-primary-foreground uppercase hidden sm:block">
-              Travel Ready <span className="text-accent">Tours</span>
-            </span>
+        {/* Nav links — centre, desktop only (below lg they live in the mobile
+            slide-down panel instead, unchanged). */}
+        <nav
+          className="hidden h-full lg:flex items-center justify-center gap-0.5"
+          aria-label="Main navigation"
+        >
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = isItemActive(item.path);
+            return (
+              <Link
+                key={item.label}
+                href={item.path}
+                className={`nav-bottom-link ${active ? "nav-bottom-link--active" : ""}`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Saved / notifications / auth — right */}
+        <div className="flex items-center gap-1 shrink-0">
+          {/* Saved — the signed-in user's wishlist, served by /saved.
+              No badge: the count would have to come from the wishlist API on
+              every page, and it is a different dataset from the local
+              shortlist this button used to open. */}
+          <Link
+            href="/saved"
+            id="saved-link"
+            className="nav-util-btn relative hidden sm:flex items-center gap-1.5 no-underline"
+            aria-label="Saved items"
+          >
+            <Heart className="w-4 h-4" />
+            <span className="hidden lg:inline">Saved</span>
           </Link>
 
-          {/* Top-row right cluster */}
-          <div className="flex items-center gap-1">
+          {/* Notifications */}
+          <NotificationBell />
 
-            {/* UI-1: the language and currency pickers were removed: they had no handlers, and prices are
-                shown in each listing's own currency. Add them back together with real conversion. */}
-
-            {/* Saved — the signed-in user's wishlist, served by /saved.
-                No badge: the count would have to come from the wishlist API on
-                every page, and it is a different dataset from the local
-                shortlist this button used to open. */}
-            <Link
-              href="/saved"
-              id="saved-link"
-              className="nav-util-btn relative hidden sm:flex items-center gap-1.5 no-underline"
-              aria-label="Saved items"
-            >
-              <Heart className="w-4 h-4" />
-              <span className="hidden lg:inline">Saved</span>
-            </Link>
-
-            {/* Notifications */}
-            <NotificationBell />
-
-            {/* Hamburger — the only way into the panel below lg. */}
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((open) => !open)}
-              aria-expanded={mobileMenuOpen}
-              aria-controls="mobile-nav-panel"
-              aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
-              className="lg:hidden size-11 -mr-1 shrink-0 flex items-center justify-center rounded-xl text-primary-foreground/80 hover:text-accent hover:bg-white/8 transition-colors"
-            >
-              {mobileMenuOpen ? (
-                <X className="w-5 h-5" />
-              ) : (
-                <Menu className="w-5 h-5" />
-              )}
-            </button>
-
-            {/* Auth - Always show buttons for debugging */}
-            <div className="flex items-center gap-1.5 ml-2">
-              {!isLoaded && (
-                <div className="w-20 h-8 bg-muted animate-pulse rounded"></div>
-              )}
-              
-              {isLoaded && !isSignedIn && (
-                <div className="hidden sm:flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    id="sign-in-btn"
-                    onClick={() => openAuthModal({ mode: 'sign-in' })}
-                    className="px-4 py-2 text-sm font-medium text-primary-foreground/80 hover:text-accent transition-colors border border-primary-foreground/25 rounded-lg hover:bg-white/8"
-                  >
-                    Sign in
-                  </button>
-                  <button
-                    type="button"
-                    id="sign-up-btn"
-                    onClick={() => openAuthModal({ mode: 'sign-up' })}
-                    className="px-4 py-2 text-sm font-medium bg-accent text-accent-foreground rounded-lg hover:bg-accent/90 transition-colors shadow-md"
-                  >
-                    Sign up
-                  </button>
-                </div>
-              )}
-
-              {/* No per-surface `appearance` on the UserButton below, on
-                  purpose: the popover, its menu items and the avatar are all
-                  styled by the single config on <ClerkProvider>
-                  (src/lib/auth/clerkAppearance.ts). A local appearance prop
-                  would override it and let the two drift apart. Only the
-                  avatar size, which is specific to this header, stays local. */}
-              {isLoaded && isSignedIn && (
-                <UserButton
-                  appearance={{ elements: { userButtonAvatarBox: "w-9 h-9" } }}
-                >
-                  {/* Clerk's own "Manage account" covers credentials and
-                      profile, so this is labelled for what is actually behind
-                      it — the traveller's bookings and saved items — rather
-                      than repeating "account". */}
-                  <UserButton.MenuItems>
-                    <UserButton.Link
-                      href="/account"
-                      label="My trips & saved"
-                      labelIcon={<Luggage className="w-4 h-4" />}
-                    />
-                  </UserButton.MenuItems>
-                </UserButton>
-              )}
-            </div>
-          </div>
-        </motion.div>
-      </div>
-
-      {/* ── ROW 2: Primary navigation links (desktop only) ── */}
-      <div className="nav-row-bottom bg-[#0a1628]">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
-          <motion.nav
-            className="hidden lg:flex items-center gap-0.5"
-            style={{ height: navCategoryRowHeight }}
-            aria-label="Main navigation"
+          {/* Hamburger — the only way into the panel below lg. */}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((open) => !open)}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-nav-panel"
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+            className="lg:hidden size-11 -mr-1 shrink-0 flex items-center justify-center rounded-xl text-primary-foreground/80 hover:text-accent hover:bg-white/8 transition-colors"
           >
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const active = isItemActive(item.path);
-              return (
-                <Link
-                  key={item.label}
-                  href={item.path}
-                  className={`nav-bottom-link ${active ? "nav-bottom-link--active" : ""}`}
+            {mobileMenuOpen ? (
+              <X className="w-5 h-5" />
+            ) : (
+              <Menu className="w-5 h-5" />
+            )}
+          </button>
+
+          {/* Auth */}
+          <div className="flex items-center gap-1.5 ml-2">
+            {!isLoaded && (
+              <div className="w-20 h-8 bg-muted animate-pulse rounded"></div>
+            )}
+
+            {isLoaded && !isSignedIn && (
+              <div className="hidden sm:flex items-center gap-1.5">
+                <button
+                  type="button"
+                  id="sign-in-btn"
+                  onClick={() => openAuthModal({ mode: 'sign-in' })}
+                  {...fill}
+                  className="btn-fill btn-fill--outline-on-dark px-4 py-2 text-sm font-medium text-primary-foreground/80 transition-colors border border-primary-foreground/25 rounded-lg hover:bg-white/8"
                 >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </motion.nav>
+                  Sign in
+                </button>
+                <button
+                  type="button"
+                  id="sign-up-btn"
+                  onClick={() => openAuthModal({ mode: 'sign-up' })}
+                  {...fill}
+                  className="btn-fill btn-fill--gold-on-dark px-4 py-2 text-sm font-medium bg-accent text-accent-foreground rounded-lg shadow-md transition-colors"
+                >
+                  Sign up
+                </button>
+              </div>
+            )}
+
+            {/* No per-surface `appearance` on the UserButton below, on
+                purpose: the popover, its menu items and the avatar are all
+                styled by the single config on <ClerkProvider>
+                (src/lib/auth/clerkAppearance.ts). A local appearance prop
+                would override it and let the two drift apart. Only the
+                avatar size, which is specific to this header, stays local. */}
+            {isLoaded && isSignedIn && (
+              <UserButton
+                appearance={{ elements: { userButtonAvatarBox: "w-9 h-9" } }}
+              >
+                {/* Clerk's own "Manage account" covers credentials and
+                    profile, so this is labelled for what is actually behind
+                    it — the traveller's bookings and saved items — rather
+                    than repeating "account". */}
+                <UserButton.MenuItems>
+                  <UserButton.Link
+                    href="/account"
+                    label="My trips & saved"
+                    labelIcon={<Luggage className="w-4 h-4" />}
+                  />
+                </UserButton.MenuItems>
+              </UserButton>
+            )}
+          </div>
         </div>
       </div>
 
@@ -214,7 +327,7 @@ function HeaderContent() {
       {mobileMenuOpen && (
         <div
           id="mobile-nav-panel"
-          className="lg:hidden absolute top-full inset-x-0 z-50 border-t border-white/10 py-3 space-y-1 bg-primary/95 backdrop-blur-md shadow-2xl max-h-[calc(100vh-var(--navbar-height))] overflow-y-auto overscroll-contain"
+          className="lg:hidden absolute top-full inset-x-0 z-50 border-t border-white/10 py-3 space-y-1 bg-primary/95 backdrop-blur-md shadow-2xl max-h-[calc(100vh-var(--header-h))] overflow-y-auto overscroll-contain"
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-6">
             {/* Nav links */}
@@ -254,7 +367,8 @@ function HeaderContent() {
                 <button
                   type="button"
                   onClick={() => { openAuthModal({ mode: 'sign-in' }); setMobileMenuOpen(false); }}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-primary-foreground/25 text-primary-foreground/80 hover:bg-white/8 font-medium transition-colors"
+                  {...fill}
+                  className="btn-fill btn-fill--outline-on-dark w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-primary-foreground/25 text-primary-foreground/80 font-medium transition-colors"
                 >
                   <User className="w-4 h-4" />
                   Sign in
@@ -262,7 +376,8 @@ function HeaderContent() {
                 <button
                   type="button"
                   onClick={() => { openAuthModal({ mode: 'sign-up' }); setMobileMenuOpen(false); }}
-                  className="w-full px-4 py-3 rounded-lg bg-accent text-accent-foreground hover:opacity-90 font-medium transition-all shadow-sm"
+                  {...fill}
+                  className="btn-fill btn-fill--gold-on-dark w-full px-4 py-3 rounded-lg bg-accent text-accent-foreground font-medium shadow-sm transition-colors"
                 >
                   Sign up
                 </button>
@@ -284,7 +399,6 @@ function HeaderContent() {
           </div>
         </div>
       )}
-      </motion.div>
     </header>
   );
 }

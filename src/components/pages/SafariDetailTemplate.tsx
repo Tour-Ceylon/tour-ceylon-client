@@ -68,7 +68,7 @@ export interface SafariOption {
   durationLabel: string;
   description: string;
   includesParkFees: boolean;
-  slotType: "Morning" | "Afternoon" | "Full Day";
+  slotType: string;
 }
 
 /** Safari's sections, in the order they appear on the page. Wildlife and the
@@ -105,7 +105,7 @@ export function SafariDetailTemplate({
     return tomorrow.toISOString().slice(0, 10);
   });
 
-  const [selectedTimeSlot, setSelectedTimeSlot] = useState<"Morning" | "Afternoon" | "Full Day">("Morning");
+  const [selectedTimeSlot, setSelectedTimeSlot] = useState<string>("");
   const [passengerCount, setPassengerCount] = useState<number>(2);
 
   const [checkingAvailability, setCheckingAvailability] = useState(false);
@@ -183,18 +183,31 @@ export function SafariDetailTemplate({
             ? "shared_seat"
             : "private_jeep";
 
+        const savedJeepPackages: any[] = Array.isArray((listing.safari_detail as any)?.extra_details?.jeepPackages)
+          ? (listing.safari_detail as any).extra_details.jeepPackages
+          : [];
+        const matchedPkg =
+          savedJeepPackages.find((p) => p?.name && (v.name || "").includes(p.name)) ||
+          savedJeepPackages[idx];
+
+        const resolvedTimeSlot = matchedPkg?.timeSlot || timeSlot;
+        const resolvedSlotKey = matchedPkg?.slotId || resolvedTimeSlot || slotType;
+
         return {
           id: v.id,
           name: v.name || `Jeep Package ${idx + 1}`,
           type: pkgType,
           price: v.pricing?.amount ?? listing.from_price?.amount ?? normalizedListing.price ?? 0,
           currency: v.pricing?.currency ?? listing.base_currency ?? "USD",
-          capacityMax: v.capacity_max || 6,
-          timeSlot,
-          durationLabel,
-          description: `Game drive with licensed naturalist guide (${bookingUnit === "per_person" ? "Per Seat" : "Private Jeep"}).`,
-          includesParkFees: true,
-          slotType,
+          capacityMax: v.capacity_max || matchedPkg?.capacityMax || 6,
+          timeSlot: resolvedTimeSlot,
+          durationLabel: matchedPkg?.durationLabel || durationLabel,
+          description:
+            matchedPkg?.description ||
+            `Game drive with licensed naturalist guide (${bookingUnit === "per_person" ? "Per Seat" : "Private Jeep"}).`,
+          includesParkFees:
+            typeof matchedPkg?.includesParkFees === "boolean" ? matchedPkg.includesParkFees : true,
+          slotType: resolvedSlotKey,
         };
       });
     }
@@ -219,11 +232,45 @@ export function SafariDetailTemplate({
     ];
   }, [listing, normalizedListing]);
 
-  // Derive options filtered by the currently selected session slot (Morning, Afternoon, Full Day)
+  // Dynamic vendor-created time slots (fallback to unique slots from safariOptions)
+  const vendorTimeSlots = useMemo(() => {
+    const rawSlots: any[] = Array.isArray((listing.safari_detail as any)?.extra_details?.timeSlots)
+      ? (listing.safari_detail as any).extra_details.timeSlots.filter((s: any) => s && s.enabled !== false)
+      : [];
+    if (rawSlots.length > 0) {
+      return rawSlots.map((s: any, idx: number) => ({
+        key: s.id || s.label || `slot_${idx}`,
+        title: `${s.category || "Safari"} Session`,
+        time: s.durationLabel || s.label || `${s.startTime || ""} – ${s.endTime || ""}`,
+        label: s.label || s.category || "Safari Session",
+      }));
+    }
+    const seen = new Map<string, { key: string; title: string; time: string; label: string }>();
+    safariOptions.forEach((opt) => {
+      const k = opt.slotType || opt.timeSlot || "Morning";
+      if (!seen.has(k)) {
+        const titlePart = (opt.timeSlot || k).split(" (")[0];
+        seen.set(k, {
+          key: k,
+          title: `${titlePart} Session`,
+          time: opt.durationLabel || opt.timeSlot || k,
+          label: opt.timeSlot || k,
+        });
+      }
+    });
+    return Array.from(seen.values());
+  }, [listing.safari_detail, safariOptions]);
+
+  const activeTimeSlotKey =
+    selectedTimeSlot && vendorTimeSlots.some((s) => s.key === selectedTimeSlot)
+      ? selectedTimeSlot
+      : vendorTimeSlots[0]?.key || "";
+  const activeTimeSlotObj = vendorTimeSlots.find((s) => s.key === activeTimeSlotKey) || vendorTimeSlots[0];
+
+  // Any vehicle package can be booked in any vendor time slot
   const filteredOptions = useMemo(() => {
-    const matching = safariOptions.filter((opt) => opt.slotType === selectedTimeSlot);
-    return matching.length > 0 ? matching : safariOptions;
-  }, [safariOptions, selectedTimeSlot]);
+    return safariOptions;
+  }, [safariOptions]);
 
   // Keep selected option aligned with filtered options for selected time slot
   const selectedOption = useMemo(() => {
@@ -367,30 +414,16 @@ export function SafariDetailTemplate({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {[
-                  {
-                    key: "Morning",
-                    title: "Morning Drive",
-                    time: "06:00 AM – 10:00 AM",
-                  },
-                  {
-                    key: "Afternoon",
-                    title: "Afternoon Drive",
-                    time: "02:30 PM – 06:30 PM",
-                  },
-                  {
-                    key: "Full Day",
-                    title: "Full Day Safari",
-                    time: "06:00 AM – 06:00 PM",
-                  },
-                ].map((slot) => {
-                  const matchingPkg = safariOptions.find((opt) => opt.slotType === slot.key) || safariOptions[0];
-                  const isSelected = selectedTimeSlot === slot.key;
+                {vendorTimeSlots.map((slot) => {
+                  const matchingPkg =
+                    safariOptions.find((opt) => opt.slotType === slot.key || opt.timeSlot === slot.label) ||
+                    safariOptions[0];
+                  const isSelected = activeTimeSlotKey === slot.key;
                   return (
                     <button
                       key={slot.key}
                       onClick={() => {
-                        setSelectedTimeSlot(slot.key as any);
+                        setSelectedTimeSlot(slot.key);
                         if (matchingPkg) {
                           setSelectedVariantId(matchingPkg.id);
                         }
@@ -416,7 +449,7 @@ export function SafariDetailTemplate({
                 <div className="min-w-0">
                   <h2 className="text-2xl font-bold text-foreground break-words">Available Safari Jeep Packages</h2>
                   <p className="text-xs text-muted-foreground font-medium mt-0.5 break-words">
-                    Showing available vehicles for {selectedTimeSlot} Session slot
+                    Showing available vehicles for {activeTimeSlotObj?.title || "selected"} slot
                   </p>
                 </div>
                 <span className="text-xs font-bold px-2.5 py-1 bg-muted text-primary rounded-md border border-border shrink-0 whitespace-nowrap">
@@ -456,7 +489,7 @@ export function SafariDetailTemplate({
                             </span>
                             <span className="hidden sm:inline">•</span>
                             <span className="flex items-center gap-1 min-w-0 break-words">
-                              <Clock className="w-3.5 h-3.5 shrink-0 text-foreground/80" /> {opt.durationLabel}
+                              <Clock className="w-3.5 h-3.5 shrink-0 text-foreground/80" /> {activeTimeSlotObj?.time || opt.durationLabel}
                             </span>
                           </div>
                         </div>
@@ -587,7 +620,7 @@ export function SafariDetailTemplate({
                     const itemWithSafariDetails = {
                       ...tripItem,
                       variantId: selectedOption.id,
-                      variantName: `${selectedOption.name} (${selectedOption.timeSlot})`,
+                      variantName: `${selectedOption.name} (${activeTimeSlotObj?.label || selectedOption.timeSlot})`,
                       price: selectedOption.price,
                       baseCurrency: selectedOption.currency as any,
                       travelDate: safariDate,
@@ -629,17 +662,53 @@ export function SafariDetailTemplate({
                 </button>
               </div>
 
-              {/* Trust Badges */}
-              <div className="mt-6 pt-4 border-t border-border space-y-2 text-xs text-muted-foreground min-w-0">
-                <div className="flex items-start gap-2 min-w-0">
-                  <ShieldCheck className="w-4 h-4 text-[color:var(--forest-green)] shrink-0" />
-                  <span className="min-w-0 break-words">Free Cancellation up to 48 hours</span>
-                </div>
-                <div className="flex items-start gap-2 min-w-0">
-                  <Check className="w-4 h-4 text-primary shrink-0" />
-                  <span className="min-w-0 break-words">Verified 4x4 Jeep with Naturalist Guide</span>
-                </div>
-              </div>
+              {/* Trust Badges & Safari Practical Info */}
+              {(() => {
+                const extra = ((listing.safari_detail as any)?.extra_details ?? {}) as Record<string, any>;
+                const presetLabels: Record<string, string> = {
+                  flexible_24h: "Free Cancellation up to 24 hours",
+                  moderate_48h: "Free Cancellation up to 48 hours",
+                  standard_7d: "Free Cancellation up to 7 days",
+                  non_refundable: "Non-refundable booking",
+                };
+                const cancelText =
+                  listing.safari_detail?.cancellation_policy?.trim() ||
+                  presetLabels[String(extra.cancellationPreset || "")] ||
+                  "Free Cancellation up to 24 hours";
+                const cutoffHours = Number(extra.bookingCutoffHours);
+                const pickupAreas: string[] = Array.isArray(extra.pickupAreas) ? extra.pickupAreas : [];
+
+                return (
+                  <div className="mt-6 pt-4 border-t border-border space-y-2 text-xs text-muted-foreground min-w-0">
+                    <div className="flex items-start gap-2 min-w-0">
+                      <ShieldCheck className="w-4 h-4 text-[color:var(--forest-green)] shrink-0" />
+                      <span className="min-w-0 break-words">{cancelText}</span>
+                    </div>
+                    <div className="flex items-start gap-2 min-w-0">
+                      <Check className="w-4 h-4 text-primary shrink-0" />
+                      <span className="min-w-0 break-words">Verified 4x4 Jeep with Naturalist Guide</span>
+                    </div>
+                    {extra.parkGate && (
+                      <div className="flex items-start gap-2 min-w-0">
+                        <Check className="w-4 h-4 text-primary shrink-0" />
+                        <span className="min-w-0 break-words">Park Gate: {extra.parkGate}</span>
+                      </div>
+                    )}
+                    {Number.isFinite(cutoffHours) && cutoffHours > 0 && (
+                      <div className="flex items-start gap-2 min-w-0">
+                        <Check className="w-4 h-4 text-primary shrink-0" />
+                        <span className="min-w-0 break-words">Book at least {cutoffHours}h before departure</span>
+                      </div>
+                    )}
+                    {pickupAreas.length > 0 && (
+                      <div className="flex items-start gap-2 min-w-0">
+                        <Check className="w-4 h-4 text-primary shrink-0" />
+                        <span className="min-w-0 break-words">Pickup areas: {pickupAreas.join(", ")}</span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
         </div>

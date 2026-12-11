@@ -14,11 +14,13 @@ import {
   INQUIRY_STATUS_LABELS,
   INQUIRY_STATUS_STYLES,
   PAYMENT_METHOD_LABELS,
+  paymentStatusLabel,
 } from "@/lib/inquiryStatus";
 import type { BookingInquiryPublicView, InquiryStatus, PaymentMethodValue } from "@/lib/api/types";
 
 interface ConfirmationView {
   reference: string;
+  rawStatus?: InquiryStatus;
   statusLabel: string;
   statusStyle: { background: string; color: string };
   items: Array<{ title: string; date?: string; amount: number }>;
@@ -27,6 +29,7 @@ interface ConfirmationView {
   total: number;
   currency: string;
   paymentMethod?: PaymentMethodValue | null;
+  paymentStatus?: string | null;
 }
 
 /** One cart line's amount, from the same formula the cart used (price x nights, or x travelers). */
@@ -46,6 +49,7 @@ function fromInquiry(inquiry: BookingInquiryPublicView): ConfirmationView {
   const status = inquiry.status as InquiryStatus;
   return {
     reference: inquiry.reference,
+    rawStatus: status,
     statusLabel: INQUIRY_STATUS_LABELS[status] ?? status,
     statusStyle: INQUIRY_STATUS_STYLES[status] ?? INQUIRY_STATUS_STYLES.pending_contact,
     items: inquiry.cartItems.map((line) => ({
@@ -59,6 +63,7 @@ function fromInquiry(inquiry: BookingInquiryPublicView): ConfirmationView {
     total: inquiry.total,
     currency: inquiry.currency,
     paymentMethod: inquiry.paymentMethod,
+    paymentStatus: inquiry.payment_status,
   };
 }
 
@@ -178,14 +183,37 @@ export function ConfirmationPage() {
     );
   }
 
+  const isConfirmed = view.rawStatus === "quoted" || view.rawStatus === "converted_to_booking";
+  const isCancelled = view.rawStatus === "cancelled";
+  const isPaid = (view.paymentStatus || "").toLowerCase() === "succeeded";
+  const isHeld = (view.paymentStatus || "").toLowerCase() === "authorized";
+
+  const headingTitle = isCancelled
+    ? "Booking cancelled"
+    : isConfirmed
+      ? "Booking confirmed"
+      : isHeld
+        ? "Booking request received — card hold placed"
+        : "Booking request received";
+
+  const headingDescription = isCancelled
+    ? "This booking request has been cancelled."
+    : isConfirmed
+      ? isPaid
+        ? "Your booking is confirmed and your card payment has been completed."
+        : "Your booking has been approved and confirmed by our partner."
+      : isHeld
+        ? "Your card is held (not charged yet) while our partner confirms availability within 48 hours."
+        : "Our team will contact you shortly to confirm availability and next steps.";
+
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 md:py-16">
       <div className="mb-10">
         <SuccessState
           variant="inline"
           icon={CheckCircle}
-          title="Booking request received"
-          description="Our team will contact you shortly to confirm availability and next steps."
+          title={headingTitle}
+          description={headingDescription}
         >
           <div className="inline-block mt-6 px-4 py-2 bg-muted rounded-xl">
             <span className="text-muted-foreground" style={{ fontSize: "0.8125rem" }}>
@@ -195,15 +223,29 @@ export function ConfirmationPage() {
               {view.reference}
             </span>
           </div>
-          <div className="mt-3">
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
             <span
               className="inline-block px-3 py-1 rounded-full text-xs font-semibold"
               style={view.statusStyle}
             >
               {view.statusLabel}
             </span>
+            {view.paymentStatus && (
+              <span
+                className="inline-block px-3 py-1 rounded-full text-xs font-semibold"
+                style={
+                  isPaid
+                    ? { background: "rgba(16, 185, 129, 0.14)", color: "#047857" }
+                    : isHeld
+                      ? { background: "rgba(14, 165, 233, 0.14)", color: "#0369a1" }
+                      : { background: "rgba(100, 116, 139, 0.12)", color: "#475569" }
+                }
+              >
+                {paymentStatusLabel(view.paymentStatus)}
+              </span>
+            )}
             {view.paymentMethod && (
-              <span className="ml-2 text-xs text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {PAYMENT_METHOD_LABELS[view.paymentMethod]}
               </span>
             )}

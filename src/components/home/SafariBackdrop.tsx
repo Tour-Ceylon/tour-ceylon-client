@@ -4,10 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import {
   motion,
   useMotionTemplate,
-  useReducedMotion,
   useScroll,
   useTransform,
 } from "framer-motion";
+import { useHydratedReducedMotion } from "@/components/motion/Reveal";
 import {
   Binoculars,
   Camera,
@@ -268,7 +268,7 @@ function Shape({
 export function SafariBackdrop() {
   const ref = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
-  const reduced = Boolean(useReducedMotion());
+  const reduced = Boolean(useHydratedReducedMotion());
   const wideEnough = useIsAtLeast(MOBILE_BREAKPOINT);
   const mobile = !wideEnough;
 

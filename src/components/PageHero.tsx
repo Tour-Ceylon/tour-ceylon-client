@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { motion, useScroll, useTransform } from "framer-motion";
+import { useHydratedReducedMotion } from "@/components/motion/Reveal";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import type { BrowseTab } from "@/lib/mappers/listings";
 
@@ -149,7 +150,7 @@ export function PageHero({
   subtitle?: string;
 }) {
   const background = HERO_BACKGROUNDS[category];
-  const reduced = useReducedMotion();
+  const reduced = useHydratedReducedMotion();
   const blockRef = useRef<HTMLDivElement>(null);
 
   /* Mounted gate. The server has no scroll position, and framer attaches its

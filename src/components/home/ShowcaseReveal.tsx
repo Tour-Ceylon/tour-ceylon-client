@@ -4,11 +4,11 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
   motion,
   useMotionValue,
-  useReducedMotion,
   useScroll,
   useTransform,
   type MotionValue,
 } from "framer-motion";
+import { useHydratedReducedMotion } from "@/components/motion/Reveal";
 import { smooth, STICKY_TOP } from "@/components/motion/pin";
 
 /**
@@ -169,7 +169,7 @@ export function useStage(
 }
 
 export function ShowcaseReveal({ children }: { children: React.ReactNode }) {
-  const reduced = useReducedMotion();
+  const reduced = useHydratedReducedMotion();
   const trackRef = useRef<HTMLDivElement>(null);
   const boxRef = useRef<HTMLDivElement>(null);
 

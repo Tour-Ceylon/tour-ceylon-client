@@ -575,17 +575,56 @@ export function DetailPage() {
                                           {option.occupancyLabel}
                                       </span>
                                   )}
+                                  {option.durationLabel && <span>{option.durationLabel}</span>}
                                   <span>{option.bookingLabel}</span>
                                 </div>
+                                {option.description && (
+                                  <p className="mt-2 text-xs text-muted-foreground leading-relaxed break-words">
+                                    {option.description}
+                                  </p>
+                                )}
+                                {((Array.isArray(option.timeSlots) && option.timeSlots.length > 0) ||
+                                  (Array.isArray(option.inclusions) && option.inclusions.length > 0)) && (
+                                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                                    {(option.timeSlots ?? []).map((slot: string) => (
+                                      <span
+                                        key={`slot-${slot}`}
+                                        className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-muted text-foreground/80 border border-border/60"
+                                      >
+                                        {slot}
+                                      </span>
+                                    ))}
+                                    {(option.inclusions ?? []).map((inc: string) => (
+                                      <span
+                                        key={`inc-${inc}`}
+                                        className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/5 text-primary border border-primary/15"
+                                      >
+                                        {inc}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                               <div className="text-left sm:text-right sm:shrink-0 min-w-0">
                                 <p className="text-2xl font-black text-primary tracking-tight leading-none mb-1 break-words">
                                   {formatCurrency(option.price, option.currency)}
                                 </p>
                                 <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">
-                                  {listing.listing_type === "hotel" ? "per room" : 
-                                   (option as any).booking_unit === "per_group" ? "per group" : "per person"}
+                                  {listing.listing_type === "hotel"
+                                    ? "per room"
+                                    : (option as any).booking_unit === "per_group"
+                                      ? "per group"
+                                      : (option as any).booking_unit === "per_vehicle"
+                                        ? "per vehicle"
+                                        : (option as any).booking_unit === "per_day"
+                                          ? "per day"
+                                          : "per person"}
                                 </p>
+                                {option.childPrice != null && Number(option.childPrice) > 0 && (
+                                  <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
+                                    Child: {formatCurrency(Number(option.childPrice), option.currency)}
+                                  </p>
+                                )}
                               </div>
                             </div>
                           </button>
@@ -593,6 +632,141 @@ export function DetailPage() {
                     })}
                 </div>
             </div>
+
+            {listing.listing_type === "experience" && (() => {
+              const extra = ((listing.activity_detail as any)?.extra_details ?? {}) as Record<string, any>;
+              const safety = (extra.safetyRequirements ?? {}) as Record<string, any>;
+              const operatingDays: string[] = Array.isArray(extra.operatingDays) ? extra.operatingDays : [];
+              const departureTimes: string[] = Array.isArray(extra.departureTimes) ? extra.departureTimes : [];
+              const notSuitableFor: string[] = Array.isArray(safety.notSuitableFor) ? safety.notSuitableFor : [];
+              const itinerary: any[] = Array.isArray(extra.itinerary) ? extra.itinerary : [];
+              const hasContent =
+                operatingDays.length > 0 ||
+                departureTimes.length > 0 ||
+                safety.minWeightKg ||
+                safety.maxWeightKg ||
+                safety.swimmingRequired ||
+                safety.weatherDependent ||
+                notSuitableFor.length > 0 ||
+                itinerary.length > 0;
+              if (!hasContent) return null;
+
+              return (
+                <div className="bg-card rounded-3xl border border-border p-6 md:p-8 shadow-sm space-y-6">
+                  <div>
+                    <span className="text-primary font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[10px] mb-2 block">
+                      Know before you go
+                    </span>
+                    <h2 className="text-2xl font-bold text-foreground">Schedule &amp; Safety Requirements</h2>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-4 text-sm">
+                    {operatingDays.length > 0 && (
+                      <div className="rounded-2xl border border-border/60 p-4">
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
+                          Operating Days
+                        </p>
+                        <p className="font-semibold text-foreground">{operatingDays.join(", ")}</p>
+                      </div>
+                    )}
+                    {departureTimes.length > 0 && (
+                      <div className="rounded-2xl border border-border/60 p-4">
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
+                          Departure Times
+                        </p>
+                        <p className="font-semibold text-foreground">{departureTimes.join(" · ")}</p>
+                      </div>
+                    )}
+                    {(safety.minWeightKg || safety.maxWeightKg) && (
+                      <div className="rounded-2xl border border-border/60 p-4">
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
+                          Weight Limits
+                        </p>
+                        <p className="font-semibold text-foreground">
+                          {safety.minWeightKg ? `Min ${safety.minWeightKg} kg` : ""}
+                          {safety.minWeightKg && safety.maxWeightKg ? " · " : ""}
+                          {safety.maxWeightKg ? `Max ${safety.maxWeightKg} kg` : ""}
+                        </p>
+                      </div>
+                    )}
+                    {(extra.bookingCutoffHours > 0 || typeof extra.instantConfirmation === "boolean") && (
+                      <div className="rounded-2xl border border-border/60 p-4">
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
+                          Booking Rules
+                        </p>
+                        <p className="font-semibold text-foreground">
+                          {extra.instantConfirmation !== false ? "Instant confirmation" : "Vendor confirmation"}
+                          {Number(extra.bookingCutoffHours) > 0 ? ` · Book ${extra.bookingCutoffHours}h+ ahead` : ""}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {(safety.swimmingRequired || safety.weatherDependent || safety.safetyGearIncluded) && (
+                    <div className="flex flex-wrap gap-2">
+                      {safety.safetyGearIncluded && (
+                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-primary/5 text-primary border border-primary/15">
+                          Safety gear &amp; instructor included
+                        </span>
+                      )}
+                      {safety.swimmingRequired && (
+                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-muted text-foreground border border-border">
+                          Swimming ability required
+                        </span>
+                      )}
+                      {safety.weatherDependent && (
+                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-muted text-foreground border border-border">
+                          Weather-dependent (free reschedule/refund)
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {notSuitableFor.length > 0 && (
+                    <div>
+                      <p className="text-xs font-bold text-foreground mb-2">Not suitable for:</p>
+                      <div className="flex flex-wrap gap-2">
+                        {notSuitableFor.map((item) => (
+                          <span
+                            key={item}
+                            className="px-3 py-1 rounded-full text-xs font-medium bg-muted/70 text-muted-foreground border border-border/60"
+                          >
+                            {item}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {itinerary.length > 0 && (
+                    <div className="pt-4 border-t border-border/60 space-y-3">
+                      <h3 className="text-base font-bold text-foreground">What to Expect</h3>
+                      <div className="space-y-2.5">
+                        {itinerary.map((stop, idx) => (
+                          <div key={stop.id || idx} className="rounded-2xl border border-border/60 p-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {stop.time && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary">
+                                  {stop.time}
+                                </span>
+                              )}
+                              <p className="text-sm font-bold text-foreground">
+                                {stop.title || `Step ${idx + 1}`}
+                              </p>
+                            </div>
+                            {stop.description && (
+                              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                                {stop.description}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {(generalAddOns.length > 0 || roomAddOnGroups.length > 0) && (
               <ListingAddOnsSection

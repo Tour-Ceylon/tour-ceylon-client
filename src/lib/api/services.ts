@@ -317,11 +317,13 @@ export async function createTransportBooking(
 }
 
 export async function createPaymentCheckout(
-  payload: PaymentCheckoutRequest
+  payload: PaymentCheckoutRequest,
+  idempotencyKey?: string
 ): Promise<PaymentCheckoutResponse> {
   return apiRequest<PaymentCheckoutResponse>("/payments/checkout", {
     method: "POST",
     requiresAuth: false,
+    headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
     body: JSON.stringify(payload),
   });
 }
@@ -332,10 +334,14 @@ export async function getPayLink(token: string): Promise<PayLinkSummary> {
   });
 }
 
-export async function startPayLinkCheckout(token: string): Promise<PaymentCheckoutResponse> {
+export async function startPayLinkCheckout(
+  token: string,
+  idempotencyKey?: string
+): Promise<PaymentCheckoutResponse> {
   return apiRequest<PaymentCheckoutResponse>(`/payments/pay-link/${encodeURIComponent(token)}/checkout`, {
     method: "POST",
     requiresAuth: false,
+    headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
   });
 }
 

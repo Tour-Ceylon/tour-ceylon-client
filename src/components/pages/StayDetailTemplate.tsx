@@ -315,6 +315,14 @@ export function StayDetailTemplate({
       checkInDate && checkOutDate ? `${checkInDate} to ${checkOutDate}` : checkInDate;
     const perNightTotal = selection.currencySubtotals[0]?.perNight ?? 0;
 
+    const rawPolicy = String(
+      (listing as any)?.stay_property?.payment_policy ||
+      (listing as any)?.stayProperty?.paymentPolicy ||
+      (listing as any)?.payment_policy ||
+      ""
+    ).toLowerCase();
+    const allowPayAtProperty = !["online_only", "full_online_payment", "online_payment"].includes(rawPolicy);
+
     const itemWithMultiRooms = {
       ...tripItem,
       variantName: selection.label ?? tripItem.variantName,
@@ -326,6 +334,7 @@ export function StayDetailTemplate({
       checkOutDate,
       travelCount: Math.max(1, selection.totalRooms),
       passengers: guestCount,
+      allowPayAtProperty,
       selectedRooms: selection.summary.map((entry) => ({
         roomId: entry.option.id,
         roomName: entry.option.name,
@@ -620,21 +629,74 @@ export function StayDetailTemplate({
             {/* 7. Policies Section */}
             <div id="policies" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
               <h2 className="text-2xl font-bold text-foreground mb-6">House Rules & Policies</h2>
-              <div className="space-y-6">
-                {(cancellationPolicy.length > 0 || groupSize !== null) && (
-                  <div className="grid md:grid-cols-2 gap-4">
-                    {cancellationPolicy.length > 0 && (
-                      <CancellationPolicyCard policy={cancellationPolicy} />
+              {(() => {
+                const stayObj = ((listing as any)?.stay_property || (listing as any)?.stayProperty || {}) as Record<string, any>;
+                const rawPolicies = (stayObj.policies ?? {}) as Record<string, any>;
+                const rawMeta = (stayObj.metadata ?? {}) as Record<string, any>;
+                const mealPlanLabels: Record<string, string> = {
+                  room_only: "Room Only",
+                  bed_and_breakfast: "Bed & Breakfast (BB)",
+                  half_board: "Half Board (HB)",
+                  full_board: "Full Board (FB)",
+                  all_inclusive: "All-Inclusive (AI)",
+                };
+                const cancellationLabels: Record<string, string> = {
+                  flexible_24h: "Free cancellation up to 24 hours before check-in.",
+                  moderate_48h: "Free cancellation up to 48 hours before check-in.",
+                  standard_7d: "Free cancellation up to 7 days before check-in.",
+                  non_refundable: "Non-refundable booking.",
+                };
+                const effectiveCancellation =
+                  cancellationPolicy ||
+                  cancellationLabels[String(rawPolicies.cancellationPolicy || "")] ||
+                  "";
+                const extraChips: string[] = [];
+                if (Array.isArray(rawPolicies.mealPlans) && rawPolicies.mealPlans.length > 0) {
+                  extraChips.push(
+                    `Meal plans: ${rawPolicies.mealPlans
+                      .map((p: string) => mealPlanLabels[p] || p)
+                      .join(", ")}`
+                  );
+                }
+                const cp = rawPolicies.childrenPolicy;
+                if (cp && typeof cp === "object") {
+                  if (cp.childrenAllowed === false) {
+                    extraChips.push("Adults only (children not permitted)");
+                  } else if (cp.freeUnderAge) {
+                    extraChips.push(`Children welcome (free under age ${cp.freeUnderAge})`);
+                  } else {
+                    extraChips.push("Children welcome");
+                  }
+                  if (cp.extraBedAvailable) {
+                    extraChips.push(
+                      cp.extraBedFee ? `Extra bed available (+${cp.extraBedFee}/night)` : "Extra bed available"
+                    );
+                  }
+                  if (cp.cribAvailable) extraChips.push("Baby cot / crib available");
+                }
+                if (rawMeta.sltdaRegistrationNumber) {
+                  extraChips.push(`SLTDA Registered: ${rawMeta.sltdaRegistrationNumber}`);
+                }
+                const allPolicyChips = Array.from(new Set([...listingPolicies(listing), ...extraChips]));
+
+                return (
+                  <div className="space-y-6">
+                    {(effectiveCancellation.length > 0 || groupSize !== null) && (
+                      <div className="grid md:grid-cols-2 gap-4">
+                        {effectiveCancellation.length > 0 && (
+                          <CancellationPolicyCard policy={effectiveCancellation} />
+                        )}
+                        {groupSize !== null && <GroupSizeCard groupSize={groupSize} />}
+                      </div>
                     )}
-                    {groupSize !== null && <GroupSizeCard groupSize={groupSize} />}
+                    {allPolicyChips.length > 0 && (
+                      <div className="pt-4 border-t border-border/60">
+                        <PolicyChips items={allPolicyChips} />
+                      </div>
+                    )}
                   </div>
-                )}
-                {listingPolicies(listing).length > 0 && (
-                  <div className="pt-4 border-t border-border/60">
-                    <PolicyChips items={listingPolicies(listing)} />
-                  </div>
-                )}
-              </div>
+                );
+              })()}
             </div>
 
             {/* 9. Similar Stays Section */}

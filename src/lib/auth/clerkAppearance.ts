@@ -35,9 +35,11 @@ const DESTRUCTIVE = "#d4183d";
 const MUTED_FOREGROUND = "#6b6257";
 const BORDER = "#e0dacb";
 
-/** Matches the body stack in globals.css (Inter is loaded there via @import). */
-const FONT_STACK =
-  "'Inter', system-ui, -apple-system, sans-serif";
+/** Same token the body stack in globals.css uses — Inter is loaded once via
+ *  next/font/google in layout.tsx and exposed as this CSS variable; unlike
+ *  the colours above, Clerk applies fontFamily as plain CSS rather than
+ *  parsing it to derive shades, so the variable resolves fine here. */
+const FONT_STACK = "var(--font-sans)";
 
 // Deliberately un-annotated: Clerk 7 does not publicly re-export its
 // `Appearance` type, and passing the inferred object to
