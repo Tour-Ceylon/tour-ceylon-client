@@ -8,7 +8,7 @@ import { getPayLink, startPayLinkCheckout } from "@/lib/api/services";
 import { ApiError } from "@/lib/api/client";
 import type { PayLinkSummary } from "@/lib/api/types";
 import { formatCurrency } from "@/lib/mappers/listings";
-import { redirectToGateway, savePendingPayment } from "@/lib/payments";
+import { savePendingPayment, startOnsitePayment } from "@/lib/payments";
 
 /** The page behind the "Pay now" button in the email sent when the team confirms a stay. */
 
@@ -33,9 +33,9 @@ function Notice({ icon, title, body, action }: { icon: React.ReactNode; title: s
 }
 
 const ContactLink = () => (
-  <Link href="/contact" className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground">
-    Contact Us
-  </Link>
+  <a href="mailto:info@trt.lk" className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground">
+    Contact Us (info@trt.lk)
+  </a>
 );
 
 export function PayLinkPage({ token }: { token: string }) {
@@ -74,7 +74,16 @@ export function PayLinkPage({ token }: { token: string }) {
         currency: checkout.currency,
         kind: "pay-link",
       });
-      redirectToGateway(checkout.url, checkout.method, checkout.fields);
+      await startOnsitePayment(checkout.url, checkout.method, checkout.fields, {
+        onDismissed: () => {
+          setIsPaying(false);
+          setPayError("Payment window was closed. Click Pay now to try again.");
+        },
+        onError: (msg) => {
+          setIsPaying(false);
+          setPayError(msg);
+        },
+      });
     } catch (error) {
       setPayError(
         error instanceof Error && error.message

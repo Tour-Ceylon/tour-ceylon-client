@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { FieldError, FormAlert, INVALID_FIELD } from "@/components/states";
@@ -11,6 +11,7 @@ import { TAX_LABEL, cartDisplayTotals } from "@/lib/pricing/bookingTotals";
 import { format } from "date-fns";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
+import { PhoneInput } from "@/components/ui/PhoneInput";
 
 export function ContactDetailsPage() {
   const router = useRouter();
@@ -23,6 +24,7 @@ export function ContactDetailsPage() {
   const { openAuthModal } = useAuthModal();
 
   const [isLoaded, setIsLoaded] = useState(false);
+  const nationalityManuallyEditedRef = useRef(false);
 
   const initialTravelers = useMemo(() => {
     const cartPassengers = cart.reduce((max, item) => Math.max(max, (item as any).passengers || 0), 0);
@@ -346,12 +348,16 @@ export function ContactDetailsPage() {
                 <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider">
                   Phone number <span className="text-rose-500">*</span>
                 </label>
-                <input
-                  type="tel"
+                <PhoneInput
                   value={form.phone}
-                  onChange={(e) => handleChange("phone", e.target.value)}
-                  placeholder="+1 234 567 8900"
-                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.phone ? ` ${INVALID_FIELD}` : ""}`}
+                  onChange={(val) => handleChange("phone", val)}
+                  onCountryDetected={(country) => {
+                    if (!nationalityManuallyEditedRef.current) {
+                      handleChange("nationality", country.name);
+                    }
+                  }}
+                  invalid={Boolean(fieldErrors.phone)}
+                  placeholder="77 123 4567"
                 />
                 <FieldError message={fieldErrors.phone} />
               </div>
@@ -365,8 +371,11 @@ export function ContactDetailsPage() {
                 <input
                   type="text"
                   value={form.nationality}
-                  onChange={(e) => handleChange("nationality", e.target.value)}
-                  placeholder="e.g., American, British"
+                  onChange={(e) => {
+                    nationalityManuallyEditedRef.current = true;
+                    handleChange("nationality", e.target.value);
+                  }}
+                  placeholder="e.g., Sri Lanka, United Kingdom"
                   className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.nationality ? ` ${INVALID_FIELD}` : ""}`}
                 />
                 <FieldError message={fieldErrors.nationality} />

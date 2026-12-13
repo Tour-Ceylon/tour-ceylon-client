@@ -24,6 +24,7 @@ export interface TripItem {
   variantId?: string;
   variantName?: string;
   bookingUnit?: BookingUnit;
+  selectedTimeSlot?: string;
   day?: number;
   cancellation?: string;
   travelDate?: string;

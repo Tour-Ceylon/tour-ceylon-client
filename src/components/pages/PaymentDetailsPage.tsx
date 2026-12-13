@@ -7,7 +7,7 @@ import { FormAlert } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
 import { ArrowLeft, ShieldCheck, Loader2, CheckCircle, CreditCard, Building2, Lock, Sparkles } from "lucide-react";
 import { createBookingInquiry, createPaymentCheckout, getListingAvailability } from "@/lib/api/services";
-import { ONLINE_PAYMENTS_ENABLED, redirectToGateway, savePendingPayment } from "@/lib/payments";
+import { ONLINE_PAYMENTS_ENABLED, savePendingPayment, startOnsitePayment } from "@/lib/payments";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal, cartItemQuantity } from "@/lib/pricing/bookingTotals";
 import { format } from "date-fns";
@@ -34,18 +34,20 @@ export function PaymentDetailsPage() {
   const [pendingSubmit, setPendingSubmit] = useState(false);
 
   const [contactDetails, setContactDetails] = useState<any>(null);
-  // All categories (Stays, Tours, Safaris, Experiences) can authorise online at checkout with a 48h free hold.
+  // Card Payment is ALWAYS enabled across every property/listing; Pay at Property is optional per property.
   const onlineAtCheckout = ONLINE_PAYMENTS_ENABLED;
+  const allowPayAtProperty = cart.every((item: any) => item.allowPayAtProperty !== false);
   const [paymentMethod, setPaymentMethod] = useState<"pay_at_property" | "online">(
     ONLINE_PAYMENTS_ENABLED ? "online" : "pay_at_property"
   );
   // Set once the server has the booking request, so retrying a failed payment never creates a second one.
   useEffect(() => {
     if (!onlineAtCheckout && paymentMethod === "online") setPaymentMethod("pay_at_property");
-  }, [onlineAtCheckout, paymentMethod]);
+    if (!allowPayAtProperty && onlineAtCheckout && paymentMethod === "pay_at_property") setPaymentMethod("online");
+  }, [onlineAtCheckout, allowPayAtProperty, paymentMethod]);
   const createdInquiry = useRef<{ id: string; reference: string; createdAt?: string } | null>(null);
   const idempotencyKeyRef = useRef<string | null>(null);
-  const payingOnline = onlineAtCheckout && paymentMethod === "online";
+  const payingOnline = onlineAtCheckout && (!allowPayAtProperty || paymentMethod === "online");
   const [isLoaded, setIsLoaded] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -215,8 +217,17 @@ export function PaymentDetailsPage() {
             currency: checkout.currency,
           });
           // Keep cart & contact details intact until /payment/return confirms the hold/charge.
-          redirectToGateway(checkout.url, checkout.method, checkout.fields);
-          return; // the browser leaves for the payment page
+          await startOnsitePayment(checkout.url, checkout.method, checkout.fields, {
+            onDismissed: () => {
+              setIsSubmitting(false);
+              setSubmitError("Payment window was closed. Your booking details are still saved — you can retry anytime.");
+            },
+            onError: (msg) => {
+              setIsSubmitting(false);
+              setSubmitError(msg);
+            },
+          });
+          return;
         } catch (paymentError) {
           // The request is saved already; keep the cart so the customer can retry the payment.
           console.error("Could not start online payment", paymentError);
@@ -455,6 +466,7 @@ export function PaymentDetailsPage() {
                   </button>
                 )}
 
+                {allowPayAtProperty && (
                 <button
                   type="button"
                   onClick={() => setPaymentMethod("pay_at_property")}
@@ -487,6 +499,7 @@ export function PaymentDetailsPage() {
                     </p>
                   </div>
                 </button>
+                )}
               </div>
             </div>
 

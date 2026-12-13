@@ -67,10 +67,10 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
 
               <div className="flex items-center gap-4">
                 {[
-                    { icon: Instagram, label: "Instagram", href: "https://www.instagram.com/travel_ready_tours?utm_source=ig_web_button_share_sheet&igsh=ZDNlZDc0MzIxNw==" },
+                    { icon: Instagram, label: "Instagram", href: "https://www.instagram.com/travel.ready.tours/?hl=en" },
                     // { icon: Facebook, label: "Facebook", href: "https://facebook.com/travelreadytours" },
                     { icon: SiTripadvisor, label: "TripAdvisor", href: "https://www.tripadvisor.com/Attraction_Review-g293962-d34196448-Reviews-Travel_Ready_Tours-Colombo_Western_Province.html" },
-                    { icon: Linkedin, label: "Linkedin", href: "https://www.linkedin.com/in/travel-ready-tours-6444871a4/" }
+                    { icon: Linkedin, label: "LinkedIn", href: "https://www.linkedin.com/company/trt-lk/" }
                 ].map((social) => (
                     <a
                         key={social.label}
@@ -119,19 +119,29 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
               </h4>
               <ul className="space-y-3">
                 {[
-                  "Help Center",
-                  "Cancellation Policy",
-                  "Contact Us",
-                  "Privacy Policy",
-                  "Terms of Service",
+                  { label: "Help Center & FAQ", href: "/#faq" },
+                  { label: "Track / Cancel Request", href: "/requests" },
+                  { label: "Cancellation Policy", href: "/cancellation" },
+                  { label: "Contact: info@trt.lk", href: "mailto:info@trt.lk", external: true },
+                  { label: "Privacy Policy", href: "/privacy" },
+                  { label: "Terms of Service", href: "/terms" },
                 ].map((item) => (
-                  <li key={item}>
-                    <a
-                      href="#"
-                      className="flex min-h-[36px] items-center py-0 pointer-coarse:py-1 text-[14px] font-bold text-primary-foreground/70 hover:text-accent transition-colors uppercase tracking-widest"
-                    >
-                      {item}
-                    </a>
+                  <li key={item.label}>
+                    {item.external ? (
+                      <a
+                        href={item.href}
+                        className="flex min-h-[36px] items-center py-0 pointer-coarse:py-1 text-[14px] font-bold text-primary-foreground/70 hover:text-accent transition-colors uppercase tracking-widest"
+                      >
+                        {item.label}
+                      </a>
+                    ) : (
+                      <Link
+                        href={item.href}
+                        className="flex min-h-[36px] items-center py-0 pointer-coarse:py-1 text-[14px] font-bold text-primary-foreground/70 hover:text-accent transition-colors uppercase tracking-widest"
+                      >
+                        {item.label}
+                      </Link>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -171,9 +181,9 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
                 &copy; {new Date().getFullYear()} Travel Ready Tours. All rights reserved.
             </p>
             <div className="flex items-center gap-8">
-                <a href="#" className="text-[10px] font-black uppercase tracking-[0.2em] text-primary-foreground/70/60 hover:text-accent transition-colors">PRIVACY</a>
-                <a href="#" className="text-[10px] font-black uppercase tracking-[0.2em] text-primary-foreground/70/60 hover:text-accent transition-colors">TERMS</a>
-                <a href="#" className="text-[10px] font-black uppercase tracking-[0.2em] text-primary-foreground/70/60 hover:text-accent transition-colors">COOKIES</a>
+                <Link href="/privacy" className="text-[10px] font-black uppercase tracking-[0.2em] text-primary-foreground/70/60 hover:text-accent transition-colors">PRIVACY</Link>
+                <Link href="/terms" className="text-[10px] font-black uppercase tracking-[0.2em] text-primary-foreground/70/60 hover:text-accent transition-colors">TERMS</Link>
+                <Link href="/privacy" className="text-[10px] font-black uppercase tracking-[0.2em] text-primary-foreground/70/60 hover:text-accent transition-colors">COOKIES</Link>
             </div>
           </div>
         </motion.div>

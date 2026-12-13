@@ -84,6 +84,7 @@ export function DetailPage() {
   const [stayProperty, setStayProperty] = useState<StayPropertyResponse | null>(null);
   const [selectedMediaId, setSelectedMediaId] = useState<string | null>(null);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [selectedTimeSlot, setSelectedTimeSlot] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -128,11 +129,48 @@ export function DetailPage() {
     void load();
   }, [id]);
 
-  const tripItem = useMemo(
-    () =>
-      listing ? listingToTripItem(listing, getSelectedVariant(listing, selectedVariantId)) : null,
-    [listing, selectedVariantId]
-  );
+  const experienceTimeSlots = useMemo<Array<{ id: string; label: string; category?: string; durationLabel?: string }>>(() => {
+    const extra = ((listing?.activity_detail as any)?.extra_details ?? {}) as Record<string, any>;
+    if (Array.isArray(extra.experienceTimeSlots) && extra.experienceTimeSlots.length > 0) {
+      return extra.experienceTimeSlots
+        .filter((s: any) => s && s.enabled !== false && s.label)
+        .map((s: any, idx: number) => ({
+          id: s.id || `slot-${idx}`,
+          label: String(s.label),
+          category: s.category ? String(s.category) : undefined,
+          durationLabel: s.durationLabel ? String(s.durationLabel) : undefined,
+        }));
+    }
+    if (Array.isArray(extra.departureTimes) && extra.departureTimes.length > 0) {
+      return extra.departureTimes
+        .filter((t: any) => typeof t === "string" && t.trim())
+        .map((t: string, idx: number) => ({ id: `dep-${idx}`, label: t.trim() }));
+    }
+    return [];
+  }, [listing]);
+
+  useEffect(() => {
+    if (experienceTimeSlots.length > 0) {
+      setSelectedTimeSlot((prev) =>
+        prev && experienceTimeSlots.some((s) => s.label === prev) ? prev : experienceTimeSlots[0].label
+      );
+    } else {
+      setSelectedTimeSlot(null);
+    }
+  }, [experienceTimeSlots]);
+
+  const tripItem = useMemo(() => {
+    if (!listing) return null;
+    const base = listingToTripItem(listing, getSelectedVariant(listing, selectedVariantId));
+    if (selectedTimeSlot && (listing.listing_type === "experience" || listing.listing_type === "safari")) {
+      return {
+        ...base,
+        title: `${base.title} (${selectedTimeSlot})`,
+        selectedTimeSlot,
+      };
+    }
+    return base;
+  }, [listing, selectedVariantId, selectedTimeSlot]);
   const normalizedListing = useMemo(
     () => (listing ? normalizeListing(listing) : null),
     [listing]
@@ -533,8 +571,42 @@ export function DetailPage() {
 
             {/* variant options */}
             <div className="bg-card rounded-3xl border border-border p-6 md:p-8 shadow-sm">
+                {experienceTimeSlots.length > 0 && (
+                  <div className="mb-8 pb-6 border-b border-border/60">
+                    <span className="text-primary font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[10px] mb-2 block break-words">
+                      Step 1 · Choose Time Slot
+                    </span>
+                    <h2 className="text-xl font-bold text-foreground mb-4">Available Time Slots</h2>
+                    <div className="flex flex-wrap gap-2.5">
+                      {experienceTimeSlots.map((slot) => {
+                        const active = selectedTimeSlot === slot.label;
+                        return (
+                          <button
+                            key={slot.id}
+                            type="button"
+                            onClick={() => setSelectedTimeSlot(slot.label)}
+                            className={cn(
+                              "px-4 py-2.5 rounded-xl border-2 text-left transition-all",
+                              active
+                                ? "border-primary bg-primary/[0.06] text-foreground shadow-sm"
+                                : "border-border/60 text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                            )}
+                          >
+                            <span className="block text-sm font-bold">{slot.label}</span>
+                            {slot.durationLabel && (
+                              <span className="block text-[11px] opacity-75">{slot.durationLabel}</span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 <div className="mb-8">
-                  <span className="text-primary font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[10px] mb-2 block break-words">Choose your experience</span>
+                  <span className="text-primary font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[10px] mb-2 block break-words">
+                    {experienceTimeSlots.length > 0 ? "Step 2 · Choose Package" : "Choose your experience"}
+                  </span>
                   <h2 className="text-2xl font-bold text-foreground">Available Options</h2>
                 </div>
 
@@ -575,17 +647,47 @@ export function DetailPage() {
                                           {option.occupancyLabel}
                                       </span>
                                   )}
+                                  {option.durationLabel && <span>{option.durationLabel}</span>}
                                   <span>{option.bookingLabel}</span>
                                 </div>
+                                {option.description && (
+                                  <p className="mt-2 text-xs text-muted-foreground leading-relaxed break-words">
+                                    {option.description}
+                                  </p>
+                                )}
+                                {Array.isArray(option.inclusions) && option.inclusions.length > 0 && (
+                                  <div className="mt-2.5 flex flex-wrap gap-1.5">
+                                    {(option.inclusions ?? []).map((inc: string) => (
+                                      <span
+                                        key={`inc-${inc}`}
+                                        className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/5 text-primary border border-primary/15"
+                                      >
+                                        {inc}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
                               </div>
                               <div className="text-left sm:text-right sm:shrink-0 min-w-0">
                                 <p className="text-2xl font-black text-primary tracking-tight leading-none mb-1 break-words">
                                   {formatCurrency(option.price, option.currency)}
                                 </p>
                                 <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground opacity-60">
-                                  {listing.listing_type === "hotel" ? "per room" : 
-                                   (option as any).booking_unit === "per_group" ? "per group" : "per person"}
+                                  {listing.listing_type === "hotel"
+                                    ? "per room"
+                                    : (option as any).booking_unit === "per_group"
+                                      ? "per group"
+                                      : (option as any).booking_unit === "per_vehicle"
+                                        ? "per vehicle"
+                                        : (option as any).booking_unit === "per_day"
+                                          ? "per day"
+                                          : "per person"}
                                 </p>
+                                {option.childPrice != null && Number(option.childPrice) > 0 && (
+                                  <p className="mt-1 text-[11px] font-semibold text-muted-foreground">
+                                    Child: {formatCurrency(Number(option.childPrice), option.currency)}
+                                  </p>
+                                )}
                               </div>
                             </div>
                           </button>
@@ -593,6 +695,141 @@ export function DetailPage() {
                     })}
                 </div>
             </div>
+
+            {listing.listing_type === "experience" && (() => {
+              const extra = ((listing.activity_detail as any)?.extra_details ?? {}) as Record<string, any>;
+              const safety = (extra.safetyRequirements ?? {}) as Record<string, any>;
+              const operatingDays: string[] = Array.isArray(extra.operatingDays) ? extra.operatingDays : [];
+              const departureTimes: string[] = Array.isArray(extra.departureTimes) ? extra.departureTimes : [];
+              const notSuitableFor: string[] = Array.isArray(safety.notSuitableFor) ? safety.notSuitableFor : [];
+              const itinerary: any[] = Array.isArray(extra.itinerary) ? extra.itinerary : [];
+              const hasContent =
+                operatingDays.length > 0 ||
+                departureTimes.length > 0 ||
+                safety.minWeightKg ||
+                safety.maxWeightKg ||
+                safety.swimmingRequired ||
+                safety.weatherDependent ||
+                notSuitableFor.length > 0 ||
+                itinerary.length > 0;
+              if (!hasContent) return null;
+
+              return (
+                <div className="bg-card rounded-3xl border border-border p-6 md:p-8 shadow-sm space-y-6">
+                  <div>
+                    <span className="text-primary font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[10px] mb-2 block">
+                      Know before you go
+                    </span>
+                    <h2 className="text-2xl font-bold text-foreground">Schedule &amp; Safety Requirements</h2>
+                  </div>
+
+                  <div className="grid sm:grid-cols-2 gap-4 text-sm">
+                    {operatingDays.length > 0 && (
+                      <div className="rounded-2xl border border-border/60 p-4">
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
+                          Operating Days
+                        </p>
+                        <p className="font-semibold text-foreground">{operatingDays.join(", ")}</p>
+                      </div>
+                    )}
+                    {departureTimes.length > 0 && (
+                      <div className="rounded-2xl border border-border/60 p-4">
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
+                          Departure Times
+                        </p>
+                        <p className="font-semibold text-foreground">{departureTimes.join(" · ")}</p>
+                      </div>
+                    )}
+                    {(safety.minWeightKg || safety.maxWeightKg) && (
+                      <div className="rounded-2xl border border-border/60 p-4">
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
+                          Weight Limits
+                        </p>
+                        <p className="font-semibold text-foreground">
+                          {safety.minWeightKg ? `Min ${safety.minWeightKg} kg` : ""}
+                          {safety.minWeightKg && safety.maxWeightKg ? " · " : ""}
+                          {safety.maxWeightKg ? `Max ${safety.maxWeightKg} kg` : ""}
+                        </p>
+                      </div>
+                    )}
+                    {(extra.bookingCutoffHours > 0 || typeof extra.instantConfirmation === "boolean") && (
+                      <div className="rounded-2xl border border-border/60 p-4">
+                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
+                          Booking Rules
+                        </p>
+                        <p className="font-semibold text-foreground">
+                          {extra.instantConfirmation !== false ? "Instant confirmation" : "Vendor confirmation"}
+                          {Number(extra.bookingCutoffHours) > 0 ? ` · Book ${extra.bookingCutoffHours}h+ ahead` : ""}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {(safety.swimmingRequired || safety.weatherDependent || safety.safetyGearIncluded) && (
+                    <div className="flex flex-wrap gap-2">
+                      {safety.safetyGearIncluded && (
+                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-primary/5 text-primary border border-primary/15">
+                          Safety gear &amp; instructor included
+                        </span>
+                      )}
+                      {safety.swimmingRequired && (
+                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-muted text-foreground border border-border">
+                          Swimming ability required
+                        </span>
+                      )}
+                      {safety.weatherDependent && (
+                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-muted text-foreground border border-border">
+                          Weather-dependent (free reschedule/refund)
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  {notSuitableFor.length > 0 && (
+                    <div>
+                      <p className="text-xs font-bold text-foreground mb-2">Not suitable for:</p>
+                      <div className="flex flex-wrap gap-2">
+                        {notSuitableFor.map((item) => (
+                          <span
+                            key={item}
+                            className="px-3 py-1 rounded-full text-xs font-medium bg-muted/70 text-muted-foreground border border-border/60"
+                          >
+                            {item}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {itinerary.length > 0 && (
+                    <div className="pt-4 border-t border-border/60 space-y-3">
+                      <h3 className="text-base font-bold text-foreground">What to Expect</h3>
+                      <div className="space-y-2.5">
+                        {itinerary.map((stop, idx) => (
+                          <div key={stop.id || idx} className="rounded-2xl border border-border/60 p-4">
+                            <div className="flex flex-wrap items-center gap-2">
+                              {stop.time && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary">
+                                  {stop.time}
+                                </span>
+                              )}
+                              <p className="text-sm font-bold text-foreground">
+                                {stop.title || `Step ${idx + 1}`}
+                              </p>
+                            </div>
+                            {stop.description && (
+                              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
+                                {stop.description}
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
 
             {(generalAddOns.length > 0 || roomAddOnGroups.length > 0) && (
               <ListingAddOnsSection

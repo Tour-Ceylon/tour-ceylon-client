@@ -129,6 +129,7 @@ export interface SafariDetailResponse {
   accessibility_info: string | null;
   best_season: string | null;
   wildlife_highlights: string[] | null;
+  extra_details?: Record<string, any> | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -180,6 +181,7 @@ export interface ActivityDetailResponse {
   accessibility_info: string | null;
   highlights: string[] | null;
   availability_notes: string | null;
+  extra_details?: Record<string, any> | null;
   created_at?: string;
   updated_at?: string;
 }
