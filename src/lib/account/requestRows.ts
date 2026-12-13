@@ -6,11 +6,11 @@ import type {
   PaymentMethodValue,
 } from "@/lib/api/types";
 import {
-  INQUIRY_STATUS_LABELS,
   INQUIRY_STATUS_STYLES,
   PAYMENT_METHOD_LABELS,
   canCancelTransfer,
   canCustomerCancel,
+  resolveGuestBookingBadge,
 } from "@/lib/inquiryStatus";
 
 /** One row of "My requests": a booking request or a transfer, in the same shape. */
@@ -22,6 +22,7 @@ export interface RequestRow {
   total: number;
   currency: string;
   statusLabel: string;
+  statusNote?: string;
   statusStyle: { background: string; color: string };
   paymentLabel?: string;
   cancellable: boolean;
@@ -31,33 +32,42 @@ export interface RequestRow {
 
 type InquiryLike = Pick<
   MyBookingInquiry,
-  "reference" | "status" | "cartItems" | "total" | "currency" | "paymentMethod"
+  "reference" | "status" | "cartItems" | "total" | "currency" | "paymentMethod" | "payment_status"
 > & { created_at?: string };
 
 export function inquiryRow(inquiry: InquiryLike | BookingInquiryPublicView): RequestRow {
   const status = inquiry.status as InquiryStatus;
   const first = inquiry.cartItems[0];
   const extra = inquiry.cartItems.length - 1;
+  const rawDate = (first?.travelDate || "").trim();
+  const rangeParts = rawDate.includes(" to ") ? rawDate.split(" to ").map((p) => p.trim()) : null;
+  const startDate = (rangeParts ? rangeParts[0] : rawDate).split("T")[0] || undefined;
+  const endDate =
+    ((first?.travelDateEnd || (rangeParts ? rangeParts[1] : startDate) || "") as string).split("T")[0] ||
+    startDate;
+  const badge = resolveGuestBookingBadge(status, inquiry.paymentMethod, inquiry.payment_status, endDate);
+  const isCompleted = badge.label === "Completed";
   return {
     kind: "inquiry",
     reference: inquiry.reference,
-    title: first ? `${first.title}${extra > 0 ? ` + ${extra} more` : ""}` : "Booking request",
-    date: (first?.travelDate || "").split(" to ")[0].split("T")[0] || undefined,
+    title: first ? `${first.title}${extra > 0 ? ` + ${extra} more` : ""}` : "Booking",
+    date: startDate,
     total: Number(inquiry.total),
     currency: inquiry.currency,
-    statusLabel: INQUIRY_STATUS_LABELS[status] ?? status,
-    statusStyle: INQUIRY_STATUS_STYLES[status] ?? INQUIRY_STATUS_STYLES.pending_contact,
+    statusLabel: badge.label,
+    statusNote: badge.note,
+    statusStyle: badge.style,
     paymentLabel: inquiry.paymentMethod ? PAYMENT_METHOD_LABELS[inquiry.paymentMethod as PaymentMethodValue] : undefined,
-    cancellable: canCustomerCancel(status),
+    cancellable: !isCompleted && canCustomerCancel(status),
     cancelled: status === "cancelled",
     createdAt: inquiry.created_at,
   };
 }
 
 const TRANSFER_LABELS: Record<string, string> = {
-  pending: "Received",
+  pending: "Pending Confirmation",
   confirmed: "Confirmed",
-  in_progress: "Under way",
+  in_progress: "Confirmed",
   completed: "Completed",
   cancelled: "Cancelled",
 };

@@ -1,21 +1,86 @@
 import type { InquiryStatus, PaymentMethodValue } from "@/lib/api/types";
 
-/** What the customer sees for each inquiry status. */
+/** Fallback customer labels for raw inquiry status. */
 export const INQUIRY_STATUS_LABELS: Record<InquiryStatus, string> = {
-  pending_contact: "Received",
-  contacted: "Our team has been in touch",
-  quoted: "Approved",
-  converted_to_booking: "Confirmed booking",
+  pending_contact: "Pending Confirmation",
+  contacted: "Pending Confirmation",
+  quoted: "Ready to Pay",
+  converted_to_booking: "Confirmed",
   cancelled: "Cancelled",
 };
 
 export const INQUIRY_STATUS_STYLES: Record<InquiryStatus, { background: string; color: string }> = {
-  pending_contact: { background: "rgba(234, 179, 8, 0.12)", color: "#a16207" },
-  contacted: { background: "rgba(59, 130, 246, 0.12)", color: "#1d4ed8" },
-  quoted: { background: "rgba(16, 185, 129, 0.12)", color: "#047857" },
+  pending_contact: { background: "rgba(234, 179, 8, 0.14)", color: "#a16207" },
+  contacted: { background: "rgba(234, 179, 8, 0.14)", color: "#a16207" },
+  quoted: { background: "rgba(59, 130, 246, 0.14)", color: "#1d4ed8" },
   converted_to_booking: { background: "rgba(16, 185, 129, 0.18)", color: "#047857" },
   cancelled: { background: "rgba(239, 68, 68, 0.12)", color: "#b91c1c" },
 };
+
+const COMPLETED_STYLE = { background: "rgba(100, 116, 139, 0.15)", color: "#475569" };
+
+export type GuestBookingStatus =
+  | "Confirmed"
+  | "Pending Confirmation"
+  | "Ready to Pay"
+  | "Completed"
+  | "Cancelled";
+
+function isPastDate(isoDate?: string | null): boolean {
+  if (!isoDate) return false;
+  const clean = isoDate.trim().slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return false;
+  const today = new Date().toISOString().slice(0, 10);
+  return clean < today;
+}
+
+/**
+ * Standard 5 OTA client-facing booking statuses (Booking.com / Agoda / GYG):
+ * Confirmed · Pending Confirmation · Ready to Pay · Completed · Cancelled
+ */
+export function resolveGuestBookingBadge(
+  status: InquiryStatus,
+  paymentMethod?: PaymentMethodValue | string | null,
+  paymentStatus?: string | null,
+  endDate?: string | null
+): { label: GuestBookingStatus; style: { background: string; color: string }; note?: string } {
+  const pm = String(paymentMethod ?? "").toLowerCase();
+  const pay = String(paymentStatus ?? "").toLowerCase();
+
+  if (status === "cancelled") {
+    const note =
+      pay === "refunded"
+        ? "Refunded"
+        : pay === "partially_refunded"
+          ? "Partially refunded"
+          : pay === "voided"
+            ? "Hold released"
+            : undefined;
+    return { label: "Cancelled", style: INQUIRY_STATUS_STYLES.cancelled, note };
+  }
+
+  const isConfirmedBooking =
+    status === "converted_to_booking" ||
+    pay === "succeeded" ||
+    (status === "quoted" && pm !== "online");
+
+  if (isConfirmedBooking) {
+    if (isPastDate(endDate)) {
+      return { label: "Completed", style: COMPLETED_STYLE };
+    }
+    return { label: "Confirmed", style: INQUIRY_STATUS_STYLES.converted_to_booking };
+  }
+
+  if (status === "quoted" && pm === "online" && pay !== "authorized") {
+    return { label: "Ready to Pay", style: INQUIRY_STATUS_STYLES.quoted };
+  }
+
+  return {
+    label: "Pending Confirmation",
+    style: INQUIRY_STATUS_STYLES.pending_contact,
+    note: pay === "authorized" ? "Card hold placed" : undefined,
+  };
+}
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethodValue, string> = {
   pay_at_property: "Pay at the property",

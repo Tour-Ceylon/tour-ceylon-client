@@ -89,14 +89,20 @@ export function cartItemNights(item: unknown): number {
  * `travelCount` is the room count, not a headcount. The server prices the same
  * way (`_validate_pricing` and the payment pricing), so the two cannot drift.
  */
+const FLAT_BOOKING_UNITS = new Set(["per_vehicle", "per_group", "per_package"]);
+
 export function cartItemQuantity(item: unknown): number {
   const line = item as {
     checkInDate?: string | null;
     checkOutDate?: string | null;
     selectedRooms?: unknown[] | null;
+    bookingUnit?: string | null;
+    booking_unit?: string | null;
     travelCount?: number;
   } | null;
   if (line?.checkInDate || line?.checkOutDate || (line?.selectedRooms?.length ?? 0) > 0) return 1;
+  const unit = String(line?.bookingUnit || line?.booking_unit || "").toLowerCase();
+  if (FLAT_BOOKING_UNITS.has(unit)) return 1;
   const count = Math.floor(Number(line?.travelCount));
   return Number.isFinite(count) && count >= 1 ? count : 1;
 }

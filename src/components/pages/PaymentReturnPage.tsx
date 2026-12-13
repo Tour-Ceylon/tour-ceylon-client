@@ -135,12 +135,12 @@ export function PaymentReturnPage() {
       {view === "paid" && (
         <>
           <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
-          <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Payment received</h1>
+          <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Booking confirmed!</h1>
           <p className="mt-2 text-muted-foreground">
             {pending?.kind === "pay-link" ? (
               <>Thank you. Your stay {reference ? <strong>{reference}</strong> : ""} is paid and confirmed. We have emailed you a receipt.</>
             ) : (
-              <>Thank you. We have received your payment for {reference ? <strong>{reference}</strong> : "your booking"} and emailed you a receipt. Our team will be in touch with the next steps.</>
+              <>Thank you. Your booking {reference ? <strong>{reference}</strong> : ""} is confirmed and paid. We have emailed your confirmation and receipt.</>
             )}
           </p>
           <Link
@@ -181,15 +181,23 @@ export function PaymentReturnPage() {
           <Clock className="h-12 w-12 text-muted-foreground" aria-hidden />
           <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Still waiting for confirmation</h1>
           <p className="mt-2 text-muted-foreground">
-            We haven&apos;t heard back from the payment provider yet. If you were charged, we will email you as soon as it clears.
+            We haven&apos;t heard back from the payment provider yet{reference ? <> for booking <strong>{reference}</strong></> : ""}. If you were charged, your booking will confirm automatically and we will email your confirmation as soon as it clears.
           </p>
-          <button
-            type="button"
-            onClick={() => setAttempt((n) => n + 1)}
-            className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground"
-          >
-            Check Again
-          </button>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => setAttempt((n) => n + 1)}
+              className="inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground"
+            >
+              Check Again
+            </button>
+            <Link
+              href={reference ? `/confirmation?ref=${encodeURIComponent(reference)}` : "/requests"}
+              className="inline-flex h-12 items-center rounded-xl border border-border px-6 text-sm font-bold text-foreground"
+            >
+              View My Bookings
+            </Link>
+          </div>
         </>
       )}
 

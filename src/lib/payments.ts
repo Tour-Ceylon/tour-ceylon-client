@@ -123,7 +123,15 @@ export async function startOnsitePayment(
   callbacks: OnsiteCheckoutCallbacks = {}
 ): Promise<void> {
   const isPayHere = /payhere\.lk/i.test(url);
-  if (!isPayHere) {
+  const isSandbox = /sandbox\.payhere\.lk/i.test(url);
+  const isAuthorize = /\/pay\/authorize/i.test(url);
+
+  // PayHere's official payhere.js SDK executes a synchronous XMLHttpRequest (async=false)
+  // against /pay/checkoutJ on the main UI thread (which freezes the browser tab whenever
+  // PayHere Sandbox is slow or returns 502) and does not support /pay/authorize.
+  // Posting the signed form directly to PayHere's hosted checkout/authorize page never
+  // blocks the main thread, never hits CORS, and loads in <1s.
+  if (!isPayHere || isAuthorize || isSandbox) {
     redirectToGateway(url, method, fields);
     return;
   }
@@ -133,9 +141,6 @@ export async function startOnsitePayment(
     redirectToGateway(url, method, fields);
     return;
   }
-
-  const isSandbox = /sandbox\.payhere\.lk/i.test(url);
-  const isAuthorize = /\/pay\/authorize/i.test(url);
 
   const paymentPayload: Record<string, unknown> = {
     sandbox: isSandbox,
@@ -163,22 +168,44 @@ export async function startOnsitePayment(
     paymentPayload.authorize = true;
   }
 
+  let settled = false;
+
   window.payhere.onCompleted = (orderId: string) => {
+    settled = true;
     callbacks.onCompleted?.(orderId);
     const returnUrl = fields.return_url || "/payment/return";
     window.location.assign(returnUrl);
   };
 
   window.payhere.onDismissed = () => {
+    settled = true;
     callbacks.onDismissed?.();
   };
 
   window.payhere.onError = (error: string) => {
-    callbacks.onError?.(error || "Payment could not be completed. Please try again.");
+    settled = true;
+    const msg = String(error || "");
+    // PayHere's onsite JS popup fails with generic init/CORS errors when sandbox blocks XHR;
+    // fall back to hosted form POST (never affected by CORS) so checkout still completes.
+    if (/unable to init|occurred in payhere|network|cors|unauthorized/i.test(msg)) {
+      redirectToGateway(url, method, fields);
+      return;
+    }
+    callbacks.onError?.(msg || "Payment could not be completed. Please try again.");
   };
 
   try {
     window.payhere.startPayment(paymentPayload);
+    // PayHere injects a wrapper <div> before its XHR completes, so only treat the popup as
+    // successfully opened if an actual PayHere <iframe> mounted. Otherwise fall back to form POST.
+    window.setTimeout(() => {
+      if (settled) return;
+      const iframeMounted = Boolean(document.querySelector('iframe[src*="payhere"]'));
+      if (!iframeMounted) {
+        settled = true;
+        redirectToGateway(url, method, fields);
+      }
+    }, 2200);
   } catch {
     redirectToGateway(url, method, fields);
   }

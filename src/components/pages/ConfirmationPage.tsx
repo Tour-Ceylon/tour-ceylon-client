@@ -11,10 +11,10 @@ import { ApiError } from "@/lib/api/client";
 import { getInquiryByReference, getTransportBookingByReference } from "@/lib/api/services";
 import { cartItemDisplayTotal } from "@/lib/pricing/bookingTotals";
 import {
-  INQUIRY_STATUS_LABELS,
   INQUIRY_STATUS_STYLES,
   PAYMENT_METHOD_LABELS,
   paymentStatusLabel,
+  resolveGuestBookingBadge,
 } from "@/lib/inquiryStatus";
 import type { BookingInquiryPublicView, InquiryStatus, PaymentMethodValue } from "@/lib/api/types";
 
@@ -47,11 +47,17 @@ function lineAmount(line: BookingInquiryPublicView["cartItems"][number]): number
 
 function fromInquiry(inquiry: BookingInquiryPublicView): ConfirmationView {
   const status = inquiry.status as InquiryStatus;
+  const first = inquiry.cartItems[0];
+  const rawDate = (first?.travelDate || "").trim();
+  const rangeParts = rawDate.includes(" to ") ? rawDate.split(" to ").map((p) => p.trim()) : null;
+  const endDate =
+    ((first?.travelDateEnd || (rangeParts ? rangeParts[1] : rawDate) || "") as string).split("T")[0] || undefined;
+  const badge = resolveGuestBookingBadge(status, inquiry.paymentMethod, inquiry.payment_status, endDate);
   return {
     reference: inquiry.reference,
     rawStatus: status,
-    statusLabel: INQUIRY_STATUS_LABELS[status] ?? status,
-    statusStyle: INQUIRY_STATUS_STYLES[status] ?? INQUIRY_STATUS_STYLES.pending_contact,
+    statusLabel: badge.label,
+    statusStyle: badge.style,
     items: inquiry.cartItems.map((line) => ({
       title: line.title,
       date: (line.travelDate || "").split("T")[0],
@@ -95,8 +101,22 @@ export function ConfirmationPage() {
           const amount = Number(transfer.total_price);
           next = {
             reference: transfer.booking_reference,
-            statusLabel: transfer.booking_status === "cancelled" ? "Cancelled" : "Transfer received",
-            statusStyle: INQUIRY_STATUS_STYLES[transfer.booking_status === "cancelled" ? "cancelled" : "pending_contact"],
+            statusLabel:
+              transfer.booking_status === "cancelled"
+                ? "Cancelled"
+                : transfer.booking_status === "completed"
+                  ? "Completed"
+                  : transfer.booking_status === "confirmed" || transfer.booking_status === "in_progress"
+                    ? "Confirmed"
+                    : "Pending Confirmation",
+            statusStyle:
+              INQUIRY_STATUS_STYLES[
+                transfer.booking_status === "cancelled"
+                  ? "cancelled"
+                  : transfer.booking_status === "confirmed" || transfer.booking_status === "in_progress"
+                    ? "converted_to_booking"
+                    : "pending_contact"
+              ],
             items: [{
               title: `${transfer.pickup_location} to ${transfer.destination_location}`,
               date: `${transfer.travel_date} ${transfer.pickup_time?.slice(0, 5) ?? ""}`.trim(),
@@ -122,7 +142,7 @@ export function ConfirmationPage() {
             const total = items.reduce((sum, item) => sum + item.amount, 0);
             setView({
               reference,
-              statusLabel: "Received",
+              statusLabel: "Pending Confirmation",
               statusStyle: INQUIRY_STATUS_STYLES.pending_contact,
               items,
               subtotal: total,
@@ -183,28 +203,37 @@ export function ConfirmationPage() {
     );
   }
 
-  const isConfirmed = view.rawStatus === "quoted" || view.rawStatus === "converted_to_booking";
-  const isCancelled = view.rawStatus === "cancelled";
+  const isConfirmed = view.statusLabel === "Confirmed" || view.statusLabel === "Completed";
+  const isReadyToPay = view.statusLabel === "Ready to Pay";
+  const isCancelled = view.statusLabel === "Cancelled";
   const isPaid = (view.paymentStatus || "").toLowerCase() === "succeeded";
   const isHeld = (view.paymentStatus || "").toLowerCase() === "authorized";
 
   const headingTitle = isCancelled
     ? "Booking cancelled"
-    : isConfirmed
-      ? "Booking confirmed"
-      : isHeld
-        ? "Booking request received — card hold placed"
-        : "Booking request received";
+    : view.statusLabel === "Completed"
+      ? "Trip completed"
+      : isConfirmed
+        ? "Booking confirmed"
+        : isReadyToPay
+          ? "Booking approved — ready to pay"
+          : isHeld
+            ? "Pending confirmation — card hold placed"
+            : "Pending confirmation";
 
   const headingDescription = isCancelled
-    ? "This booking request has been cancelled."
-    : isConfirmed
-      ? isPaid
-        ? "Your booking is confirmed and your card payment has been completed."
-        : "Your booking has been approved and confirmed by our partner."
-      : isHeld
-        ? "Your card is held (not charged yet) while our partner confirms availability within 48 hours."
-        : "Our team will contact you shortly to confirm availability and next steps.";
+    ? "This booking has been cancelled."
+    : view.statusLabel === "Completed"
+      ? "Thank you for travelling with Travel Ready Tours!"
+      : isConfirmed
+        ? isPaid
+          ? "Your booking is confirmed and your card payment has been completed."
+          : "Your booking is confirmed. Present your reference upon arrival."
+        : isReadyToPay
+          ? "Your request is approved. Complete payment using the secure link in your email to lock in your booking."
+          : isHeld
+            ? "Your card is held (not charged yet) while our partner confirms availability within 48 hours."
+            : "Our team is reviewing your request and will confirm shortly.";
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 md:py-16">
@@ -255,7 +284,7 @@ export function ConfirmationPage() {
 
       <div className="p-6 bg-card border border-border rounded-2xl mb-8">
         <h2 className="mb-4" style={{ fontSize: "1.0625rem", fontWeight: 700 }}>
-          Items requested
+          {isConfirmed ? "Booked items" : "Booking summary"}
         </h2>
         <div className="space-y-3">
           {view.items.map((item, index) => (
