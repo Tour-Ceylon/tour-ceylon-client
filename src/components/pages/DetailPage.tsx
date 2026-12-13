@@ -84,6 +84,7 @@ export function DetailPage() {
   const [stayProperty, setStayProperty] = useState<StayPropertyResponse | null>(null);
   const [selectedMediaId, setSelectedMediaId] = useState<string | null>(null);
   const [selectedVariantId, setSelectedVariantId] = useState<string | null>(null);
+  const [selectedTimeSlot, setSelectedTimeSlot] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -128,11 +129,48 @@ export function DetailPage() {
     void load();
   }, [id]);
 
-  const tripItem = useMemo(
-    () =>
-      listing ? listingToTripItem(listing, getSelectedVariant(listing, selectedVariantId)) : null,
-    [listing, selectedVariantId]
-  );
+  const experienceTimeSlots = useMemo<Array<{ id: string; label: string; category?: string; durationLabel?: string }>>(() => {
+    const extra = ((listing?.activity_detail as any)?.extra_details ?? {}) as Record<string, any>;
+    if (Array.isArray(extra.experienceTimeSlots) && extra.experienceTimeSlots.length > 0) {
+      return extra.experienceTimeSlots
+        .filter((s: any) => s && s.enabled !== false && s.label)
+        .map((s: any, idx: number) => ({
+          id: s.id || `slot-${idx}`,
+          label: String(s.label),
+          category: s.category ? String(s.category) : undefined,
+          durationLabel: s.durationLabel ? String(s.durationLabel) : undefined,
+        }));
+    }
+    if (Array.isArray(extra.departureTimes) && extra.departureTimes.length > 0) {
+      return extra.departureTimes
+        .filter((t: any) => typeof t === "string" && t.trim())
+        .map((t: string, idx: number) => ({ id: `dep-${idx}`, label: t.trim() }));
+    }
+    return [];
+  }, [listing]);
+
+  useEffect(() => {
+    if (experienceTimeSlots.length > 0) {
+      setSelectedTimeSlot((prev) =>
+        prev && experienceTimeSlots.some((s) => s.label === prev) ? prev : experienceTimeSlots[0].label
+      );
+    } else {
+      setSelectedTimeSlot(null);
+    }
+  }, [experienceTimeSlots]);
+
+  const tripItem = useMemo(() => {
+    if (!listing) return null;
+    const base = listingToTripItem(listing, getSelectedVariant(listing, selectedVariantId));
+    if (selectedTimeSlot && (listing.listing_type === "experience" || listing.listing_type === "safari")) {
+      return {
+        ...base,
+        title: `${base.title} (${selectedTimeSlot})`,
+        selectedTimeSlot,
+      };
+    }
+    return base;
+  }, [listing, selectedVariantId, selectedTimeSlot]);
   const normalizedListing = useMemo(
     () => (listing ? normalizeListing(listing) : null),
     [listing]
@@ -533,8 +571,42 @@ export function DetailPage() {
 
             {/* variant options */}
             <div className="bg-card rounded-3xl border border-border p-6 md:p-8 shadow-sm">
+                {experienceTimeSlots.length > 0 && (
+                  <div className="mb-8 pb-6 border-b border-border/60">
+                    <span className="text-primary font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[10px] mb-2 block break-words">
+                      Step 1 · Choose Time Slot
+                    </span>
+                    <h2 className="text-xl font-bold text-foreground mb-4">Available Time Slots</h2>
+                    <div className="flex flex-wrap gap-2.5">
+                      {experienceTimeSlots.map((slot) => {
+                        const active = selectedTimeSlot === slot.label;
+                        return (
+                          <button
+                            key={slot.id}
+                            type="button"
+                            onClick={() => setSelectedTimeSlot(slot.label)}
+                            className={cn(
+                              "px-4 py-2.5 rounded-xl border-2 text-left transition-all",
+                              active
+                                ? "border-primary bg-primary/[0.06] text-foreground shadow-sm"
+                                : "border-border/60 text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                            )}
+                          >
+                            <span className="block text-sm font-bold">{slot.label}</span>
+                            {slot.durationLabel && (
+                              <span className="block text-[11px] opacity-75">{slot.durationLabel}</span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 <div className="mb-8">
-                  <span className="text-primary font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[10px] mb-2 block break-words">Choose your experience</span>
+                  <span className="text-primary font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[10px] mb-2 block break-words">
+                    {experienceTimeSlots.length > 0 ? "Step 2 · Choose Package" : "Choose your experience"}
+                  </span>
                   <h2 className="text-2xl font-bold text-foreground">Available Options</h2>
                 </div>
 
@@ -583,17 +655,8 @@ export function DetailPage() {
                                     {option.description}
                                   </p>
                                 )}
-                                {((Array.isArray(option.timeSlots) && option.timeSlots.length > 0) ||
-                                  (Array.isArray(option.inclusions) && option.inclusions.length > 0)) && (
+                                {Array.isArray(option.inclusions) && option.inclusions.length > 0 && (
                                   <div className="mt-2.5 flex flex-wrap gap-1.5">
-                                    {(option.timeSlots ?? []).map((slot: string) => (
-                                      <span
-                                        key={`slot-${slot}`}
-                                        className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-muted text-foreground/80 border border-border/60"
-                                      >
-                                        {slot}
-                                      </span>
-                                    ))}
                                     {(option.inclusions ?? []).map((inc: string) => (
                                       <span
                                         key={`inc-${inc}`}

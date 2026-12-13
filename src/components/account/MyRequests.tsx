@@ -45,16 +45,16 @@ export function MyRequests({ email }: { email: string }) {
   return (
     <section aria-labelledby="my-requests-heading">
       <h2 id="my-requests-heading" className="text-2xl font-black tracking-tight mb-1">
-        My requests
+        My Bookings
       </h2>
       <p className="text-sm text-muted-foreground mb-5">
-        Booking requests and transfers you have sent us, with their current status.
+        Your confirmed bookings, pending trips, and transfers in one place.
       </p>
 
       {rows === null && <AccountCardSkeletonList />}
       {error && (
         <ErrorState
-          title="We couldn't load your requests"
+          title="We couldn't load your bookings"
           description={error}
           actions={
             <button onClick={load} className="px-6 py-2 rounded-xl border border-border text-sm font-semibold hover:bg-muted">
@@ -66,8 +66,8 @@ export function MyRequests({ email }: { email: string }) {
       {rows !== null && !error && rows.length === 0 && (
         <EmptyState
           icon={Inbox}
-          title="No requests yet"
-          description="When you send a booking request or book a transfer, it will show up here."
+          title="No bookings yet"
+          description="Once you confirm a stay, safari, experience, tour, or transfer, it will appear here."
         />
       )}
       {rows !== null && rows.length > 0 && (

@@ -214,6 +214,10 @@ export function CheckoutPage() {
           price: item.price,
           baseCurrency: item.baseCurrency,
           selectedRooms: (item as any).selectedRooms,
+          variantId: item.variantId,
+          variantName: item.variantName,
+          bookingUnit: item.bookingUnit,
+          selectedTimeSlot: (item as any).selectedTimeSlot,
         };
       });
 
@@ -261,7 +265,7 @@ export function CheckoutPage() {
             cartItems,
             subtotal,
             total,
-            currency: summaryCurrency || "USD",
+            currency: summaryCurrency || "LKR",
           });
 
       if (!inquiryResponse.reference || !inquiryResponse.id) {
@@ -536,7 +540,7 @@ export function CheckoutPage() {
                       </span>
                     </div>
                     <p className="text-muted-foreground text-xs mt-1.5 leading-relaxed">
-                      Pay securely by card. Your card is only held until your booking is confirmed — no charge if declined, and free 100% refund if cancelled 24+ hours before start.
+                      Pay securely by card for instant confirmation on Stays, Safaris, and Experiences — with free 100% refund if cancelled 24+ hours before start.
                     </p>
                     <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-2">
                       <Lock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -576,7 +580,7 @@ export function CheckoutPage() {
                       <span>Pay at Property</span>
                     </div>
                     <p className="text-muted-foreground text-xs mt-1.5 leading-relaxed">
-                      Pay directly at the property upon check-in or arrival. Availability will be verified and confirmed by the host.
+                      Instant confirmation — reserve your room now and pay directly at the property upon check-in.
                     </p>
                   </div>
                 </label>

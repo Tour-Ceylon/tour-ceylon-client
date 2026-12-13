@@ -42,7 +42,7 @@ export function RequestCard({ row, onCancel }: RequestCardProps) {
     }
   }
 
-  const what = row.kind === "transfer" ? "this transfer" : "this booking request";
+  const what = row.kind === "transfer" ? "this transfer" : "this booking";
 
   return (
     <>
@@ -66,6 +66,9 @@ export function RequestCard({ row, onCancel }: RequestCardProps) {
             <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold" style={row.statusStyle}>
               {row.statusLabel}
             </span>
+            {row.statusNote && (
+              <p className="mt-1 text-[11px] font-medium text-muted-foreground">{row.statusNote}</p>
+            )}
             {row.total > 0 && <p className="mt-1 text-sm font-semibold">{formatCurrency(row.total, row.currency)}</p>}
           </div>
         </div>
@@ -79,7 +82,7 @@ export function RequestCard({ row, onCancel }: RequestCardProps) {
           </Link>
           {row.cancellable && (
             <Button variant="outline" size="sm" disabled={busy} onClick={() => setConfirmOpen(true)}>
-              {busy ? "Cancelling…" : row.kind === "transfer" ? "Cancel transfer" : "Cancel request"}
+              {busy ? "Cancelling…" : row.kind === "transfer" ? "Cancel transfer" : "Cancel booking"}
             </Button>
           )}
           {!row.cancellable && !row.cancelled && (
@@ -116,7 +119,7 @@ export function RequestCard({ row, onCancel }: RequestCardProps) {
                 </div>
                 <div>
                   <h3 id={`cancel-title-${row.reference}`} className="text-base font-bold text-foreground">
-                    Cancel {row.kind === "transfer" ? "Transfer" : "Booking Request"}?
+                    Cancel {row.kind === "transfer" ? "Transfer" : "Booking"}?
                   </h3>
                   <p className="text-xs text-muted-foreground font-mono mt-0.5">{row.reference}</p>
                 </div>
