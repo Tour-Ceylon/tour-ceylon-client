@@ -180,7 +180,7 @@ export function NotificationBell({ className = "" }: NotificationBellProps) {
 
         {/* Notification Dropdown */}
         {isOpen && (
-          <div className="absolute right-0 mt-2 w-80 bg-white border border-border rounded-xl shadow-lg z-50">
+          <div className="absolute right-0 mt-2 w-80 bg-white border border-border rounded-[var(--radius-card)] shadow-lg z-50">
             <div className="p-4 border-b border-border">
               <div className="flex items-center justify-between">
                 <h3 className="font-semibold text-foreground">Travel Updates</h3>

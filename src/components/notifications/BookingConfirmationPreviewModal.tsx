@@ -6,6 +6,7 @@ import { format } from "date-fns";
 
 import { getNotificationConfirmationPreview } from "@/lib/api/services";
 import type { ClientNotification, BookingConfirmationPreview } from "@/lib/api/types";
+import { Button } from "@/components/ui/button";
 
 interface BookingConfirmationPreviewModalProps {
   notification: ClientNotification | null;
@@ -52,7 +53,7 @@ export function BookingConfirmationPreviewModal({
 
   return (
     <div className="fixed inset-0 bg-black/40 backdrop-blur-md flex items-start justify-center z-50 p-4 pt-16 pb-8">
-      <div className="bg-white rounded-xl shadow-2xl max-w-md w-full max-h-[80vh] overflow-hidden">
+      <div className="bg-white rounded-[var(--radius-card)] shadow-2xl max-w-md w-full max-h-[80vh] overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-border">
           <div className="flex items-center gap-3">
@@ -83,12 +84,9 @@ export function BookingConfirmationPreviewModal({
           ) : error ? (
             <div className="p-8 text-center">
               <p className="text-red-600 mb-4">{error}</p>
-              <button
-                onClick={onClose}
-                className="px-4 py-2 bg-muted hover:bg-muted/80 rounded-lg transition-colors"
-              >
+              <Button variant="secondary" size="sm" onClick={onClose}>
                 Close
-              </button>
+              </Button>
             </div>
           ) : preview ? (
             <div className="p-6 pb-8 space-y-6">
@@ -256,19 +254,12 @@ export function BookingConfirmationPreviewModal({
               {/* Action Buttons */}
               <div className="border-t border-border pt-6">
                 <div className="flex gap-3 justify-end">
-                  <button
-                    onClick={onClose}
-                    className="px-4 py-2 border border-border hover:bg-muted rounded-lg transition-colors"
-                  >
+                  <Button variant="secondary" size="sm" onClick={onClose}>
                     Close
-                  </button>
-                  <button
-                    disabled
-                    className="px-4 py-2 bg-muted text-muted-foreground rounded-lg cursor-not-allowed"
-                    title="Coming soon"
-                  >
+                  </Button>
+                  <Button size="sm" disabled title="Coming soon">
                     Download PDF
-                  </button>
+                  </Button>
                 </div>
                 <p className="text-xs text-muted-foreground mt-2 text-center">
                   PDF feature coming soon

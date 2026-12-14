@@ -6,6 +6,7 @@ import { useAuth, useSignUp, useClerk } from "@clerk/nextjs";
 import { useTrip } from "@/context/TripContext";
 import { getAuthSyncErrorMessage, syncAuthenticatedUserWithRetry } from "@/lib/auth/auth-completion";
 import { finalizeClientSignUp, getSafeRedirectTarget } from "@/lib/auth/clerk-flow";
+import { Button } from "@/components/ui/button";
 
 function buildUsernameCandidate({
   email,
@@ -187,7 +188,7 @@ function VerifyEmailContent() {
                   onChange={(e) => setCode(e.target.value)}
                   autoComplete="off"
                   required
-                  className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
+                  className="h-11 w-full rounded-[var(--radius-control)] border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                   disabled={isVerifying}
                 />
               </div>
@@ -200,35 +201,37 @@ function VerifyEmailContent() {
                 </div>
               )}
 
-              <button
+              <Button
                 type="submit"
                 disabled={isVerifying || !isLoaded || !signUp}
-                className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-white transition hover:bg-[color:var(--navy-medium)] disabled:cursor-not-allowed disabled:bg-muted-foreground/40"
+                className="h-11 w-full text-sm"
               >
                 {isVerifying ? "Verifying..." : "Verify Email"}
-              </button>
+              </Button>
 
               {isLoaded && signUp && (
                 <div className="text-center pt-2">
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
                     onClick={handleResendCode}
                     disabled={resendCooldown > 0 || isVerifying}
-                    className="text-xs font-semibold text-[color:var(--gold-deep-text)] hover:text-primary disabled:text-muted-foreground/60 disabled:cursor-not-allowed"
+                    className="h-auto p-0 text-xs"
                   >
                     {resendCooldown > 0 ? `Resend code in ${resendCooldown}s` : "Didn't receive a code? Resend"}
-                  </button>
+                  </Button>
                 </div>
               )}
 
               {isLoaded && !signUp && (
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={() => router.push(`/sign-up?redirect_url=${encodeURIComponent(redirectUrl)}`)}
-                  className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-input bg-white px-4 text-sm font-semibold text-foreground transition hover:bg-primary/5"
+                  className="h-11 w-full text-sm"
                 >
                   Go back to sign up
-                </button>
+                </Button>
               )}
             </form>
           </div>

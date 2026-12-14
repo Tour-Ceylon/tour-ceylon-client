@@ -16,6 +16,7 @@ import { clamp01, lerp, smooth, STICKY_TOP } from "@/components/motion/pin";
 import { RevealGroup, RevealItem, useHydratedReducedMotion } from "@/components/motion/Reveal";
 import { useHeadingEntrance } from "@/components/motion/useHeadingEntrance";
 import { useParallaxY, parallaxOverscanScale } from "@/components/ui/use-parallax";
+import { Button } from "@/components/ui/button";
 import type { UiListing } from "@/lib/mappers/listings";
 
 /**
@@ -753,15 +754,9 @@ function SlideCopy({
 
         <Entrance progress={entrance} step={STEP_CTA} x={ENTRANCE_COPY_X}>
         <motion.div variants={entranceVariants(0, 0.24, reduced)}>
-          <Link
-            href={listingHref(safari)}
-            /* A primary button now, matching "Explore More Packages" in
-               geometry and type — navy fill, pill, uppercase tracking — with
-               gold rather than white lettering. */
-            className="inline-block rounded-full bg-primary px-11 py-[1.125rem] text-[0.9375rem] font-bold uppercase tracking-widest text-accent shadow-lg transition-[background-color,box-shadow,transform] duration-300 ease-out hover:-translate-y-0.5 hover:bg-primary/90 hover:shadow-xl active:translate-y-0 motion-reduce:transform-none"
-          >
-            Discover the Experience
-          </Link>
+          <Button asChild variant="primary" surface="light" size="lg" className="uppercase tracking-widest">
+            <Link href={listingHref(safari)}>Discover the Experience</Link>
+          </Button>
         </motion.div>
         </Entrance>
       </motion.div>
@@ -958,12 +953,9 @@ function SafariStack({
             )}
 
             <RevealItem kind="right" distance={20}>
-              <Link
-                href={listingHref(safari)}
-                className="inline-block rounded-full bg-primary px-8 py-3.5 text-sm font-bold uppercase tracking-widest text-accent shadow-lg transition-colors hover:bg-primary/90"
-              >
-                Discover the Experience
-              </Link>
+              <Button asChild variant="primary" surface="light" className="uppercase tracking-widest">
+                <Link href={listingHref(safari)}>Discover the Experience</Link>
+              </Button>
             </RevealItem>
           </RevealGroup>
         </article>

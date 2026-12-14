@@ -352,7 +352,7 @@ export function DetailPage() {
                       `/sign-in?redirectTo=${encodeURIComponent(window.location.pathname + window.location.search)}`
                     )
                   }
-                  className="rounded-2xl h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
+                  className="h-14 px-10 uppercase tracking-widest shadow-xl shadow-primary/20"
                 >
                   Sign in again
                 </Button>
@@ -366,7 +366,7 @@ export function DetailPage() {
               actions={
                 <Button
                   onClick={() => router.push("/browse")}
-                  className="rounded-2xl h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
+                  className="h-14 px-10 uppercase tracking-widest shadow-xl shadow-primary/20"
                 >
                   Back to Browse
                 </Button>
@@ -448,7 +448,7 @@ export function DetailPage() {
 
       <div className="grid lg:grid-cols-3 gap-8 lg:gap-10">
         <div className="lg:col-span-2 min-w-0 space-y-8">
-            <div className="bg-card rounded-3xl shadow-sm border border-border p-6 md:p-8">
+            <div className="bg-card rounded-[var(--radius-card)] shadow-sm border border-border p-6 md:p-8">
               {normalizedListing.description && (
                 <p className="text-lg text-foreground/70 font-medium leading-relaxed max-w-full lg:max-w-4xl break-words">
                   {normalizedListing.description}
@@ -498,7 +498,7 @@ export function DetailPage() {
 
               <div className="mt-10 space-y-6">
                 {locationFacts.length > 0 && (
-                  <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+                  <div className="bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
                     <p className="flex flex-wrap items-center gap-3 text-foreground font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[11px] mb-6 min-w-0 break-words">
                       <MapPin className="h-5 w-5 shrink-0 text-primary" />
                       Location Facts
@@ -515,7 +515,7 @@ export function DetailPage() {
                 )}
 
                 {detailFacts.length > 0 && (
-                  <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+                  <div className="bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
                     <p className="text-foreground font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[11px] mb-6 break-words">Discovery Details</p>
                     <div className="grid gap-6 sm:grid-cols-2 md:grid-cols-3">
                       {detailFacts.map((fact) => (
@@ -533,7 +533,7 @@ export function DetailPage() {
                     {detailSections.map((section) => (
                       <div
                         key={section.title}
-                        className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border"
+                        className="bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border"
                       >
                         <h2 className="text-2xl font-bold text-foreground mb-6">{section.title}</h2>
 
@@ -570,7 +570,7 @@ export function DetailPage() {
             </div>
 
             {/* variant options */}
-            <div className="bg-card rounded-3xl border border-border p-6 md:p-8 shadow-sm">
+            <div className="bg-card rounded-[var(--radius-card)] border border-border p-6 md:p-8 shadow-sm">
                 {experienceTimeSlots.length > 0 && (
                   <div className="mb-8 pb-6 border-b border-border/60">
                     <span className="text-primary font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[10px] mb-2 block break-words">
@@ -715,7 +715,7 @@ export function DetailPage() {
               if (!hasContent) return null;
 
               return (
-                <div className="bg-card rounded-3xl border border-border p-6 md:p-8 shadow-sm space-y-6">
+                <div className="bg-card rounded-[var(--radius-card)] border border-border p-6 md:p-8 shadow-sm space-y-6">
                   <div>
                     <span className="text-primary font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[10px] mb-2 block">
                       Know before you go
@@ -841,7 +841,7 @@ export function DetailPage() {
             {/* Review Metrics & Guest Reviews */}
             <div className="grid md:grid-cols-2 gap-8">
                 {metrics.length > 0 && (
-                    <div className="bg-card rounded-3xl border border-border p-6 md:p-8 shadow-sm">
+                    <div className="bg-card rounded-[var(--radius-card)] border border-border p-6 md:p-8 shadow-sm">
                       <p className="text-foreground font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[11px] mb-8 break-words">Trust Metrics</p>
                       <div className="space-y-6">
                         {metrics.map((metric) => (
@@ -865,7 +865,7 @@ export function DetailPage() {
                 )}
 
                 {reviews.length > 0 && (
-                    <div className="bg-card rounded-3xl border border-border p-6 md:p-8 shadow-sm">
+                    <div className="bg-card rounded-[var(--radius-card)] border border-border p-6 md:p-8 shadow-sm">
                       <p className="text-foreground font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[11px] mb-8 break-words">Guest Stories</p>
                       <div className="space-y-4">
                         {reviews.slice(0, 3).map((review) => (
@@ -886,7 +886,7 @@ export function DetailPage() {
           <div className="min-w-0 space-y-8">
             <div className="lg:sticky lg:top-[calc(var(--navbar-pinned-top)_+_1.5rem)] min-w-0 space-y-6">
                 {/* Price Sidebar */}
-                <div className="bg-card rounded-3xl border border-border p-6 shadow-xl shadow-primary/10 space-y-8 overflow-hidden relative group">
+                <div className="bg-card rounded-[var(--radius-card)] border border-border p-6 shadow-xl shadow-primary/10 space-y-8 overflow-hidden relative group">
                     <div className="absolute top-0 right-0 w-32 h-32 bg-primary/[0.03] rounded-full -mr-16 -mt-16 blur-2xl" />
                     
                     <div className="relative">
@@ -909,18 +909,18 @@ export function DetailPage() {
                     </div>
 
                     <div className="space-y-3 relative">
-                        <button
+                        <Button
                             onClick={() => {
                                 if (!tripItem) return;
                                 addToCart(tripItem);
                                 const bookingType = listing.listing_type === "safari" ? "safari" : listing.listing_type === "experience" ? "experience" : "package";
                                 router.push(`/booking/contact?type=${bookingType}`);
                             }}
+                            withFill={!inCart}
                             className={cn(
-                                "w-full min-h-14 h-auto py-3 rounded-2xl flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all active:scale-[0.98] shadow-xl shadow-primary/20",
-                                inCart
-                                    ? "bg-[var(--forest-green)]/10 text-[color:var(--forest-green)] border border-[var(--forest-green)]/30 hover:bg-[var(--forest-green)]/15"
-                                    : "bg-primary text-primary-foreground hover:bg-secondary"
+                                "w-full min-h-14 h-auto py-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] shadow-xl shadow-primary/20",
+                                inCart &&
+                                    "bg-[var(--forest-green)]/10 text-[color:var(--forest-green)] border border-[var(--forest-green)]/30 hover:bg-[var(--forest-green)]/15"
                             )}
                         >
                             {inCart ? (
@@ -934,9 +934,10 @@ export function DetailPage() {
                                     Add to Trip
                                 </>
                             )}
-                        </button>
+                        </Button>
 
-                        <button
+                        <Button
+                            variant="secondary"
                             onClick={() => {
                                 if (isSaved) {
                                     removeFromShortlist(tripItem.id);
@@ -944,16 +945,15 @@ export function DetailPage() {
                                     addToShortlist(tripItem);
                                 }
                             }}
+                            withFill={!isSaved}
                             className={cn(
-                                "w-full min-h-14 h-auto py-3 rounded-2xl border-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all transform active:scale-95",
-                                isSaved
-                                    ? "border-primary text-primary bg-primary/5"
-                                    : "border-border/60 text-muted-foreground hover:bg-muted hover:border-primary/40"
+                                "w-full min-h-14 h-auto py-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em]",
+                                isSaved && "border-primary text-primary bg-primary/5"
                             )}
                         >
                             <Heart className={cn("w-5 h-5", isSaved && "fill-primary")} />
                             {isSaved ? "Saved to List" : "Save to List"}
-                        </button>
+                        </Button>
                     </div>
 
                     {(normalizedListing.includes.length > 0 || listingExcludes.length > 0) && (
@@ -993,8 +993,8 @@ export function DetailPage() {
 
                 {/* Map Section */}
                 {typeof listing.latitude === "number" && typeof listing.longitude === "number" && (
-                    <div className="rounded-3xl overflow-hidden border border-border/80 shadow-xl shadow-primary/5 bg-card p-2">
-                        <div className="h-[300px] rounded-2xl overflow-hidden">
+                    <div className="rounded-[var(--radius-card)] overflow-hidden border border-border/80 shadow-xl shadow-primary/5 bg-card p-2">
+                        <div className="h-[300px] rounded-[var(--radius-card)] overflow-hidden">
                             <MiniMap latitude={listing.latitude} longitude={listing.longitude} />
                         </div>
                         <div className="p-6 text-center">

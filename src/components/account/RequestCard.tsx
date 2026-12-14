@@ -46,7 +46,7 @@ export function RequestCard({ row, onCancel }: RequestCardProps) {
 
   return (
     <>
-      <div className="bg-card rounded-2xl border border-border p-5">
+      <div className="bg-card rounded-[var(--radius-card)] border border-border p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="font-semibold text-foreground truncate">{row.title}</p>
@@ -109,7 +109,7 @@ export function RequestCard({ row, onCancel }: RequestCardProps) {
           }}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl space-y-4"
+            className="w-full max-w-md rounded-[var(--radius-card)] border border-border bg-card p-6 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">

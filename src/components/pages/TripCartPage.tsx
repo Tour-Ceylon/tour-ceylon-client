@@ -12,6 +12,7 @@ import { SortableCartItem } from "@/components/SortableCartItem";
 import { ArrowRight, Briefcase } from "lucide-react";
 import { useAuth } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
+import { Button } from "@/components/ui/button";
 import {
   DndContext,
   closestCenter,
@@ -95,12 +96,13 @@ export function TripCartPage() {
           title="Your itinerary is waiting to be built"
           description="Browse stays, experiences, and more to start planning your perfect journey."
           actions={
-            <button
+            <Button
+              size="lg"
               onClick={() => router.push("/browse")}
-              className="px-10 py-4 rounded-2xl bg-primary text-primary-foreground font-black uppercase tracking-widest shadow-xl shadow-primary/20 hover:bg-secondary transition-all active:scale-[0.98]"
+              className="uppercase tracking-widest"
             >
               Explore Sri Lanka
-            </button>
+            </Button>
           }
         />
       ) : (
@@ -133,7 +135,7 @@ export function TripCartPage() {
 
           {/* Right: Itemized Booking Summary */}
           <div>
-            <div className="sticky top-24 bg-white rounded-[2rem] border border-border/60 p-8 space-y-6 shadow-sm">
+            <div className="sticky top-24 bg-white rounded-[var(--radius-card)] border border-border/60 p-8 space-y-6 shadow-sm">
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-black tracking-tight">Booking Summary</h3>
                 <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary">
@@ -239,12 +241,13 @@ export function TripCartPage() {
                 </div>
               </div>
 
-              <button
+              <Button
+                size="lg"
                 onClick={handleContinueToCheckout}
-                className="w-full py-5 rounded-2xl bg-primary text-primary-foreground flex items-center justify-center gap-3 font-black uppercase tracking-widest shadow-2xl shadow-primary/30 transform transition-transform hover:scale-[1.02] active:scale-[0.98]"
+                className="w-full uppercase tracking-widest"
               >
                 Proceed to Checkout <ArrowRight className="w-5 h-5" />
-              </button>
+              </Button>
             </div>
           </div>
         </div>

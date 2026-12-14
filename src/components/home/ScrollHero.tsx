@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Calendar as CalendarPicker } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/utils";
 import { useDirectionalFill } from "@/lib/ui/useDirectionalFill";
 import { useReadySignal } from "@/context/SplashContext";
@@ -562,7 +563,6 @@ function SearchPill({
   onChange: (patch: Partial<HeroSearchState>) => void;
   onSubmit: () => void;
 }) {
-  const fill = useDirectionalFill();
   let fields: React.ReactNode;
 
   if (tab === "Stays") {
@@ -696,16 +696,17 @@ function SearchPill({
       <div className="flex flex-col divide-y divide-black/10 lg:h-full lg:flex-row lg:items-center lg:divide-x lg:divide-y-0">
         {fields}
         <div className="p-2 lg:pl-2">
-          <button
+          <Button
             type="button"
             onClick={onSubmit}
             aria-label={`Search ${tab.toLowerCase()}`}
-            {...fill}
-            className="btn-fill btn-fill--outline-on-dark transition-colors flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[color:var(--navy-dark)] px-8 text-sm font-bold uppercase tracking-widest text-[color:var(--cream)] lg:min-h-[40px] lg:w-auto lg:px-6 lg:text-[13px]"
+            variant="primary"
+            surface="light"
+            className="w-full gap-2 uppercase tracking-widest lg:w-auto lg:text-[13px]"
           >
             <Search className="h-4 w-4" aria-hidden="true" />
             Search
-          </button>
+          </Button>
         </div>
       </div>
     </div>

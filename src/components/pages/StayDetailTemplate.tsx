@@ -380,22 +380,20 @@ export function StayDetailTemplate({
             as the other three pages: first thing in the container, above the
             hero. The save button rides along on the right. */}
         <DetailTopBar label="Back to search" onClick={() => router.back()}>
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => {
               if (!tripItem) return;
               if (isSaved) removeFromShortlist(tripItem.id);
               else addToShortlist(tripItem);
             }}
-            className={cn(
-              "flex items-center gap-2 px-4 py-2 rounded-full border transition-all text-sm font-semibold",
-              isSaved
-                ? "border-destructive/30 bg-destructive/10 text-destructive"
-                : "border-border hover:bg-muted/40 text-foreground/80"
-            )}
+            withFill={!isSaved}
+            className={cn(isSaved && "border-destructive/30 bg-destructive/10 text-destructive")}
           >
             <Heart className={cn("w-4 h-4", isSaved && "fill-destructive")} />
             {isSaved ? "Saved" : "Save"}
-          </button>
+          </Button>
         </DetailTopBar>
 
         {/* 1. HEADER — the title block the hero used to carry, now on the page
@@ -432,12 +430,13 @@ export function StayDetailTemplate({
               <MapPin className={cn(PAGE_HEADER_META_ICON, "mt-0.5 sm:mt-0")} />
               <span className="min-w-0 break-words">{normalizedListing.location}</span>
             </span>
-            <button
+            <Button
+              variant="link"
               onClick={() => document.getElementById("location")?.scrollIntoView({ behavior: "smooth" })}
-              className="font-semibold text-primary underline underline-offset-4 hover:text-secondary transition-colors"
+              className="h-auto p-0 font-semibold"
             >
               View on map
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -451,21 +450,22 @@ export function StayDetailTemplate({
 
         {/* Price + Select Room, moved out of the old title bar into its own
             card so the banner stays legible. Same data, same action. */}
-        <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
+        <div className="bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
           <div className="min-w-0">
             <div className="text-sm text-muted-foreground font-medium">Price starts from</div>
             <div className="text-2xl sm:text-3xl font-extrabold text-primary min-w-0 break-words">
               {formatCurrency(minRoomPrice, normalizedListing.baseCurrency)}
             </div>
           </div>
-          <button
+          <Button
             onClick={() => {
               document.getElementById("rooms")?.scrollIntoView({ behavior: "smooth" });
             }}
-            className="bg-primary hover:bg-secondary text-primary-foreground px-6 py-3 rounded-xl font-bold shadow-lg shadow-primary/20 transition-all active:scale-95 w-max max-w-full shrink-0"
+            size="lg"
+            className="w-max max-w-full shrink-0 shadow-lg shadow-primary/20"
           >
             Select Room
-          </button>
+          </Button>
         </div>
 
         {/* 2. Sticky Sub Navigation (Agoda style) */}
@@ -475,7 +475,7 @@ export function StayDetailTemplate({
 
             {/* 3. Overview Section */}
             <div id="overview" className="scroll-mt-[var(--navbar-pinned-anchor)] space-y-6">
-              <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+              <div className="bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
                 <h2 className="text-2xl font-bold text-foreground mb-4">About this property</h2>
                 {normalizedListing.description && (
                   <p className="text-muted-foreground leading-relaxed font-medium break-words">
@@ -498,7 +498,7 @@ export function StayDetailTemplate({
               </div>
 
               {/* Host/Property Information */}
-              <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-4 min-w-0">
                   <div className="w-12 h-12 shrink-0 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary text-lg">
                     TC
@@ -545,7 +545,7 @@ export function StayDetailTemplate({
             </div>
 
             {/* 8. Reviews Section */}
-            <div id="reviews" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+            <div id="reviews" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
               <div className="flex flex-wrap items-center justify-between gap-3 mb-6 min-w-0">
                 <h2 className="text-2xl font-bold text-foreground min-w-0 break-words">Guest Reviews</h2>
                 {typeof normalizedListing.rating === "number" && (
@@ -597,7 +597,7 @@ export function StayDetailTemplate({
 
             {/* 6. Location Section */}
             <div id="location" className="scroll-mt-[var(--navbar-pinned-anchor)] space-y-6">
-              <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+              <div className="bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
                 <h2 className="text-2xl font-bold text-foreground mb-6">Location</h2>
                 {(() => {
                   const lat = typeof listing.latitude === "number" ? listing.latitude : Number(listing.latitude);
@@ -605,7 +605,7 @@ export function StayDetailTemplate({
                   const finalLat = Number.isFinite(lat) ? lat : 6.9697;
                   const finalLng = Number.isFinite(lng) ? lng : 80.7675;
                   return (
-                    <div className="rounded-xl overflow-hidden border border-border mb-6">
+                    <div className="rounded-[var(--radius-card)] overflow-hidden border border-border mb-6">
                       <MiniMap latitude={finalLat} longitude={finalLng} />
                     </div>
                   );
@@ -627,7 +627,7 @@ export function StayDetailTemplate({
             </div>
 
             {/* 7. Policies Section */}
-            <div id="policies" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+            <div id="policies" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
               <h2 className="text-2xl font-bold text-foreground mb-6">House Rules & Policies</h2>
               {(() => {
                 const stayObj = ((listing as any)?.stay_property || (listing as any)?.stayProperty || {}) as Record<string, any>;
@@ -701,7 +701,7 @@ export function StayDetailTemplate({
 
             {/* 9. Similar Stays Section */}
             {similarStays.length > 0 && (
-              <div id="similar" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+              <div id="similar" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
                 <h2 className="text-2xl font-bold text-foreground mb-6">Similar Properties You Might Like</h2>
                 <div className="grid sm:grid-cols-3 gap-4">
                   {similarStays.map((stay) => (

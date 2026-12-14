@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState } from "@/components/states";
 import { AccountCardSkeletonList } from "@/components/account/AccountPageSkeleton";
 import { RequestCard } from "@/components/account/RequestCard";
@@ -57,9 +58,9 @@ export function MyRequests({ email }: { email: string }) {
           title="We couldn't load your bookings"
           description={error}
           actions={
-            <button onClick={load} className="px-6 py-2 rounded-xl border border-border text-sm font-semibold hover:bg-muted">
+            <Button onClick={load} variant="outline" size="sm">
               Try again
-            </button>
+            </Button>
           }
         />
       )}

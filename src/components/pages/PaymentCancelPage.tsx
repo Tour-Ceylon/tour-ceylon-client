@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { XCircle } from "lucide-react";
 import { clearPendingPayment } from "@/lib/payments";
+import { Button } from "@/components/ui/button";
 
 export function PaymentCancelPage() {
   React.useEffect(() => clearPendingPayment(), []);
@@ -16,12 +17,12 @@ export function PaymentCancelPage() {
         You were not charged. Your cart and booking details are still saved so you can try again or choose another payment method.
       </p>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-        <Link href="/checkout" className="inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground">
-          Return to Checkout
-        </Link>
-        <Link href="/" className="inline-flex h-12 items-center rounded-xl border border-border px-8 text-sm font-bold text-foreground">
-          Back to Home
-        </Link>
+        <Button asChild>
+          <Link href="/checkout">Return to Checkout</Link>
+        </Button>
+        <Button asChild variant="secondary">
+          <Link href="/">Back to Home</Link>
+        </Button>
       </div>
     </div>
   );

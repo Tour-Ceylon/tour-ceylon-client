@@ -11,11 +11,10 @@ import { NetworkStatusBanners } from "@/components/states";
 import { Instagram, Facebook, Linkedin } from "lucide-react";
 import { SiTripadvisor } from "react-icons/si";
 import { ENTRANCE_VIEWPORT, fadeRise } from "@/components/motion/easings";
-import { useDirectionalFill } from "@/lib/ui/useDirectionalFill";
+import { Button } from "@/components/ui/button";
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
   const reduced = Boolean(useHydratedReducedMotion());
-  const joinFill = useDirectionalFill();
 
   return (
     <div className="min-h-screen bg-background">
@@ -162,12 +161,13 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
                     placeholder="ENTER YOUR EMAIL"
                     className="w-full h-14 bg-primary-foreground/10 border-2 border-primary-foreground/20 text-primary-foreground border-border/40 rounded-2xl px-6 text-[11px] font-black tracking-widest focus:outline-none focus:border-accent/50 transition-all placeholder:text-primary-foreground/70/50"
                   />
-                  <button
-                    {...joinFill}
-                    className="btn-fill btn-fill--gold-on-dark absolute right-2 top-2 bottom-2 px-6 bg-accent text-accent-foreground rounded-xl font-black text-[10px] uppercase tracking-widest transition-all hover:shadow-lg hover:shadow-primary/20 active:scale-95"
+                  <Button
+                    variant="primary"
+                    surface="dark"
+                    className="absolute right-2 top-2 bottom-2 h-auto px-6 text-[10px] tracking-widest"
                   >
                     JOIN
-                  </button>
+                  </Button>
                 </div>
                 <p className="text-[9px] text-primary-foreground/70 font-bold uppercase tracking-widest opacity-60">
                     No spam. Just pure inspiration.

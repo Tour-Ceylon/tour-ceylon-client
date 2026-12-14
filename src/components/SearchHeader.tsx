@@ -286,9 +286,9 @@ export function SearchHeader({
 
           {/* Search Button */}
           <div className="pl-1 md:pl-4 pr-1 h-full flex items-center">
-            <Button 
+            <Button
                 onClick={handleSearch}
-                className="w-full md:w-auto h-[52px] md:h-[60px] md:aspect-auto md:px-8 rounded-xl md:rounded-[1.6rem] bg-primary hover:bg-primary/90 transition-all text-white font-black text-sm shadow-xl shadow-primary/30 border-none group active:scale-95"
+                className="w-full md:w-auto h-[52px] md:h-[60px] md:aspect-auto md:px-8 font-black text-sm shadow-xl shadow-primary/30 group"
             >
                 <Search className="h-4 w-4 md:h-5 md:w-5 mr-2 md:mr-3 transition-transform group-hover:scale-110" />
                 <span className="uppercase tracking-widest md:ml-0">Search</span>
