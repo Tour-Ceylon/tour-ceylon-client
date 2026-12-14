@@ -159,7 +159,7 @@ export function useTransportLocationSuggestions({
 
 /** The Transport page's own skin, and therefore the default. */
 const DEFAULT_INPUT_CLASS =
-  "h-12 w-full rounded-xl border border-input bg-card px-4 text-sm font-medium text-foreground placeholder:text-muted-foreground/70 transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
+  "h-12 w-full rounded-[var(--radius-control)] border border-input bg-card px-4 text-sm font-medium text-foreground placeholder:text-muted-foreground/70 transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
 const DEFAULT_LABEL_CLASS =
   "flex items-center gap-1.5 text-sm font-semibold text-foreground";
 const DEFAULT_LIST_CLASS =

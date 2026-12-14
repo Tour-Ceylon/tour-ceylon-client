@@ -82,6 +82,7 @@ function buildUsernameCandidate({
 
 import { Suspense } from "react";
 import { FormAlert } from "@/components/states";
+import { Button } from "@/components/ui/button";
 
 function SignUpContent() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -343,11 +344,12 @@ function SignUpContent() {
 
             <div className="mt-8 space-y-5">
               {/* Google Sign-Up Button */}
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 onClick={handleGoogleSignUp}
                 disabled={isGoogleLoading || isSubmitting || !isLoaded}
-                className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-input bg-white px-4 text-sm font-semibold text-foreground transition hover:bg-primary/5 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground/60"
+                className="h-11 w-full text-sm"
               >
                 {isGoogleLoading ? (
                   "Redirecting to Google..."
@@ -374,7 +376,7 @@ function SignUpContent() {
                     Continue with Google
                   </>
                 )}
-              </button>
+              </Button>
 
               {/* Divider */}
               <div className="relative">
@@ -401,7 +403,7 @@ function SignUpContent() {
                     required
                     value={firstName}
                     onChange={(event) => setFirstName(event.target.value)}
-                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
+                    className="h-11 w-full rounded-[var(--radius-control)] border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                     placeholder="First name"
                     disabled={isSubmitting}
                   />
@@ -418,7 +420,7 @@ function SignUpContent() {
                     autoComplete="family-name"
                     value={lastName}
                     onChange={(event) => setLastName(event.target.value)}
-                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
+                    className="h-11 w-full rounded-[var(--radius-control)] border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                     placeholder="Last name"
                     disabled={isSubmitting}
                   />
@@ -438,7 +440,7 @@ function SignUpContent() {
                   required
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
+                  className="h-11 w-full rounded-[var(--radius-control)] border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                   placeholder="you@example.com"
                   disabled={isSubmitting}
                 />
@@ -457,7 +459,7 @@ function SignUpContent() {
                   required
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
+                  className="h-11 w-full rounded-[var(--radius-control)] border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                   placeholder="Create a password"
                   disabled={isSubmitting}
                 />
@@ -476,7 +478,7 @@ function SignUpContent() {
                   required
                   value={confirmPassword}
                   onChange={(event) => setConfirmPassword(event.target.value)}
-                  className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
+                  className="h-11 w-full rounded-[var(--radius-control)] border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                   placeholder="Re-enter your password"
                   disabled={isSubmitting}
                 />
@@ -488,13 +490,13 @@ function SignUpContent() {
                 <div id="clerk-captcha" />
               </div>
 
-              <button
+              <Button
                 type="submit"
                 disabled={isSubmitting || !isLoaded || !isCaptchaReady}
-                className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-white transition hover:bg-[color:var(--navy-medium)] disabled:cursor-not-allowed disabled:bg-muted-foreground/40"
+                className="h-11 w-full text-sm"
               >
                 {isSubmitting ? "Creating account..." : "Create Account"}
-              </button>
+              </Button>
             </form>
 
             <p className="mt-6 text-sm text-muted-foreground">
@@ -509,7 +511,7 @@ function SignUpContent() {
         <aside className="relative hidden w-full overflow-hidden bg-primary p-10 text-[color:var(--cream)] lg:block lg:w-1/2">
           <div className="absolute -left-20 top-10 h-72 w-72 rounded-full bg-[color:var(--gold)]/20 blur-3xl" />
           <div className="absolute -right-20 bottom-10 h-72 w-72 rounded-full bg-[color:var(--gold-light)]/20 blur-3xl" />
-          <div className="relative z-10 flex h-full flex-col justify-between rounded-3xl border border-white/10 bg-white/5 p-8 backdrop-blur-sm">
+          <div className="relative z-10 flex h-full flex-col justify-between rounded-[var(--radius-card)] border border-white/10 bg-white/5 p-8 backdrop-blur-sm">
             <div>
               <p className="text-xs uppercase tracking-[0.22em] text-[color:var(--gold)]">Start Your Journey</p>
               <h2 className="mt-4 max-w-sm text-3xl font-semibold leading-snug">

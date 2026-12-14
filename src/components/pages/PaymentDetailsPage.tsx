@@ -13,6 +13,8 @@ import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal, cartItemQuantity } 
 import { format } from "date-fns";
 import { useAuth } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/components/ui/utils";
 
 /* Stay lines store their date as "check-in to check-out"; new Date() on that is
    Invalid Date and date-fns throws, which used to blank this whole page. Show
@@ -289,7 +291,7 @@ export function PaymentDetailsPage() {
     };
 
     return (
-      <div className="bg-muted/50 rounded-2xl p-6 border border-border">
+      <div className="bg-muted/50 rounded-[var(--radius-card)] p-6 border border-border">
         <h3 className="font-black text-lg text-slate-900 mb-4 tracking-tight">Booking Summary</h3>
         <div className="space-y-4 text-sm font-medium text-slate-600">
           {cart.map((item) => {
@@ -357,7 +359,7 @@ export function PaymentDetailsPage() {
             </p>
           </div>
 
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 md:p-8 space-y-8">
+          <div className="bg-white rounded-[var(--radius-card)] border border-slate-200/80 shadow-sm p-6 md:p-8 space-y-8">
             {isAuthLoaded && !isSignedIn && (
               <div className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 border border-blue-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2.5">
@@ -369,13 +371,15 @@ export function PaymentDetailsPage() {
                     <p className="text-slate-600">Sign in to attach this booking to your account and track its status.</p>
                   </div>
                 </div>
-                <button
+                <Button
                   type="button"
+                  size="sm"
+                  variant="secondary"
                   onClick={() => openAuthModal({ mode: 'sign-in' })}
-                  className="px-4 py-2 bg-white hover:bg-slate-50 text-[#051f36] border border-slate-300 font-bold rounded-xl shadow-xs transition-colors shrink-0 text-center cursor-pointer"
+                  className="shrink-0"
                 >
                   Sign in
-                </button>
+                </Button>
               </div>
             )}
 
@@ -383,12 +387,13 @@ export function PaymentDetailsPage() {
             <div>
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-black text-slate-900 tracking-tight">Customer Details</h3>
-                <button
+                <Button
+                  variant="link"
                   onClick={() => router.back()}
-                  className="text-[10px] font-black uppercase tracking-widest text-[#051f36] hover:underline"
+                  className="h-auto p-0 text-[10px] font-black uppercase tracking-widest"
                 >
                   Edit
-                </button>
+                </Button>
               </div>
               <div className="grid sm:grid-cols-2 gap-4 text-sm font-medium text-slate-600 bg-slate-50 p-4 rounded-2xl border border-slate-100">
                 <div>
@@ -506,23 +511,21 @@ export function PaymentDetailsPage() {
             <FormAlert message={submitError} />
 
             <div className="flex flex-col sm:flex-row gap-4 pt-4 border-t border-slate-100">
-              <button
-                onClick={() => router.back()}
-                className="h-14 px-8 rounded-xl border border-slate-200 hover:bg-slate-50 flex items-center justify-center gap-2 font-black text-xs uppercase tracking-widest text-slate-600 transition-colors"
-              >
+              <Button variant="secondary" size="lg" onClick={() => router.back()}>
                 <ArrowLeft className="w-4 h-4" /> Back
-              </button>
-              <button
+              </Button>
+              <Button
+                size="lg"
                 onClick={handleSubmit}
                 disabled={isSubmitting}
-                className="flex-1 h-14 bg-[#051f36] hover:bg-[#0a2e4c] disabled:bg-slate-300 disabled:text-slate-500 disabled:cursor-not-allowed rounded-xl flex items-center justify-center gap-2 font-black text-xs uppercase tracking-widest text-white shadow-xl shadow-[#051f36]/20 transition-all group"
+                className={cn("flex-1 group", isSubmitting && "bg-slate-300 text-slate-500")}
               >
                 {isSubmitting ? (
                   <><Loader2 className="w-4 h-4 animate-spin" /> {payingOnline ? "Redirecting to secure payment..." : "Processing..."}</>
                 ) : (
                   <><CheckCircle className="w-4 h-4 group-hover:scale-110 transition-transform" /> {payingOnline ? "Continue to Card Payment" : "Confirm Booking Request"}</>
                 )}
-              </button>
+              </Button>
             </div>
           </div>
         </div>

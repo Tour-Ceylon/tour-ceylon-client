@@ -8,7 +8,7 @@ interface GroupSizeCardProps {
 
 export function GroupSizeCard({ groupSize }: GroupSizeCardProps) {
   return (
-    <div className="rounded-2xl border border-border bg-muted/40 p-4">
+    <div className="rounded-[var(--radius-card)] border border-border bg-muted/40 p-4">
       <p
         className="flex items-center gap-2 text-foreground min-w-0 break-words"
         style={{ fontSize: "0.875rem", fontWeight: 600 }}

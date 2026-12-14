@@ -10,7 +10,7 @@ export function CancellationPolicyCard({
   policy,
 }: CancellationPolicyCardProps) {
   return (
-    <div className="rounded-2xl border border-primary/15 bg-primary/5 p-4">
+    <div className="rounded-[var(--radius-card)] border border-primary/15 bg-primary/5 p-4">
       <p
         className="flex items-center gap-2 text-primary min-w-0 break-words"
         style={{ fontSize: "0.875rem", fontWeight: 600 }}

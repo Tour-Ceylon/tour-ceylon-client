@@ -3,6 +3,7 @@
 import React from "react";
 import { BedDouble, Calendar, Check, Info, Moon, ShieldCheck, X } from "lucide-react";
 import { cn } from "@/components/ui/utils";
+import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { countNights, type RoomSelection } from "./useRoomSelection";
 import { TAX_LABEL, applyTax } from "@/lib/pricing/bookingTotals";
@@ -64,7 +65,7 @@ export function BookingSidebar({
 
   return (
     <div className="relative min-w-0">
-      <div className="lg:sticky lg:top-[calc(var(--navbar-pinned-top)_+_1.5rem)] min-w-0 bg-card rounded-3xl border border-border p-6 shadow-xl shadow-primary/10 overflow-hidden">
+      <div className="lg:sticky lg:top-[calc(var(--navbar-pinned-top)_+_1.5rem)] min-w-0 bg-card rounded-[var(--radius-card)] border border-border p-6 shadow-xl shadow-primary/10 overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-primary to-accent" />
 
         {/* Price header — empty until the guest actually picks something */}
@@ -103,7 +104,7 @@ export function BookingSidebar({
 
         {/* Dates */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-4">
-          <div className="p-2 border border-border rounded-lg bg-muted/40">
+          <div className="p-2 border border-border rounded-[var(--radius-control)] bg-muted/40">
             <label className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block mb-1">
               Check-In
             </label>
@@ -117,7 +118,7 @@ export function BookingSidebar({
               />
             </div>
           </div>
-          <div className="p-2 border border-border rounded-lg bg-muted/40">
+          <div className="p-2 border border-border rounded-[var(--radius-control)] bg-muted/40">
             <label className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block mb-1">
               Check-Out
             </label>
@@ -234,17 +235,17 @@ export function BookingSidebar({
         </div>
 
         <div className="space-y-3">
-          <button
+          <Button
             type="button"
             disabled={reserveDisabled}
             onClick={onReserve}
+            withFill={!reserveDisabled && !inCart}
             className={cn(
-              "w-full min-h-14 h-auto py-3 rounded-2xl flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all active:scale-[0.98] shadow-xl shadow-primary/20",
+              "w-full min-h-14 h-auto py-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] shadow-xl shadow-primary/20",
               reserveDisabled
                 ? "bg-border text-muted-foreground/70 border border-border cursor-not-allowed shadow-none"
-                : inCart
-                  ? "bg-[var(--forest-green)]/10 text-[color:var(--forest-green)] border border-[var(--forest-green)]/30 hover:bg-[var(--forest-green)]/15"
-                  : "bg-primary text-primary-foreground hover:bg-secondary"
+                : inCart &&
+                  "bg-[var(--forest-green)]/10 text-[color:var(--forest-green)] border border-[var(--forest-green)]/30 hover:bg-[var(--forest-green)]/15"
             )}
           >
             {allRoomsSoldOut ? (
@@ -260,7 +261,7 @@ export function BookingSidebar({
             ) : (
               "Reserve Now"
             )}
-          </button>
+          </Button>
           {hasMixedCurrencies ? (
             <div className="text-center text-xs font-medium text-destructive break-words">
               Rooms billed in different currencies can&apos;t be reserved together. Keep the rooms

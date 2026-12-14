@@ -8,6 +8,7 @@ import { formatCurrency } from "@/lib/mappers/listings";
 import { PolicyChips } from "@/components/PolicyChips";
 import { Trash2, Edit, CalendarDays, GripVertical } from "lucide-react";
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 
 interface SortableCartItemProps {
   item: TripItem;
@@ -48,7 +49,7 @@ export function SortableCartItem({ item, index, onRemove }: SortableCartItemProp
     <div 
       ref={setNodeRef}
       style={style}
-      className="bg-white rounded-2xl border border-border p-5"
+      className="bg-white rounded-[var(--radius-card)] border border-border p-5"
     >
       <div className="flex gap-4">
         {/* Drag Handle */}
@@ -60,7 +61,7 @@ export function SortableCartItem({ item, index, onRemove }: SortableCartItemProp
           <GripVertical className="w-4 h-4 text-muted-foreground hover:text-foreground transition-colors" />
         </div>
 
-        <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-xl overflow-hidden bg-muted shrink-0">
+        <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-[var(--radius-card)] overflow-hidden bg-muted shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={item.image} alt={item.title} className="w-full h-full object-cover" />
         </div>
@@ -112,20 +113,12 @@ export function SortableCartItem({ item, index, onRemove }: SortableCartItemProp
         <div className="mt-4 p-4 bg-destructive/5 rounded-xl border border-destructive/20">
           <p style={{ fontSize: "0.875rem" }}>Remove &ldquo;{item.title}&rdquo; from your trip?</p>
           <div className="flex gap-2 mt-3">
-            <button
-              onClick={handleRemoveClick}
-              className="px-4 py-1.5 rounded-lg bg-destructive text-destructive-foreground"
-              style={{ fontSize: "0.8125rem" }}
-            >
+            <Button onClick={handleRemoveClick} variant="destructive" size="sm">
               Remove
-            </button>
-            <button
-              onClick={() => setConfirmRemove(false)}
-              className="px-4 py-1.5 rounded-lg border border-border hover:bg-muted"
-              style={{ fontSize: "0.8125rem" }}
-            >
+            </Button>
+            <Button onClick={() => setConfirmRemove(false)} variant="outline" size="sm">
               Keep it
-            </button>
+            </Button>
           </div>
         </div>
       )}

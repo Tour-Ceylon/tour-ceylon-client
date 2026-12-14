@@ -8,6 +8,7 @@ import type { PaymentStatusValue } from "@/lib/api/types";
 import { clearPendingPayment, readPendingPayment } from "@/lib/payments";
 import type { PendingPayment } from "@/lib/payments";
 import { useTrip } from "@/context/TripContext";
+import { Button } from "@/components/ui/button";
 
 const POLL_INTERVAL_MS = 3000;
 const POLL_LIMIT = 20; // about a minute; PayHere's notification usually arrives within seconds
@@ -97,12 +98,11 @@ export function PaymentReturnPage() {
           <p className="mt-2 text-muted-foreground">
             Your card has been authorised for {reference ? <strong>{reference}</strong> : "your booking"} under our <strong>48-hour free hold</strong>. You will only be charged once our partner confirms availability. If declined or unanswered within 48 hours, the hold is released automatically.
           </p>
-          <Link
-            href={reference ? `/confirmation?ref=${encodeURIComponent(reference)}` : "/requests"}
-            className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground"
-          >
-            View Booking Request
-          </Link>
+          <Button asChild size="lg" className="mt-8">
+            <Link href={reference ? `/confirmation?ref=${encodeURIComponent(reference)}` : "/requests"}>
+              View Booking Request
+            </Link>
+          </Button>
         </>
       )}
 
@@ -113,9 +113,9 @@ export function PaymentReturnPage() {
           <p className="mt-2 text-muted-foreground">
             The temporary hold for {reference ? <strong>{reference}</strong> : "your booking"} was released and you were not charged.
           </p>
-          <Link href="/" className="mt-8 inline-flex h-12 items-center rounded-xl border border-border px-8 text-sm font-bold text-foreground">
-            Back to Home
-          </Link>
+          <Button asChild variant="secondary" size="lg" className="mt-8">
+            <Link href="/">Back to Home</Link>
+          </Button>
         </>
       )}
 
@@ -126,9 +126,9 @@ export function PaymentReturnPage() {
           <p className="mt-2 text-muted-foreground">
             A refund for {reference ? <strong>{reference}</strong> : "your booking"} has been initiated to your card per our cancellation policy.
           </p>
-          <Link href="/" className="mt-8 inline-flex h-12 items-center rounded-xl border border-border px-8 text-sm font-bold text-foreground">
-            Back to Home
-          </Link>
+          <Button asChild variant="secondary" size="lg" className="mt-8">
+            <Link href="/">Back to Home</Link>
+          </Button>
         </>
       )}
 
@@ -143,12 +143,11 @@ export function PaymentReturnPage() {
               <>Thank you. Your booking {reference ? <strong>{reference}</strong> : ""} is confirmed and paid. We have emailed your confirmation and receipt.</>
             )}
           </p>
-          <Link
-            href={pending?.kind === "pay-link" ? "/" : reference ? `/confirmation?ref=${encodeURIComponent(reference)}` : "/requests"}
-            className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground"
-          >
-            {pending?.kind === "pay-link" ? "Back to Home" : "View Booking"}
-          </Link>
+          <Button asChild size="lg" className="mt-8">
+            <Link href={pending?.kind === "pay-link" ? "/" : reference ? `/confirmation?ref=${encodeURIComponent(reference)}` : "/requests"}>
+              {pending?.kind === "pay-link" ? "Back to Home" : "View Booking"}
+            </Link>
+          </Button>
         </>
       )}
 
@@ -159,9 +158,9 @@ export function PaymentReturnPage() {
           <p className="mt-2 text-muted-foreground">
             Your card was not charged. Your booking {reference ? <strong>{reference}</strong> : ""} is still saved, so you can contact us to try again.
           </p>
-          <Link href="/contact" className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground">
-            Contact Us
-          </Link>
+          <Button asChild size="lg" className="mt-8">
+            <Link href="/contact">Contact Us</Link>
+          </Button>
         </>
       )}
 
@@ -170,9 +169,9 @@ export function PaymentReturnPage() {
           <XCircle className="h-12 w-12 text-muted-foreground" aria-hidden />
           <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Payment cancelled</h1>
           <p className="mt-2 text-muted-foreground">You were not charged. Your booking request is still saved.</p>
-          <Link href="/" className="mt-8 inline-flex h-12 items-center rounded-xl border border-border px-8 text-sm font-bold text-foreground">
-            Back to Home
-          </Link>
+          <Button asChild variant="secondary" size="lg" className="mt-8">
+            <Link href="/">Back to Home</Link>
+          </Button>
         </>
       )}
 
@@ -184,19 +183,14 @@ export function PaymentReturnPage() {
             We haven&apos;t heard back from the payment provider yet{reference ? <> for booking <strong>{reference}</strong></> : ""}. If you were charged, your booking will confirm automatically and we will email your confirmation as soon as it clears.
           </p>
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => setAttempt((n) => n + 1)}
-              className="inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground"
-            >
+            <Button type="button" size="lg" onClick={() => setAttempt((n) => n + 1)}>
               Check Again
-            </button>
-            <Link
-              href={reference ? `/confirmation?ref=${encodeURIComponent(reference)}` : "/requests"}
-              className="inline-flex h-12 items-center rounded-xl border border-border px-6 text-sm font-bold text-foreground"
-            >
-              View My Bookings
-            </Link>
+            </Button>
+            <Button asChild variant="secondary" size="lg">
+              <Link href={reference ? `/confirmation?ref=${encodeURIComponent(reference)}` : "/requests"}>
+                View My Bookings
+              </Link>
+            </Button>
           </div>
         </>
       )}
@@ -208,9 +202,9 @@ export function PaymentReturnPage() {
           <p className="mt-2 text-muted-foreground">
             This page only works in the browser where you started the payment. Check your email for a receipt.
           </p>
-          <Link href="/" className="mt-8 inline-flex h-12 items-center rounded-xl border border-border px-8 text-sm font-bold text-foreground">
-            Back to Home
-          </Link>
+          <Button asChild variant="secondary" size="lg" className="mt-8">
+            <Link href="/">Back to Home</Link>
+          </Button>
         </>
       )}
     </div>

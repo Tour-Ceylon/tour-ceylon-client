@@ -14,6 +14,8 @@ import type { BookingInquiryResponse } from "@/lib/api/types";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { PhoneInput } from "@/components/ui/PhoneInput";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/components/ui/utils";
 
 export function CheckoutPage() {
   const router = useRouter();
@@ -353,7 +355,7 @@ export function CheckoutPage() {
               Please provide your details for the booking request
             </p>
 
-            <div className="bg-white rounded-2xl border border-border p-6 space-y-5">
+            <div className="bg-white rounded-[var(--radius-card)] border border-border p-6 space-y-5">
               {isAuthLoaded && !isSignedIn && (
                 <div className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 border border-blue-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs mb-2">
                   <div className="flex items-center gap-2.5">
@@ -365,13 +367,15 @@ export function CheckoutPage() {
                       <p className="text-slate-600">Sign in to auto-fill your contact details and track your booking.</p>
                     </div>
                   </div>
-                  <button
+                  <Button
                     type="button"
+                    size="sm"
+                    variant="secondary"
                     onClick={() => openAuthModal({ mode: 'sign-in' })}
-                    className="px-4 py-2 bg-white hover:bg-slate-50 text-[#051f36] border border-slate-300 font-bold rounded-xl shadow-xs transition-colors shrink-0 text-center cursor-pointer"
+                    className="shrink-0"
                   >
                     Sign in
-                  </button>
+                  </Button>
                 </div>
               )}
 
@@ -501,7 +505,7 @@ export function CheckoutPage() {
               Select how you would like to handle payment for this booking
             </p>
 
-            <div className="bg-white rounded-2xl border border-border p-6 space-y-4">
+            <div className="bg-white rounded-[var(--radius-card)] border border-border p-6 space-y-4">
               {ONLINE_PAYMENTS_ENABLED && (
                 <label
                   onClick={() => setPaymentPreference("online")}
@@ -590,7 +594,7 @@ export function CheckoutPage() {
         )}
 
         {/* Pricing Summary */}
-        <div className="bg-muted rounded-xl p-4 mt-6 space-y-2" style={{ fontSize: "0.875rem" }}>
+        <div className="bg-muted rounded-[var(--radius-card)] p-4 mt-6 space-y-2" style={{ fontSize: "0.875rem" }}>
           <div className="flex justify-between">
             <span>Currency</span>
             <span>{summaryCurrency && !hasMixedCurrencies ? summaryCurrency : "Mixed"}</span>
@@ -626,36 +630,36 @@ export function CheckoutPage() {
         <div className="flex gap-3 mt-6">
           {step === 1 ? (
             <>
-              <button
+              <Button
+                variant="secondary"
                 onClick={() => router.push("/cart")}
-                className="flex-1 py-3 rounded-xl border border-border hover:bg-muted flex items-center justify-center gap-2"
+                className="flex-1"
               >
                 <ArrowLeft className="w-4 h-4" /> Back to cart
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={handleNextToPayment}
-                className="flex-1 py-3.5 rounded-xl bg-primary text-primary-foreground flex items-center justify-center gap-2 font-medium"
+                className="flex-1"
               >
                 Next: Payment Option <ArrowRight className="w-4 h-4" />
-              </button>
+              </Button>
             </>
           ) : (
             <>
-              <button
+              <Button
+                variant="secondary"
                 onClick={() => setStep(1)}
-                className="flex-1 py-3 rounded-xl border border-border hover:bg-muted flex items-center justify-center gap-2"
+                className="flex-1"
               >
                 <ArrowLeft className="w-4 h-4" /> Back to Traveler Info
-              </button>
-              <button
+              </Button>
+              <Button
                 onClick={submitBookingInquiry}
                 disabled={isSubmitting}
-                className={`flex-1 py-3.5 rounded-xl flex items-center justify-center gap-2 transition-colors ${
-                  !isSubmitting
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted text-muted-foreground cursor-not-allowed"
-                }`}
-                style={{ fontWeight: 500 }}
+                className={cn(
+                  "flex-1",
+                  isSubmitting && "bg-muted text-muted-foreground"
+                )}
               >
                 <ShieldCheck className="w-4 h-4" />
                 {isSubmitting
@@ -665,7 +669,7 @@ export function CheckoutPage() {
                   : payingOnline
                     ? "Continue to Card Payment"
                     : "Submit Booking Request"}
-              </button>
+              </Button>
             </>
           )}
         </div>

@@ -50,7 +50,7 @@ function BookingCard({ booking }: { booking: BookingResponse }) {
   return (
     <div
       className={cn(
-        "group bg-card rounded-2xl border border-border overflow-hidden",
+        "group bg-card rounded-[var(--radius-card)] border border-border overflow-hidden",
         // Same lift-on-hover the package/stay cards use, at half the
         // distance: this is a dense list, not a showcase grid.
         "transition-[transform,box-shadow,border-color] duration-300 ease-out",
@@ -325,7 +325,7 @@ export function AccountBookings() {
       {!isLoading && !error && counts.all > 0 && (
         <div className="space-y-4">
           {visible.length === 0 ? (
-            <p className="rounded-2xl border border-dashed border-border bg-card/60 py-10 text-center text-[11px] font-bold uppercase tracking-widest text-muted-foreground opacity-70">
+            <p className="rounded-[var(--radius-card)] border border-dashed border-border bg-card/60 py-10 text-center text-[11px] font-bold uppercase tracking-widest text-muted-foreground opacity-70">
               Nothing in this group
             </p>
           ) : (

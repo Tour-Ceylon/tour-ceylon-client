@@ -95,7 +95,7 @@ export function RoomList({
     <div className="space-y-4">
       <h2 className="text-2xl font-bold text-foreground">Select your room</h2>
 
-      <div className="rounded-2xl border border-border bg-card p-4 md:p-5">
+      <div className="rounded-[var(--radius-card)] border border-border bg-card p-4 md:p-5">
         <div className="text-sm font-bold text-foreground mb-3">Filter</div>
         <div className="flex flex-wrap gap-2">
           {ROOM_FILTERS.map((filter) => {
@@ -133,13 +133,13 @@ export function RoomList({
       )}
 
       {roomOptions.length === 0 && (
-        <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+        <div className="rounded-[var(--radius-card)] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
           No rooms are published for this property yet.
         </div>
       )}
 
       {roomOptions.length > 0 && visibleRoomOptions.length === 0 && (
-        <div className="rounded-2xl border border-border bg-card p-8 text-center text-sm text-muted-foreground">
+        <div className="rounded-[var(--radius-card)] border border-border bg-card p-8 text-center text-sm text-muted-foreground">
           No rooms match the selected filters.
         </div>
       )}

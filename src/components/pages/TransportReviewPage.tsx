@@ -14,6 +14,7 @@ import { format, parseISO } from "date-fns";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { PhoneInput } from "@/components/ui/PhoneInput";
+import { Button } from "@/components/ui/button";
 
 const TRANSPORT_STEPS = ["Choose Vehicle", "Review & Request", "Confirmation"];
 const CONTACT_STORAGE_KEY = "transportRequestContact";
@@ -400,7 +401,7 @@ export function TransportReviewPage() {
             id="transport-request-form"
             onSubmit={handleSubmit}
             noValidate
-            className="space-y-8 rounded-3xl border border-border bg-card p-6 shadow-sm md:p-8"
+            className="space-y-8 rounded-[var(--radius-card)] border border-border bg-card p-6 shadow-sm md:p-8"
           >
             {isAuthLoaded && !isSignedIn && (
               <div className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 border border-blue-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
@@ -413,13 +414,15 @@ export function TransportReviewPage() {
                     <p className="text-slate-600">Sign in to auto-fill your contact details and track your transfer.</p>
                   </div>
                 </div>
-                <button
+                <Button
                   type="button"
+                  size="sm"
+                  variant="secondary"
                   onClick={() => openAuthModal({ mode: 'sign-in' })}
-                  className="px-4 py-2 bg-white hover:bg-slate-50 text-[#051f36] border border-slate-300 font-bold rounded-xl shadow-xs transition-colors shrink-0 text-center cursor-pointer"
+                  className="shrink-0"
                 >
                   Sign in
-                </button>
+                </Button>
               </div>
             )}
 
@@ -578,17 +581,17 @@ export function TransportReviewPage() {
             )}
 
             <div className="flex flex-col gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 onClick={() => router.push("/browse?tab=transport")}
-                className="inline-flex h-12 touch-manipulation items-center justify-center gap-2 rounded-xl border border-border px-6 text-sm font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <ArrowLeft className="h-4 w-4" aria-hidden /> Change Vehicle
-              </button>
-              <button
+              </Button>
+              <Button
                 type="submit"
                 disabled={isSubmitting}
-                className="group inline-flex h-12 touch-manipulation items-center justify-center gap-2 rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20 transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
+                className="group"
               >
                 {isSubmitting ? (
                   <>
@@ -601,7 +604,7 @@ export function TransportReviewPage() {
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0" aria-hidden />
                   </>
                 )}
-              </button>
+              </Button>
             </div>
 
             <div aria-live="polite">
@@ -613,7 +616,7 @@ export function TransportReviewPage() {
             </div>
           </form>
 
-          <section aria-labelledby="next-steps-title" className="rounded-3xl border border-border bg-muted/50 p-6 md:p-8">
+          <section aria-labelledby="next-steps-title" className="rounded-[var(--radius-card)] border border-border bg-muted/50 p-6 md:p-8">
             <h2 id="next-steps-title" className="text-lg font-black tracking-tight text-foreground">What Happens Next</h2>
             <ol className="mt-4 grid gap-4 sm:grid-cols-3">
               {[

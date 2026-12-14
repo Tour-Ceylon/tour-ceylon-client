@@ -344,7 +344,7 @@ export function PhoneInput({
         onClick={() => setOpen((prev) => !prev)}
         aria-label={`Select country code (current: ${selectedCountry.name} ${selectedCountry.dialCode})`}
         aria-expanded={open}
-        className={`flex items-center gap-1.5 px-3 shrink-0 rounded-l-xl border border-r-0 border-slate-200 bg-slate-100/80 hover:bg-slate-100 text-xs font-bold text-slate-800 transition-colors focus:outline-none focus:border-[#051f36]/40 disabled:opacity-50 ${
+        className={`flex items-center gap-1.5 px-3 shrink-0 rounded-l-[var(--radius-control)] border border-r-0 border-slate-200 bg-slate-100/80 hover:bg-slate-100 text-xs font-bold text-slate-800 transition-colors focus:outline-none focus:border-[#051f36]/40 disabled:opacity-50 ${
           invalid ? "border-red-400" : ""
         } ${buttonClassName}`}
       >
@@ -365,7 +365,7 @@ export function PhoneInput({
         placeholder={placeholder}
         aria-invalid={ariaInvalid ?? invalid}
         aria-describedby={ariaDescribedBy}
-        className={`flex-1 min-w-0 h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-r-xl px-3.5 text-xs font-bold text-slate-900 focus:outline-none transition-all ${
+        className={`flex-1 min-w-0 h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-r-[var(--radius-control)] px-3.5 text-xs font-bold text-slate-900 focus:outline-none transition-all ${
           invalid ? "border-red-400 bg-red-50/30" : ""
         } ${inputClassName}`}
       />
