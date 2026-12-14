@@ -14,7 +14,7 @@ import { useEffect, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { cn } from "@/components/ui/utils";
-import { useDirectionalFill } from "@/lib/ui/useDirectionalFill";
+import { Button } from "@/components/ui/button";
 
 const navItems = [
   { label: "Packages", path: "/packages", icon: Package },
@@ -85,7 +85,6 @@ function HeaderContent() {
   };
 
   const reducedMotion = Boolean(useReducedMotion());
-  const fill = useDirectionalFill();
 
   useEffect(() => {
     /* Forced open: the mobile menu is open, focus is inside the header, or
@@ -275,24 +274,26 @@ function HeaderContent() {
 
             {isLoaded && !isSignedIn && (
               <div className="hidden sm:flex items-center gap-1.5">
-                <button
+                <Button
                   type="button"
                   id="sign-in-btn"
+                  variant="secondary"
+                  surface="dark"
+                  size="sm"
                   onClick={() => openAuthModal({ mode: 'sign-in' })}
-                  {...fill}
-                  className="btn-fill btn-fill--outline-on-dark px-4 py-2 text-sm font-medium text-primary-foreground/80 transition-colors border border-primary-foreground/25 rounded-lg hover:bg-white/8"
                 >
                   Sign in
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
                   id="sign-up-btn"
+                  variant="primary"
+                  surface="dark"
+                  size="sm"
                   onClick={() => openAuthModal({ mode: 'sign-up' })}
-                  {...fill}
-                  className="btn-fill btn-fill--gold-on-dark px-4 py-2 text-sm font-medium bg-accent text-accent-foreground rounded-lg shadow-md transition-colors"
                 >
                   Sign up
-                </button>
+                </Button>
               </div>
             )}
 
@@ -364,35 +365,39 @@ function HeaderContent() {
             {/* Mobile Auth */}
             {isLoaded && !isSignedIn && (
               <div className="pt-3 border-t border-white/10 mt-3 space-y-2 sm:hidden">
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
+                  surface="dark"
+                  className="w-full"
                   onClick={() => { openAuthModal({ mode: 'sign-in' }); setMobileMenuOpen(false); }}
-                  {...fill}
-                  className="btn-fill btn-fill--outline-on-dark w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-primary-foreground/25 text-primary-foreground/80 font-medium transition-colors"
                 >
                   <User className="w-4 h-4" />
                   Sign in
-                </button>
-                <button
+                </Button>
+                <Button
                   type="button"
+                  variant="primary"
+                  surface="dark"
+                  className="w-full"
                   onClick={() => { openAuthModal({ mode: 'sign-up' }); setMobileMenuOpen(false); }}
-                  {...fill}
-                  className="btn-fill btn-fill--gold-on-dark w-full px-4 py-3 rounded-lg bg-accent text-accent-foreground font-medium shadow-sm transition-colors"
                 >
                   Sign up
-                </button>
+                </Button>
               </div>
             )}
 
             {isLoaded && isSignedIn && (
               <div className="pt-3 border-t border-[rgba(10,25,47,0.08)] mt-3 sm:hidden">
-                <button
+                <Button
+                  variant="secondary"
+                  surface="dark"
+                  className="w-full"
                   onClick={handleSignOut}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-lg border border-border text-foreground hover:bg-muted font-medium transition-colors"
                 >
                   <LogOut className="w-4 h-4" />
                   Sign out
-                </button>
+                </Button>
               </div>
             )}
 

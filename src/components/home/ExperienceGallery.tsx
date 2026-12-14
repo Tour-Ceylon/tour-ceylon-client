@@ -51,6 +51,7 @@ import {
   type PlacedCard,
 } from "@/components/home/experienceGalleryLayout";
 import { useParallaxY, parallaxOverscanScale } from "@/components/ui/use-parallax";
+import { Button } from "@/components/ui/button";
 
 /**
  * EXPERIENCE GALLERY — up to five photographs flying bottom-to-top through a
@@ -742,12 +743,9 @@ export function ExperienceGallery() {
         }}
       >
         <Reveal>
-          <Link
-            href={CTA_HREF}
-            className="inline-block rounded-full bg-accent px-10 py-3.5 text-xs font-bold uppercase tracking-widest text-accent-foreground shadow-lg transition-[background-color,box-shadow,transform] duration-300 ease-out hover:-translate-y-0.5 hover:bg-accent/90 hover:shadow-xl hover:shadow-accent/20 active:translate-y-0 motion-reduce:transform-none sm:text-sm"
-          >
-            {CTA_LABEL}
-          </Link>
+          <Button asChild variant="primary" surface="dark" size="lg" className="text-xs uppercase tracking-widest sm:text-sm">
+            <Link href={CTA_HREF}>{CTA_LABEL}</Link>
+          </Button>
         </Reveal>
       </div>
     </section>

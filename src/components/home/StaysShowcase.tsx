@@ -7,6 +7,7 @@ import { BedDouble } from "lucide-react";
 import { useScrollProgress, clamp01 } from "@/lib/scroll/useScrollProgress";
 import { cn } from "@/components/ui/utils";
 import { useDirectionalFill } from "@/lib/ui/useDirectionalFill";
+import { Button } from "@/components/ui/button";
 
 /**
  * Stays — built exactly like the home hero's "short film": a tall wrapper
@@ -156,12 +157,9 @@ export function StaysHeading({
         </h2>
       </div>
       {moreHref && (
-        <Link
-          href={moreHref}
-          className="pointer-events-auto shrink-0 border-b border-[color:var(--cream)] pb-0.5 text-sm font-bold text-[color:var(--cream)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] focus-visible:ring-offset-[3px] focus-visible:ring-offset-black"
-        >
-          {moreLabel ?? "View all stays"}
-        </Link>
+        <Button asChild variant="link" surface="dark" className="pointer-events-auto shrink-0">
+          <Link href={moreHref}>{moreLabel ?? "View all stays"}</Link>
+        </Button>
       )}
     </div>
   );
@@ -212,8 +210,14 @@ function StayCopy({
     (part): part is string => Boolean(part)
   );
   const fill = useDirectionalFill();
+  /* Only the asLink=false (decorative <span>) branch below still needs this
+     — the real <Link> branch now renders a <Button>, which drives its own
+     fill internally. Kept in the shared "btn-fill--primary-dark" recipe name
+     (identical colours to the old "gold-on-dark" one) so both read as the
+     same system even though one is a real Button and the other can't be
+     (nesting a <button> inside the outer <Link> would be invalid HTML). */
   const pillClassName =
-    "btn-fill btn-fill--gold-on-dark transition-colors inline-flex min-h-[52px] items-center rounded-full bg-[color:var(--gold)] px-7 text-xs font-bold uppercase tracking-widest text-[color:var(--navy-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--cream)] focus-visible:ring-offset-[3px] focus-visible:ring-offset-black";
+    "btn-fill btn-fill--primary-dark transition-colors inline-flex min-h-[52px] items-center rounded-[var(--radius-pill)] bg-[color:var(--gold)] px-7 text-xs font-bold uppercase tracking-widest text-[color:var(--navy-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--cream)] focus-visible:ring-offset-[3px] focus-visible:ring-offset-black";
 
   return (
     <>
@@ -241,9 +245,9 @@ function StayCopy({
         </p>
       )}
       {asLink ? (
-        <Link href={item.href} className={pillClassName} {...fill}>
-          View stay
-        </Link>
+        <Button asChild variant="primary" surface="dark">
+          <Link href={item.href}>View stay</Link>
+        </Button>
       ) : (
         <span className={pillClassName} {...fill}>
           View stay

@@ -13,7 +13,7 @@ import {
   MapPin,
 } from "lucide-react";
 import { cn } from "@/components/ui/utils";
-import { useDirectionalFill } from "@/lib/ui/useDirectionalFill";
+import { Button } from "@/components/ui/button";
 import { lerp } from "@/components/motion/pin";
 import { useScrollProgress } from "@/lib/scroll/useScrollProgress";
 import { getClientPackages } from "@/lib/api/services";
@@ -708,7 +708,6 @@ function BestMatchCard({
   selected: boolean;
   onSelect: () => void;
 }) {
-  const fill = useDirectionalFill();
   const { pkg, matchedVibes } = entry;
   return (
     <PackageCardShell selected={selected} onSelect={onSelect} heightClass="lg:h-[216px]">
@@ -732,15 +731,12 @@ function BestMatchCard({
         <p className="mt-1 text-sm font-semibold text-white">
           From {packagePriceLabel(pkg.basePrice, pkg.currency)} per person
         </p>
-        <NextLink
-          href={`/packages/${pkg.id}`}
-          onClick={(event) => event.stopPropagation()}
-          {...fill}
-          className="btn-fill btn-fill--gold-on-dark transition-colors mt-2 inline-flex w-fit items-center gap-1.5 rounded-full bg-accent px-5 py-2.5 text-xs font-bold uppercase tracking-wide text-[#0a1628] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          View package
-          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </NextLink>
+        <Button asChild variant="primary" surface="dark" size="sm" className="mt-2 w-fit uppercase tracking-wide">
+          <NextLink href={`/packages/${pkg.id}`} onClick={(event) => event.stopPropagation()}>
+            View package
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </NextLink>
+        </Button>
       </div>
     </PackageCardShell>
   );
@@ -770,14 +766,12 @@ function SecondaryMatchCard({
           <p className="truncate text-xs text-white/60">{pkg.destinationNames.join(" · ")}</p>
         )}
         <p className="text-sm font-semibold text-white">From {packagePriceLabel(pkg.basePrice, pkg.currency)}</p>
-        <NextLink
-          href={`/packages/${pkg.id}`}
-          onClick={(event) => event.stopPropagation()}
-          className="mt-0.5 inline-flex w-fit items-center gap-1 text-xs font-bold text-accent underline decoration-accent/50 underline-offset-4 hover:decoration-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          View package
-          <ArrowRight className="h-3 w-3" aria-hidden="true" />
-        </NextLink>
+        <Button asChild variant="link" surface="dark" size="sm" className="mt-0.5 w-fit gap-1 normal-case tracking-normal">
+          <NextLink href={`/packages/${pkg.id}`} onClick={(event) => event.stopPropagation()}>
+            View package
+            <ArrowRight className="h-3 w-3" aria-hidden="true" />
+          </NextLink>
+        </Button>
       </div>
     </PackageCardShell>
   );
@@ -788,19 +782,12 @@ function ResultsBottomRow({ onEdit }: { onEdit: () => void }) {
     <div className="flex flex-col items-start gap-4 border-t border-cream/10 pt-5 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-sm text-white/60">Want something different? Change your answers or browse every package.</p>
       <div className="flex shrink-0 items-center gap-4">
-        <button
-          type="button"
-          onClick={onEdit}
-          className="text-sm font-bold text-white underline decoration-accent decoration-2 underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
+        <Button variant="link" surface="dark" size="sm" onClick={onEdit}>
           Edit answers
-        </button>
-        <NextLink
-          href="/packages"
-          className="inline-flex items-center rounded-full border border-cream/30 px-5 py-2.5 text-xs font-bold uppercase tracking-wide text-cream transition-colors hover:border-cream/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          All packages
-        </NextLink>
+        </Button>
+        <Button asChild variant="secondary" surface="dark" size="sm" className="uppercase tracking-wide">
+          <NextLink href="/packages">All packages</NextLink>
+        </Button>
       </div>
     </div>
   );
@@ -830,8 +817,6 @@ function ResultsPanel({
   answers: QuizAnswers;
   tripLengthDays: number;
 }) {
-  const fill = useDirectionalFill();
-
   /* StateCard (ErrorState/NoResultsState/SkeletonList) is the one shared
      "something other than content" block used across the whole site — it is
      themed for the light cards it normally sits in, so its text would be
@@ -856,14 +841,9 @@ function ResultsPanel({
           title="Couldn't match your trip"
           description="Something went wrong while looking for packages."
           actions={
-            <button
-              type="button"
-              onClick={onRetry}
-              {...fill}
-              className="btn-fill btn-fill--gold-on-dark transition-colors rounded-full bg-accent px-6 py-3 text-sm font-bold uppercase tracking-widest text-[#0a1628] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-            >
+            <Button variant="primary" surface="light" onClick={onRetry} className="uppercase tracking-widest">
               Try again
-            </button>
+            </Button>
           }
         />
       </div>
@@ -879,24 +859,16 @@ function ResultsPanel({
             title="Nothing to suggest yet"
             description="Try browsing the full catalogue instead."
             actions={
-              <NextLink
-                href="/packages"
-                {...fill}
-                className="btn-fill btn-fill--gold-on-dark transition-colors rounded-full bg-accent px-6 py-3 text-sm font-bold uppercase tracking-widest text-[#0a1628]"
-              >
-                Browse all packages
-              </NextLink>
+              <Button asChild variant="primary" surface="light" className="uppercase tracking-widest">
+                <NextLink href="/packages">Browse all packages</NextLink>
+              </Button>
             }
           />
         </div>
         <div className="mt-6">
-          <button
-            type="button"
-            onClick={onEdit}
-            className="text-sm font-bold text-white/60 underline-offset-4 hover:text-white hover:underline"
-          >
+          <Button variant="link" surface="dark" size="sm" onClick={onEdit}>
             Edit answers
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -953,7 +925,6 @@ function ResultsPanel({
 
 export function TripQuiz() {
   const reduced = Boolean(useReducedMotion());
-  const fill = useDirectionalFill();
   const [step, setStep] = useState(1);
   const [answers, setAnswers] = useState<QuizAnswers>(EMPTY_ANSWERS);
   const [hoveredVibe, setHoveredVibe] = useState<VibeAnswer | null>(null);
@@ -1334,26 +1305,28 @@ export function TripQuiz() {
                       </div>
 
                       <div className="flex items-center justify-between gap-4">
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          surface="dark"
                           onClick={goBack}
                           disabled={!canGoBack}
-                          className="inline-flex items-center gap-1.5 py-3 text-sm font-bold text-white/60 transition-colors hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-30"
+                          className="gap-1.5 normal-case tracking-normal"
                         >
                           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
                           Back
-                        </button>
+                        </Button>
 
-                        <button
-                          type="button"
+                        <Button
+                          variant="primary"
+                          surface="dark"
+                          size="lg"
                           onClick={goNext}
                           disabled={!canProceed}
-                          {...fill}
-                          className="btn-fill btn-fill--gold-on-dark transition-colors flex min-h-[52px] items-center gap-2 rounded-full bg-accent px-8 text-sm font-bold uppercase tracking-widest text-[#0a1628] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:cursor-not-allowed disabled:opacity-40"
+                          className="uppercase tracking-widest"
                         >
                           {step === TOTAL_STEPS ? "See my trip" : "Next"}
                           <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                        </button>
+                        </Button>
                       </div>
                     </motion.div>
                   )}

@@ -924,11 +924,7 @@ export function PackagesPage() {
                                   )}
                                 </div>
 
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  className="group-hover:bg-primary group-hover:text-primary-foreground px-3"
-                                >
+                                <Button size="sm" className="px-3">
                                   <span className="text-[10px] font-black uppercase tracking-widest">View Details</span>
                                   <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
                                 </Button>

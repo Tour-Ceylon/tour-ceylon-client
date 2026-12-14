@@ -1159,7 +1159,13 @@ html[data-trt-splash="show"] #trt-reveal.trt-revealing {
 }
 
 /* Colour recipes — pick the one matching the button's own look and the
-   background it sits on. */
+   background it sits on. The btn-fill--{gold,outline}-on-{dark,cream} set
+   below predates the role-based Button system (surface prop) and is kept
+   only for the handful of one-off, non-<Button> raw buttons that still
+   reference them directly (icon-only controls, bespoke home-section CTAs
+   left outside this PR's scope). Every <Button> reads one of the
+   --{primary,secondary,destructive}-{light,dark} recipes instead, via
+   FILL_RECIPE in ui/button.tsx. */
 .btn-fill--gold-on-dark {
   --fill: var(--cream);
   --fill-text: var(--navy-dark);
@@ -1175,6 +1181,36 @@ html[data-trt-splash="show"] #trt-reveal.trt-revealing {
 .btn-fill--outline-on-cream {
   --fill: var(--navy-dark);
   --fill-text: var(--cream);
+}
+
+/* The role-based Button system (src/components/ui/button.tsx). Primary's
+   idle look (gold fill, navy text) never changes with `surface` — only
+   which colour the hover/focus fill sweeps TO does, because that fill has
+   to read against the opposite kind of background in each case. Secondary
+   is the mirror: its IDLE look already flips with `surface` (handled by
+   button.tsx's own compound variants, not here), and the hover fill here
+   again targets whichever colour reads against that idle outline. */
+.btn-fill--primary-light {
+  --fill: var(--navy-dark);
+  --fill-text: var(--gold);
+}
+.btn-fill--primary-dark {
+  --fill: var(--cream);
+  --fill-text: var(--navy-dark);
+}
+.btn-fill--secondary-light {
+  --fill: var(--navy-dark);
+  --fill-text: #ffffff;
+}
+.btn-fill--secondary-dark {
+  --fill: var(--cream);
+  --fill-text: var(--navy-dark);
+}
+/* Same on both surfaces — a red outline reads fine on light or dark, so the
+   hover fill target (red, white text) never needs to change. */
+.btn-fill--destructive {
+  --fill: var(--destructive);
+  --fill-text: #ffffff;
 }
 
 /* ── FAQ answer expand/collapse (src/components/home/FaqSection.tsx) ───────
