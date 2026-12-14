@@ -1,12 +1,25 @@
 "use client";
 
 import { ShieldCheck, Clock, Coffee, Car } from "lucide-react";
+import { Chip, type ChipTone } from "@/components/ui/Chip";
 
-const policies = [
-  { icon: ShieldCheck, label: "Free cancellation", color: "text-green-700 bg-green-50" },
-  { icon: Clock, label: "Pay later", color: "text-blue-700 bg-blue-50" },
-  { icon: Coffee, label: "Breakfast included", color: "text-amber-700 bg-amber-50" },
-  { icon: Car, label: "Pickup included", color: "text-purple-700 bg-purple-50" },
+/**
+ * Tones, not the old raw Tailwind greens/blues/ambers/purples: this palette
+ * has no blue or purple, so those two were never brand colours to begin with.
+ *
+ *   - Free cancellation -> success (forest-green): a guarantee about risk,
+ *     the same meaning BookingStatusPill's "confirmed" state uses.
+ *   - Pay later -> info (navy): a neutral fact about timing, not a perk or a
+ *     risk — the same quiet navy BookingStatusPill uses for "completed".
+ *   - Breakfast / pickup included -> gold: these are upsell perks, the same
+ *     "worth noticing" role gold already plays for CardMeta's "Instant Book"
+ *     and DetailHero's accent badges — neutral grey would bury them.
+ */
+const policies: { icon: typeof ShieldCheck; label: string; tone: ChipTone }[] = [
+  { icon: ShieldCheck, label: "Free cancellation", tone: "success" },
+  { icon: Clock, label: "Pay later", tone: "info" },
+  { icon: Coffee, label: "Breakfast included", tone: "gold" },
+  { icon: Car, label: "Pickup included", tone: "gold" },
 ];
 
 export function PolicyChips({ items = ["Free cancellation", "Pay later"] }: { items?: string[] }) {
@@ -15,14 +28,9 @@ export function PolicyChips({ items = ["Free cancellation", "Pay later"] }: { it
       {policies
         .filter((p) => items.includes(p.label))
         .map((p) => (
-          <span
-            key={p.label}
-            className={`inline-flex max-w-full items-center gap-1.5 px-2.5 py-1 rounded-full break-words ${p.color}`}
-            style={{ fontSize: "0.75rem" }}
-          >
-            <p.icon className="w-3.5 h-3.5 shrink-0" />
+          <Chip key={p.label} tone={p.tone} icon={p.icon} pill>
             {p.label}
-          </span>
+          </Chip>
         ))}
     </div>
   );
