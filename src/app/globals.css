@@ -782,21 +782,23 @@
 }
 
 /* --- Card: Subtle border + glow on hover --- */
-.card-interactive {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  transition:
-    box-shadow 0.28s ease,
-    transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
-    border-color 0.22s ease;
-}
+@layer components {
+  .card-interactive {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    transition:
+      box-shadow 0.28s ease,
+      transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+      border-color 0.22s ease;
+  }
 
-.card-interactive:hover,
-.card-interactive:focus-within {
-  box-shadow: 0 8px 40px rgba(10, 22, 40, 0.16), 0 1px 4px rgba(10, 22, 40, 0.06);
-  border-color: rgba(10, 22, 40, 0.18);
-  transform: translateY(-4px);
+  .card-interactive:hover,
+  .card-interactive:focus-within {
+    box-shadow: 0 8px 40px rgba(10, 22, 40, 0.16), 0 1px 4px rgba(10, 22, 40, 0.06);
+    border-color: rgba(10, 22, 40, 0.18);
+    transform: translateY(-4px);
+  }
 }
 
 /* --- Section spacing: 80px vertical breathing room --- */
@@ -1173,13 +1175,6 @@ html[data-trt-splash="show"] #trt-reveal.trt-revealing {
 .btn-fill--outline-on-cream {
   --fill: var(--navy-dark);
   --fill-text: var(--cream);
-}
-/* The shared <Button>'s "default" variant (ui/button.tsx): a solid navy
-   pill on the site's cream pages — neither "gold" nor "outline" by class
-   name, but the same brand highlight on hover reads best here too. */
-.btn-fill--primary-on-cream {
-  --fill: var(--gold);
-  --fill-text: var(--navy-dark);
 }
 
 /* ── FAQ answer expand/collapse (src/components/home/FaqSection.tsx) ───────
