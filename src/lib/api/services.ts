@@ -246,6 +246,7 @@ export async function createBookingInquiry(
   return apiRequest<BookingInquiryResponse>("/booking-inquiries/", {
     method: "POST",
     requiresAuth: false,
+    optionalAuth: true,
     body: JSON.stringify(payload),
   });
 }
@@ -276,6 +277,7 @@ export async function createQuoteRequest(payload: QuoteRequestPayload): Promise<
   return apiRequest<BookingInquiryResponse>("/booking-inquiries/quote-request", {
     method: "POST",
     requiresAuth: false,
+    optionalAuth: true,
     body: JSON.stringify(payload),
   });
 }
@@ -323,6 +325,7 @@ export async function createPaymentCheckout(
   return apiRequest<PaymentCheckoutResponse>("/payments/checkout", {
     method: "POST",
     requiresAuth: false,
+    optionalAuth: true,
     headers: idempotencyKey ? { "Idempotency-Key": idempotencyKey } : undefined,
     body: JSON.stringify(payload),
   });
@@ -441,12 +444,60 @@ function shimListingToPackage(listing: any) {
   const nights = Math.max(0, days - 1);
   const durationLabel = `${days} Days / ${nights} Nights`;
 
-  const destinations = tourDetail.route_summary
-    ? tourDetail.route_summary.split(" • ")
+  const destinationNames: string[] = tourDetail.route_summary
+    ? String(tourDetail.route_summary)
+        .split(/\s*(?:•|→|->|\|)\s*/)
+        .map((s: string) => s.trim())
+        .filter(Boolean)
+    : listing.destination?.name
+    ? [String(listing.destination.name).trim()]
     : [];
+  const destinationObjects = destinationNames.map((name) => ({ name }));
+  const includedItems: any[] = Array.isArray(tourDetail.included_items) ? tourDetail.included_items : [];
+  const includesAirportTransfer =
+    typeof tourDetail.airport_transfer_included === "boolean"
+      ? tourDetail.airport_transfer_included
+      : typeof tourDetail.airportTransferIncluded === "boolean"
+      ? tourDetail.airportTransferIncluded
+      : includedItems.some((item) => {
+          const text = typeof item === "string" ? item : String(item?.title || item?.name || item?.text || "");
+          return /airport/i.test(text);
+        });
+  const isPrivateTour =
+    typeof tourDetail.private_tour === "boolean"
+      ? tourDetail.private_tour
+      : typeof tourDetail.is_private === "boolean"
+      ? tourDetail.is_private
+      : !/group|shared/i.test(String(tourDetail.tour_type || ""));
 
   const cid = tourDetail.category_id || "adventure";
   const catMeta = TOUR_CATEGORIES_METADATA[cid];
+  const pricingConfig = tourDetail.pricing_config || tourDetail.pricingConfig || null;
+  const enabledHotelTiers: any[] = Array.isArray(pricingConfig?.hotelTiers || pricingConfig?.hotel_tiers)
+    ? (pricingConfig.hotelTiers || pricingConfig.hotel_tiers).filter((ht: any) => ht && ht.enabled !== false)
+    : [];
+  const primaryTierList: any[] =
+    enabledHotelTiers.length > 0
+      ? enabledHotelTiers[0].paxTiers || enabledHotelTiers[0].pax_tiers || []
+      : pricingConfig?.paxTiers || pricingConfig?.pax_tiers || [];
+  const tierPrices: number[] = Array.isArray(primaryTierList)
+    ? primaryTierList
+        .map((t: any) => Number(t?.pricePerPerson ?? t?.price_per_person))
+        .filter((n: number) => Number.isFinite(n) && n > 0)
+    : [];
+  const twoPaxTier = Array.isArray(primaryTierList)
+    ? primaryTierList.find((t: any) => {
+        const minP = Number(t?.minPax ?? t?.min_pax);
+        const maxP = t?.maxPax ?? t?.max_pax;
+        return minP <= 2 && (maxP === null || maxP === undefined || Number(maxP) >= 2);
+      })
+    : null;
+  const computedBasePrice =
+    Number(twoPaxTier?.pricePerPerson ?? twoPaxTier?.price_per_person) ||
+    (tierPrices.length > 0 ? Math.min(...tierPrices) : 0) ||
+    listing.from_price?.amount ||
+    listing.variants?.[0]?.pricing?.amount ||
+    days * 120;
 
   return {
     ...listing,
@@ -472,7 +523,14 @@ function shimListingToPackage(listing: any) {
     },
     durationLabel,
     route: tourDetail.route_summary || listing.destination?.name || "",
-    signatureDestinations: destinations,
+    destinations: destinationObjects,
+    signatureDestinations: destinationNames,
+    quickFacts: {
+      privateTour: isPrivateTour,
+      airportTransferIncluded: includesAirportTransfer,
+    },
+    pickupLocation: tourDetail.pickup_location || null,
+    dropoffLocation: tourDetail.dropoff_location || null,
     tripStyle: tourDetail.difficulty_level || "Private Tour",
     audienceTag: tourDetail.difficulty_level || catMeta?.name || "Private Tour",
     tourType: "Private Tour",
@@ -480,8 +538,10 @@ function shimListingToPackage(listing: any) {
     category: listing.listing_type || "tour",
     categoryId: cid,
     categoryName: catMeta?.name || cid,
-    basePrice: listing.from_price?.amount || listing.variants?.[0]?.pricing?.amount || (days * 120),
-    base_price: listing.from_price?.amount || listing.variants?.[0]?.pricing?.amount || (days * 120),
+    basePrice: computedBasePrice,
+    base_price: computedBasePrice,
+    pricingConfig,
+    base_currency: pricingConfig?.currency || listing.from_price?.currency || listing.base_currency || "LKR",
     includes: tourDetail.included_items || [],
     included: tourDetail.included_items || [],
     excludes: tourDetail.excluded_items || [],

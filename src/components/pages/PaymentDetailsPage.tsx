@@ -38,7 +38,13 @@ export function PaymentDetailsPage() {
   const [contactDetails, setContactDetails] = useState<any>(null);
   // Card Payment is ALWAYS enabled across every property/listing; Pay at Property is optional per property.
   const onlineAtCheckout = ONLINE_PAYMENTS_ENABLED;
-  const allowPayAtProperty = cart.every((item: any) => item.allowPayAtProperty !== false);
+  const allowPayAtProperty = cart.every(
+    (item: any) =>
+      item.allowPayAtProperty !== false &&
+      !["full_online_payment", "online_only", "online_payment"].includes(
+        String(item.paymentPolicy || "").toLowerCase()
+      )
+  );
   const [paymentMethod, setPaymentMethod] = useState<"pay_at_property" | "online">(
     ONLINE_PAYMENTS_ENABLED ? "online" : "pay_at_property"
   );
@@ -71,6 +77,26 @@ export function PaymentDetailsPage() {
      confirmation page shows its figure, so no totals are sent with the request. */
   const { hasMixedCurrencies, summaryCurrency, subtotal, taxes, total } =
     cartDisplayTotals(cart);
+
+  const inquiryFingerprint = JSON.stringify({
+    cartIds: cart.map((c) => `${c.id}:${c.price}:${c.travelDate}:${c.travelCount}`),
+    paymentMethod,
+    contact: contactDetails
+      ? {
+          firstName: contactDetails.firstName,
+          lastName: contactDetails.lastName,
+          email: contactDetails.email,
+          phone: contactDetails.phone,
+          nationality: contactDetails.nationality,
+          numberOfTravelers: contactDetails.numberOfTravelers,
+          specialRequests: contactDetails.specialRequests,
+        }
+      : null,
+  });
+  useEffect(() => {
+    createdInquiry.current = null;
+    idempotencyKeyRef.current = null;
+  }, [inquiryFingerprint]);
 
   // Removing the last item leaves nothing to book, so go back to the cart.
   useEffect(() => {
@@ -106,20 +132,36 @@ export function PaymentDetailsPage() {
 
       const cartItems = cart.map((item) => {
         const rawDate = item.travelDate || `${dates.start}T09:00:00`;
-        const endDate = (item as any).checkOutDate || (item as any).travelDateEnd || (rawDate.includes(" to ") ? rawDate.split(" to ")[1].trim() : undefined);
+        const rangeParts = rawDate.includes(" to ") ? rawDate.split(" to ").map((p) => p.trim()) : null;
+        const startOnly = rangeParts ? rangeParts[0] : rawDate.split("T")[0].trim();
+        const normalizedStart = /^\d{4}-\d{2}-\d{2}$/.test(startOnly) ? `${startOnly}T09:00:00` : startOnly;
+        const rawEnd = (item as any).checkOutDate || (item as any).travelDateEnd || (rangeParts ? rangeParts[1] : undefined);
+        const endOnly = typeof rawEnd === "string" ? rawEnd.split("T")[0].trim() : undefined;
+        const normalizedEnd = endOnly && /^\d{4}-\d{2}-\d{2}$/.test(endOnly) ? `${endOnly}T11:00:00` : rawEnd;
         return {
           listingId: item.listingId || item.id,
           title: item.title,
-          travelDate: rawDate,
-          travelDateEnd: endDate,
+          travelDate: normalizedStart,
+          travelDateEnd: normalizedEnd,
           travelDateRaw: rawDate,
-          // Stays send their room count; everything else sends the headcount it is priced for.
-          travelCount: (item as any).selectedRooms?.length || (item as any).checkInDate
-            ? item.travelCount || travelers || 1
-            : cartItemQuantity(item),
+          // Stays send their room count; flat package lines send their true traveler headcount.
+          travelCount:
+            (item as any).selectedRooms?.length ||
+            (item as any).checkInDate ||
+            (item as any).roomAllocation ||
+            String(item.bookingUnit || "").toLowerCase() === "per_package"
+              ? item.travelCount || travelers || 1
+              : cartItemQuantity(item),
           price: item.price,
           baseCurrency: item.baseCurrency,
           selectedRooms: (item as any).selectedRooms,
+          roomAllocation: (item as any).roomAllocation,
+          hotelTierId: (item as any).hotelTierId,
+          hotelTierName: (item as any).hotelTierName,
+          variantId: item.variantId,
+          variantName: item.variantName,
+          bookingUnit: item.bookingUnit,
+          selectedTimeSlot: (item as any).selectedTimeSlot,
         };
       });
 
@@ -165,7 +207,7 @@ export function PaymentDetailsPage() {
           specialRequests: contactDetails.specialRequests || undefined,
           paymentMethod,
           cartItems,
-          currency: summaryCurrency || "USD",
+          currency: summaryCurrency || "LKR",
         });
 
       if (!inquiryResponse.reference || !inquiryResponse.id) {
@@ -367,7 +409,7 @@ export function PaymentDetailsPage() {
                     <Sparkles className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="font-bold text-slate-800">Have a Tour Ceylon account?</p>
+                    <p className="font-bold text-slate-800">Have a Travel Ready Tours account?</p>
                     <p className="text-slate-600">Sign in to attach this booking to your account and track its status.</p>
                   </div>
                 </div>

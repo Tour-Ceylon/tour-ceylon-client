@@ -64,7 +64,7 @@ const PLAYFAIR_FONT = "var(--font-display)";
 /** Same page container every other section aligns to. */
 const containerClass = "max-w-7xl mx-auto px-4 sm:px-6";
 
-const CONTACT_ROUTE = "/contact";
+const CONTACT_ROUTE = "mailto:info@trt.lk";
 
 /** Behind the CTA text only (not the whole stage) — a soft navy scrim so the
  *  heading/button stay readable once the panning drawing's lines pass behind
@@ -115,7 +115,7 @@ function PanoramaCta() {
       </h2>
       <div className="flex flex-wrap items-center" style={{ gap: 20, marginTop: 28 }}>
         <Button asChild variant="primary" surface="dark" className="uppercase tracking-[0.08em]">
-          <a href="#plan" style={{ minHeight: 56, padding: "0 32px", fontSize: 14 }}>
+          <a href="#plan-my-trip" style={{ minHeight: 56, padding: "0 32px", fontSize: 14 }}>
             Plan my trip
           </a>
         </Button>

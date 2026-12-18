@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { ApiError } from "@/lib/api/client";
 import { getInquiryByReference, getTransportBookingByReference } from "@/lib/api/services";
-import { cartItemDisplayTotal } from "@/lib/pricing/bookingTotals";
+import { TAX_LABEL, cartItemDisplayTotal } from "@/lib/pricing/bookingTotals";
 import {
   INQUIRY_STATUS_STYLES,
   PAYMENT_METHOD_LABELS,
@@ -37,9 +37,15 @@ interface ConfirmationView {
 function lineAmount(line: BookingInquiryPublicView["cartItems"][number]): number {
   const [start, end] = (line.travelDate || "").split(" to ").map((part) => part.trim());
   const isStay = Boolean(line.selectedRooms?.length) || Boolean(line.travelDateEnd);
+  const inferredBookingUnit =
+    line.bookingUnit ||
+    line.booking_unit ||
+    (line.roomAllocation || line.type === "package" || line.type === "tour" ? "per_package" : undefined);
   return cartItemDisplayTotal({
     price: line.price,
     travelCount: line.travelCount,
+    bookingUnit: inferredBookingUnit,
+    type: line.type ?? undefined,
     selectedRooms: line.selectedRooms ?? undefined,
     checkInDate: isStay ? start : undefined,
     checkOutDate: isStay ? (line.travelDateEnd || end || "").slice(0, 10) : undefined,
@@ -308,7 +314,7 @@ export function ConfirmationPage() {
           </div>
           {view.taxes > 0 && (
             <div className="flex justify-between text-muted-foreground">
-              <span>Taxes &amp; fees (12%)</span>
+              <span>{TAX_LABEL}</span>
               <span>{formatCurrency(view.taxes, view.currency)}</span>
             </div>
           )}
@@ -330,7 +336,7 @@ export function ConfirmationPage() {
         </Button>
         <Button asChild variant="secondary" className="flex-1">
           <a
-            href={`mailto:support@travelreadytours.com?subject=Inquiry%20Support%20-%20${encodeURIComponent(view.reference)}`}
+            href={`mailto:info@trt.lk?subject=Inquiry%20Support%20-%20${encodeURIComponent(view.reference)}`}
           >
             <Headphones className="w-4 h-4 text-cyan-700" /> Contact Support
           </a>

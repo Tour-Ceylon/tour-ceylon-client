@@ -13,6 +13,7 @@ import { cardImageZoomClass } from "@/components/motion/Reveal";
 import { ApiError } from "@/lib/api/client";
 import { getWishlist, toggleWishlistItem } from "@/lib/api/services";
 import { packageToCardView } from "@/lib/mappers/packages";
+import { formatCurrency } from "@/lib/mappers/listings";
 import type { WishlistItemType } from "@/lib/api/types";
 
 /* ── normalisation ──────────────────────────────────────────────────────────
@@ -127,15 +128,7 @@ function listingRowToCard(row: Record<string, unknown>): WishlistCardView {
 
 function formatPrice(price: number | null, currency: string) {
   if (price === null) return null;
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      maximumFractionDigits: 0,
-    }).format(price);
-  } catch {
-    return `${currency} ${price.toFixed(0)}`;
-  }
+  return formatCurrency(price, currency);
 }
 
 /* ── section ────────────────────────────────────────────────────────────── */

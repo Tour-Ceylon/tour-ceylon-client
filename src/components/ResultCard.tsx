@@ -27,9 +27,7 @@ import {
   getListingPlaceholderImage,
   getLowestVariantPrice,
   toTitleCase,
-  listingToTripItem,
-  formatCurrencyLKR,
-  formatCurrencyUSD
+  listingToTripItem
 } from "@/lib/mappers/listings";
 import { useTrip } from "@/context/TripContext";
 import { ImageWithFallback } from "./figma/ImageWithFallback";
@@ -211,11 +209,6 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
                       </span>
                     )}
                   </div>
-                  {currency === "LKR" && (
-                    <span className="text-[10px] text-muted-foreground font-bold tracking-tight">
-                      approx. {formatCurrencyUSD(price)}
-                    </span>
-                  )}
                 </>
               ) : (
                 <span className="text-sm font-black text-muted-foreground uppercase tracking-widest opacity-60">Price on request</span>
@@ -301,11 +294,6 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
                     </span>
                   )}
                 </div>
-                {currency === "LKR" && (
-                  <span className="text-[10px] text-muted-foreground font-bold mt-1">
-                    approx. {formatCurrencyUSD(price)}
-                  </span>
-                )}
               </>
             ) : (
               <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider opacity-60">Price on request</span>

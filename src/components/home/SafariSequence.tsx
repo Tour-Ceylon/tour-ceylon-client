@@ -17,7 +17,7 @@ import { RevealGroup, RevealItem, useHydratedReducedMotion } from "@/components/
 import { useHeadingEntrance } from "@/components/motion/useHeadingEntrance";
 import { useParallaxY, parallaxOverscanScale } from "@/components/ui/use-parallax";
 import { Button } from "@/components/ui/button";
-import type { UiListing } from "@/lib/mappers/listings";
+import { formatCurrency, type UiListing } from "@/lib/mappers/listings";
 
 /**
  * A subtle extra drift on SlidePhoto's photo layer, on top of (not instead
@@ -417,8 +417,7 @@ function formatFromPrice(
   currency: string | null | undefined
 ): string | null {
   if (typeof price !== "number" || price <= 0) return null;
-  const amount = Math.round(price).toLocaleString();
-  return currency === "USD" ? `from $${amount}` : `from ${currency} ${amount}`;
+  return `from ${formatCurrency(price, currency || "LKR")}`;
 }
 
 /**

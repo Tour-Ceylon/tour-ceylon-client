@@ -112,12 +112,12 @@ const VIBE_KEYWORDS: Record<VibeAnswer, string[]> = {
 };
 
 /** $60/$150 — the brief's own example thresholds. */
-const BUDGET_BANDS: Record<BudgetAnswer, [number, number]> = {
+export const BUDGET_BANDS: Record<BudgetAnswer, [number, number]> = {
   $: [0, 60],
   $$: [60, 150],
   $$$: [150, Infinity],
 };
-const BUDGET_ORDER: BudgetAnswer[] = ["$", "$$", "$$$"];
+export const BUDGET_ORDER: BudgetAnswer[] = ["$", "$$", "$$$"];
 
 export const LENGTH_BANDS: Record<LengthAnswer, [number, number]> = {
   "3-5": [3, 5],
@@ -188,7 +188,7 @@ function activityUsdPerPersonPerDay(listing: UiListing): number {
 
 /** Approximate USD per person per day — basePrice (already per person)
  *  divided by the package's own duration. */
-function packageUsdPerPersonPerDay(pkg: PackageCardView): number {
+export function packageUsdPerPersonPerDay(pkg: PackageCardView): number {
   const days = parseDays(pkg.durationLabel) ?? 1;
   return toUsd(pkg.basePrice, pkg.currency) / days;
 }

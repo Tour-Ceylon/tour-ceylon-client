@@ -1,10 +1,13 @@
 import type { PackageCardView } from "@/lib/mappers/packages";
 import {
   bandScore,
+  BUDGET_BANDS,
+  BUDGET_ORDER,
   indexOfBand,
   LENGTH_BANDS,
   LENGTH_ORDER,
   packageTextBlobOf,
+  packageUsdPerPersonPerDay,
   parseDays,
   vibeScore,
   type QuizAnswers,
@@ -55,6 +58,12 @@ export function rankPackages(packages: PackageCardView[], answers: QuizAnswers):
           const bandIndex = indexOfBand(LENGTH_BANDS, LENGTH_ORDER, days);
           score += bandScore(LENGTH_ORDER, answers.length, bandIndex) * 2;
         }
+      }
+
+      if (answers.budget && pkg.basePrice > 0) {
+        const dayRate = packageUsdPerPersonPerDay(pkg);
+        const bandIndex = indexOfBand(BUDGET_BANDS, BUDGET_ORDER, dayRate);
+        score += bandScore(BUDGET_ORDER, answers.budget, bandIndex) * 1.5;
       }
 
       return { pkg, score, matchedVibes: vibe.matchedVibes };

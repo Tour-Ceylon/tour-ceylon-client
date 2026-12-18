@@ -21,6 +21,7 @@ import { BookingStatusPill } from "@/components/account/BookingStatusPill";
 import { ApiError } from "@/lib/api/client";
 import { paymentStatusLabel } from "@/lib/inquiryStatus";
 import { getMyBookings } from "@/lib/api/services";
+import { formatCurrency } from "@/lib/mappers/listings";
 import type { BookingItemResponse, BookingResponse } from "@/lib/api/types";
 import {
   bucketForBooking,
@@ -126,7 +127,7 @@ function BookingCard({ booking }: { booking: BookingResponse }) {
         >
           <div className="p-5 sm:p-6 space-y-5">
             {items.map((item, index) => (
-              <BookingItemRow key={item.id ?? index} item={item} index={index} />
+              <BookingItemRow key={item.id ?? index} item={item} index={index} currency={booking.currency} />
             ))}
 
             {booking.special_requests && (
@@ -169,11 +170,20 @@ function Detail({ label, value }: { label: string; value?: string | null }) {
 function BookingItemRow({
   item,
   index,
+  currency,
 }: {
   item: BookingItemResponse;
   index: number;
+  currency?: string | null;
 }) {
   const date = formatBookingDate(item.travel_date);
+  const unitPriceNum =
+    typeof item.unit_price === "number"
+      ? item.unit_price
+      : Number.parseFloat(String(item.unit_price ?? "0"));
+  const formattedUnitPrice = Number.isFinite(unitPriceNum)
+    ? formatCurrency(unitPriceNum, currency || "LKR")
+    : String(item.unit_price ?? "");
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 [&:not(:first-child)]:pt-5 [&:not(:first-child)]:border-t [&:not(:first-child)]:border-primary/10">
       <div className="min-w-0">
@@ -184,7 +194,7 @@ function BookingItemRow({
           )}
         </p>
         <p className="text-xs text-muted-foreground mt-0.5">
-          Qty {item.quantity} · {item.unit_price} each
+          Qty {item.quantity} · {formattedUnitPrice} each
         </p>
 
         {!!item.travelers?.length && (

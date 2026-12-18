@@ -23,13 +23,13 @@ import {
   cleanRoomTypeName,
   type UiListing,
 } from "@/lib/mappers/listings";
-import { searchListings, getListingAvailability, checkStayAvailability } from "@/lib/api/services";
+import { searchListings, checkStayAvailability } from "@/lib/api/services";
 import type {
   ListingResponse,
   GuestReviewResponse,
   ReviewMetricResponse,
   ListingAddOnResponse,
-  ListingAvailabilityResponse,
+  StayPropertyResponse,
 } from "@/lib/api/types";
 import { Star, MapPin, Heart, UserCheck } from "lucide-react";
 import { StayInPageNav } from "@/components/stays/StayInPageNav";
@@ -48,7 +48,7 @@ import {
   type PhotoGalleryHandle,
   type PhotoGalleryImage,
 } from "@/components/detail/PhotoGallery";
-import { StayWhyLoveSection, StayNearbySection } from "@/components/stays/StayAttractions";
+import { StayWhyLoveSection } from "@/components/stays/StayAttractions";
 import { StayCategorizedAmenities } from "@/components/stays/StayCategorizedAmenities";
 import { RoomList } from "@/components/stays/RoomList";
 import { BookingSidebar } from "@/components/stays/BookingSidebar";
@@ -58,6 +58,7 @@ interface StayDetailTemplateProps {
   listing: ListingResponse;
   normalizedListing: any;
   hotelRoomOptions: any[];
+  stayProperty?: StayPropertyResponse | null;
   reviews: GuestReviewResponse[];
   metrics: ReviewMetricResponse[];
   addOns: ListingAddOnResponse[];
@@ -71,6 +72,7 @@ export function StayDetailTemplate({
   listing,
   normalizedListing,
   hotelRoomOptions,
+  stayProperty,
   reviews,
   metrics,
   addOns,
@@ -92,17 +94,28 @@ export function StayDetailTemplate({
     tomorrow.setDate(tomorrow.getDate() + 1);
     return tomorrow.toISOString().slice(0, 10);
   });
-  const [availabilityData, setAvailabilityData] = useState<ListingAvailabilityResponse | null>(null);
-  const [checkingAvailability, setCheckingAvailability] = useState<boolean>(false);
 
-  useEffect(() => {
-    if (!listing.id || !checkInDate || !checkOutDate) return;
-    setCheckingAvailability(true);
-    getListingAvailability(listing.id, checkInDate, checkOutDate)
-      .then((res) => setAvailabilityData(res))
-      .catch(() => setAvailabilityData(null))
-      .finally(() => setCheckingAvailability(false));
-  }, [listing.id, checkInDate, checkOutDate]);
+  const resolvedPaymentPolicy = useMemo(() => {
+    return String(
+      stayProperty?.policies?.paymentPolicy ||
+        stayProperty?.policies?.payment_policy ||
+        (stayProperty as any)?.paymentPolicy ||
+        (stayProperty as any)?.payment_policy ||
+        (listing as any)?.stay_property?.policies?.paymentPolicy ||
+        (listing as any)?.stay_property?.payment_policy ||
+        (listing as any)?.stayProperty?.paymentPolicy ||
+        (listing as any)?.payment_policy ||
+        ""
+    ).toLowerCase();
+  }, [stayProperty, listing]);
+
+  const allowPayAtProperty = useMemo(() => {
+    if (!resolvedPaymentPolicy) return true;
+    if (["full_online_payment", "online_only", "online_payment"].includes(resolvedPaymentPolicy)) {
+      return false;
+    }
+    return true;
+  }, [resolvedPaymentPolicy]);
 
   const tripItem = useMemo(
     () => listingToTripItem(listing, getSelectedVariant(listing, selectedVariantId)),
@@ -315,14 +328,6 @@ export function StayDetailTemplate({
       checkInDate && checkOutDate ? `${checkInDate} to ${checkOutDate}` : checkInDate;
     const perNightTotal = selection.currencySubtotals[0]?.perNight ?? 0;
 
-    const rawPolicy = String(
-      (listing as any)?.stay_property?.payment_policy ||
-      (listing as any)?.stayProperty?.paymentPolicy ||
-      (listing as any)?.payment_policy ||
-      ""
-    ).toLowerCase();
-    const allowPayAtProperty = !["online_only", "full_online_payment", "online_payment"].includes(rawPolicy);
-
     const itemWithMultiRooms = {
       ...tripItem,
       variantName: selection.label ?? tripItem.variantName,
@@ -335,6 +340,7 @@ export function StayDetailTemplate({
       travelCount: Math.max(1, selection.totalRooms),
       passengers: guestCount,
       allowPayAtProperty,
+      paymentPolicy: resolvedPaymentPolicy || undefined,
       selectedRooms: selection.summary.map((entry) => ({
         roomId: entry.option.id,
         roomName: entry.option.name,
@@ -501,23 +507,13 @@ export function StayDetailTemplate({
               <div className="bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-4 min-w-0">
                   <div className="w-12 h-12 shrink-0 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary text-lg">
-                    TC
+                    TRT
                   </div>
                   <div className="min-w-0">
                     <h3 className="font-bold text-foreground flex flex-wrap items-center gap-1.5 min-w-0 break-words">
-                      Managed by Tour Ceylon Stay <UserCheck className="w-4 h-4 shrink-0 text-[color:var(--forest-green)]" />
+                      Travel Ready Tours Partner <UserCheck className="w-4 h-4 shrink-0 text-[color:var(--forest-green)]" />
                     </h3>
-                    <p className="text-xs text-muted-foreground break-words">Premium verified accommodation host since 2022</p>
-                  </div>
-                </div>
-                <div className="flex flex-wrap items-center gap-4 sm:gap-6 border-t sm:border-t-0 sm:border-l border-border/60 pt-3 sm:pt-0 sm:pl-6 min-w-0">
-                  <div className="text-center">
-                    <div className="text-sm font-extrabold text-primary">100%</div>
-                    <div className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Response Rate</div>
-                  </div>
-                  <div className="text-center">
-                    <div className="text-sm font-extrabold text-primary">&lt; 1 hour</div>
-                    <div className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider">Response Time</div>
+                    <p className="text-xs text-muted-foreground break-words">Verified accommodation partner</p>
                   </div>
                 </div>
               </div>
@@ -541,6 +537,7 @@ export function StayDetailTemplate({
                 availabilityMap={roomAvailabilityMap}
                 galleryPhotos={galleryPhotos}
                 onViewPhotos={handleViewRoomPhotos}
+                allowPayAtProperty={allowPayAtProperty}
               />
             </div>
 
@@ -581,17 +578,27 @@ export function StayDetailTemplate({
               )}
 
               <div className="grid sm:grid-cols-2 gap-4">
-                {reviews.slice(0, 4).map((review) => (
-                  <div key={review.id} className="p-5 rounded-xl border border-border bg-muted/40 relative overflow-hidden group hover:border-primary/20 transition-all">
-                    <div className="flex items-center gap-1 mb-2">
-                      {[...Array(5)].map((_, i) => (
-                        <Star key={i} className="w-3 h-3 fill-accent text-accent" />
-                      ))}
+                {reviews.slice(0, 4).map((review) => {
+                  const rawRating = Number((review as any).rating ?? (review as any).score ?? 5);
+                  const starCount = Number.isFinite(rawRating) ? Math.max(1, Math.min(5, Math.round(rawRating))) : 5;
+                  return (
+                    <div key={review.id} className="p-5 rounded-xl border border-border bg-muted/40 relative overflow-hidden group hover:border-primary/20 transition-all">
+                      <div className="flex items-center gap-1 mb-2">
+                        {[...Array(5)].map((_, i) => (
+                          <Star
+                            key={i}
+                            className={cn(
+                              "w-3 h-3",
+                              i < starCount ? "fill-accent text-accent" : "text-muted-foreground/30"
+                            )}
+                          />
+                        ))}
+                      </div>
+                      <p className="text-sm text-foreground/80 font-medium italic mb-3 break-words">"{review.quote}"</p>
+                      <div className="text-xs font-bold text-muted-foreground">— {review.author}</div>
                     </div>
-                    <p className="text-sm text-foreground/80 font-medium italic mb-3 break-words">"{review.quote}"</p>
-                    <div className="text-xs font-bold text-muted-foreground">— {review.author}</div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -621,16 +628,13 @@ export function StayDetailTemplate({
                   </div>
                 )}
               </div>
-
-              {/* Nearby Attractions component */}
-              <StayNearbySection />
             </div>
 
             {/* 7. Policies Section */}
             <div id="policies" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
               <h2 className="text-2xl font-bold text-foreground mb-6">House Rules & Policies</h2>
               {(() => {
-                const stayObj = ((listing as any)?.stay_property || (listing as any)?.stayProperty || {}) as Record<string, any>;
+                const stayObj = (stayProperty || (listing as any)?.stay_property || (listing as any)?.stayProperty || {}) as Record<string, any>;
                 const rawPolicies = (stayObj.policies ?? {}) as Record<string, any>;
                 const rawMeta = (stayObj.metadata ?? {}) as Record<string, any>;
                 const mealPlanLabels: Record<string, string> = {
@@ -668,8 +672,11 @@ export function StayDetailTemplate({
                     extraChips.push("Children welcome");
                   }
                   if (cp.extraBedAvailable) {
+                    const feeNum = Number(cp.extraBedFee);
                     extraChips.push(
-                      cp.extraBedFee ? `Extra bed available (+${cp.extraBedFee}/night)` : "Extra bed available"
+                      cp.extraBedFee && Number.isFinite(feeNum) && feeNum > 0
+                        ? `Extra bed available (+${formatCurrency(feeNum, normalizedListing.baseCurrency)}/night)`
+                        : "Extra bed available"
                     );
                   }
                   if (cp.cribAvailable) extraChips.push("Baby cot / crib available");

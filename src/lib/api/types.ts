@@ -643,11 +643,15 @@ export interface BookingInquiryPublicView {
   cartItems: Array<{
     listingId: string;
     title: string;
+    type?: string | null;
     travelDate?: string | null;
     travelDateEnd?: string | null;
     travelCount: number;
     price: number;
     baseCurrency: string;
+    bookingUnit?: string | null;
+    booking_unit?: string | null;
+    roomAllocation?: Record<string, number> | null;
     selectedRooms?: Array<{ roomName?: string; qty?: number }> | null;
   }>;
   subtotal: number;

@@ -28,7 +28,7 @@ const EYEBROW_GOLD = "#7a5f22";
  *  AA contrast at this size, same reasoning as globals.css's --gold-deep. */
 const DEEP_GOLD = "#8a6d2b";
 
-const CONTACT_ROUTE = "/contact";
+const CONTACT_ROUTE = "mailto:info@trt.lk";
 
 const FOCUS_RING_CREAM =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] focus-visible:ring-offset-[3px] focus-visible:ring-offset-[color:var(--cream)]";

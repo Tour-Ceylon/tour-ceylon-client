@@ -11,10 +11,15 @@ import {
   packagePriceLabel,
   type PackageCardView,
 } from "@/lib/mappers/packages";
-import { gsap, ScrollTrigger, useGSAP } from "@/lib/scroll/gsapSetup";
+import { gsap } from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { useGSAP } from "@gsap/react";
+import { ensureGsapRegistered } from "@/lib/scroll/gsapSetup";
 import { cn } from "@/components/ui/utils";
 import { useDirectionalFill } from "@/lib/ui/useDirectionalFill";
 import { Button } from "@/components/ui/button";
+
+ensureGsapRegistered();
 
 /**
  * Packages — a GSAP-pinned horizontal scroll on desktop (1024px+, 4+

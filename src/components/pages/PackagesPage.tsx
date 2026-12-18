@@ -49,6 +49,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/components/ui/utils";
 import { getClientTourCategories } from "@/lib/api/services";
+import { formatCurrency, toUsdAmount } from "@/lib/mappers/listings";
+import type { CurrencyCode } from "@/lib/api/types";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import {
   EMPTY_PACKAGE_SEARCH,
@@ -190,8 +192,27 @@ export function PackagesPage() {
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [sortBy, setSortBy] = useState<string>("recommended");
 
-  // Filters State
-  const [priceRange, setPriceRange] = useState<[number, number]>([0, 10000]);
+  // Dynamic USD price ceiling derived from the actual catalog (LKR converted at 320 LKR/USD)
+  const { maxCatalogPrice } = useMemo(() => {
+    const allPkgs = categories.flatMap((c) => c.packages || []);
+    const usdPrices = allPkgs
+      .map((p: any) => {
+        const raw = Number(p.basePrice || p.base_price || p.from_price?.amount || 0);
+        const cur = p.base_currency || p.baseCurrency || p.from_price?.currency || "LKR";
+        return toUsdAmount(raw, cur);
+      })
+      .filter((n: number) => Number.isFinite(n) && n > 0);
+    const highest = usdPrices.length > 0 ? Math.max(...usdPrices) : 3000;
+    const step = 100;
+    const ceiling = Math.max(500, Math.ceil(highest / step) * step);
+    return { maxCatalogPrice: ceiling };
+  }, [categories]);
+
+  const sliderStep = maxCatalogPrice > 5000 ? 100 : 50;
+
+  // Filters State (null => untouched, so all packages show regardless of currency scale)
+  const [customPriceRange, setCustomPriceRange] = useState<[number, number] | null>(null);
+  const priceRange: [number, number] = customPriceRange ?? [0, maxCatalogPrice];
   const [selectedDurations, setSelectedDurations] = useState<string[]>([]);
   const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
   const [selectedPaces, setSelectedPaces] = useState<string[]>([]);
@@ -216,7 +237,7 @@ export function PackagesPage() {
   /* Clears BOTH halves: the URL criteria and the local sidebar filters. */
   const handleClearAll = useCallback(() => {
     applyCriteria(EMPTY_PACKAGE_SEARCH);
-    setPriceRange([0, 10000]);
+    setCustomPriceRange(null);
     setSelectedDurations([]);
     setSelectedCategories([]);
     setSelectedPaces([]);
@@ -226,8 +247,7 @@ export function PackagesPage() {
   const hasActiveFilters = useMemo(() => {
     return (
       hasAnyPackageCriteria(criteria) ||
-      priceRange[0] > 0 ||
-      priceRange[1] < 10000 ||
+      (customPriceRange !== null && (customPriceRange[0] > 0 || customPriceRange[1] < maxCatalogPrice)) ||
       selectedDurations.length > 0 ||
       selectedCategories.length > 0 ||
       selectedPaces.length > 0 ||
@@ -235,7 +255,8 @@ export function PackagesPage() {
     );
   }, [
     criteria,
-    priceRange,
+    customPriceRange,
+    maxCatalogPrice,
     selectedDurations,
     selectedCategories,
     selectedPaces,
@@ -265,10 +286,14 @@ export function PackagesPage() {
       return false;
     }
 
-    // 2. Price filter
-    const price = pkg.basePrice || pkg.base_price || pkg.from_price?.amount || 0;
-    if (price > 0) {
-      if (price < priceRange[0] || price > priceRange[1]) return false;
+    // 2. Price filter (compared in USD; only constrains when the user actively adjusted the slider)
+    if (customPriceRange !== null) {
+      const rawPrice = Number(pkg.basePrice || pkg.base_price || pkg.from_price?.amount || 0);
+      const cur = pkg.base_currency || pkg.baseCurrency || pkg.from_price?.currency || "LKR";
+      const priceUsd = toUsdAmount(rawPrice, cur);
+      if (priceUsd > 0) {
+        if (priceUsd < customPriceRange[0] || priceUsd > customPriceRange[1]) return false;
+      }
     }
 
     // 3. Duration filter
@@ -306,8 +331,14 @@ export function PackagesPage() {
   // Sorting function
   const sortPackages = (pkgs: any[]) => {
     return [...pkgs].sort((a, b) => {
-      const priceA = a.basePrice || a.base_price || a.from_price?.amount || 0;
-      const priceB = b.basePrice || b.base_price || b.from_price?.amount || 0;
+      const priceA = toUsdAmount(
+        Number(a.basePrice || a.base_price || a.from_price?.amount || 0),
+        a.base_currency || a.baseCurrency || a.from_price?.currency || "LKR"
+      );
+      const priceB = toUsdAmount(
+        Number(b.basePrice || b.base_price || b.from_price?.amount || 0),
+        b.base_currency || b.baseCurrency || b.from_price?.currency || "LKR"
+      );
       const daysA = a.days || 1;
       const daysB = b.days || 1;
 
@@ -403,7 +434,7 @@ export function PackagesPage() {
                     Min
                   </span>
                   <span className="font-black text-xs text-foreground">
-                    ${priceRange[0].toLocaleString()}
+                    {formatCurrency(priceRange[0], "USD")}
                   </span>
                 </div>
                 <div className="w-2 h-[1px] bg-border mx-2" />
@@ -412,16 +443,16 @@ export function PackagesPage() {
                     Max
                   </span>
                   <span className="font-black text-xs text-foreground">
-                    ${priceRange[1].toLocaleString()}
+                    {formatCurrency(priceRange[1], "USD")}
                   </span>
                 </div>
               </div>
               <Slider
                 min={0}
-                max={10000}
-                step={100}
+                max={maxCatalogPrice}
+                step={sliderStep}
                 value={priceRange}
-                onValueChange={(val) => setPriceRange(val as [number, number])}
+                onValueChange={(val) => setCustomPriceRange(val as [number, number])}
                 className="mt-6"
               />
             </div>
@@ -861,7 +892,7 @@ export function PackagesPage() {
                           <div
                             key={pkg.id}
                             className="card-interactive group cursor-pointer flex flex-col h-full overflow-hidden border border-border shadow-sm hover:shadow-xl transition-all bg-card hover:border-primary/40"
-                            onClick={() => router.push(`/packages/${pkg.slug || pkg.id}`)}
+                            onClick={() => router.push(`/packages/${pkg.id}`)}
                           >
                             {/* Card Image */}
                             <div className="relative aspect-[4/3] bg-muted overflow-hidden">
@@ -911,7 +942,7 @@ export function PackagesPage() {
                                   {pkg.basePrice ? (
                                     <>
                                       <span className="text-lg md:text-xl font-black text-primary leading-none tracking-tight">
-                                        ${Number(pkg.basePrice).toLocaleString()}
+                                        {formatCurrency(Number(pkg.basePrice), (pkg.base_currency || pkg.baseCurrency || "LKR") as CurrencyCode)}
                                       </span>
                                       <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest mt-1">
                                         / person
@@ -940,7 +971,7 @@ export function PackagesPage() {
                           <div
                             key={pkg.id}
                             className="card-interactive group cursor-pointer flex flex-col sm:flex-row overflow-hidden border border-border shadow-sm hover:shadow-xl transition-all bg-card hover:border-primary/40"
-                            onClick={() => router.push(`/packages/${pkg.slug || pkg.id}`)}
+                            onClick={() => router.push(`/packages/${pkg.id}`)}
                           >
                             {/* Left Image */}
                             <div className="relative w-full sm:w-72 md:w-80 shrink-0 aspect-[4/3] sm:aspect-auto min-h-[200px] bg-muted overflow-hidden">
@@ -1010,7 +1041,7 @@ export function PackagesPage() {
                                   {pkg.basePrice ? (
                                     <>
                                       <span className="text-xl md:text-2xl font-black text-primary leading-none tracking-tight">
-                                        ${Number(pkg.basePrice).toLocaleString()}
+                                        {formatCurrency(Number(pkg.basePrice), (pkg.base_currency || pkg.baseCurrency || "LKR") as CurrencyCode)}
                                       </span>
                                       <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">
                                         / person

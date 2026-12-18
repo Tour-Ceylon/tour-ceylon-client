@@ -6,6 +6,7 @@ import { format } from "date-fns";
 
 import { getNotificationConfirmationPreview } from "@/lib/api/services";
 import type { ClientNotification, BookingConfirmationPreview } from "@/lib/api/types";
+import { formatCurrency } from "@/lib/mappers/listings";
 import { Button } from "@/components/ui/button";
 
 interface BookingConfirmationPreviewModalProps {
@@ -149,7 +150,7 @@ export function BookingConfirmationPreviewModal({
                         </div>
                         <div className="text-right">
                           <p className="font-semibold text-foreground">
-                            {item.currency} {item.price.toLocaleString()}
+                            {formatCurrency(item.price, item.currency)}
                           </p>
                         </div>
                       </div>
@@ -181,11 +182,11 @@ export function BookingConfirmationPreviewModal({
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Subtotal:</span>
-                    <span>{preview.currency} {preview.subtotal.toLocaleString()}</span>
+                    <span>{formatCurrency(preview.subtotal, preview.currency)}</span>
                   </div>
                   <div className="border-t border-border pt-2 flex justify-between font-semibold">
                     <span>Total:</span>
-                    <span>{preview.currency} {preview.total.toLocaleString()}</span>
+                    <span>{formatCurrency(preview.total, preview.currency)}</span>
                   </div>
                 </div>
               </div>

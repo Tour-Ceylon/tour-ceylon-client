@@ -12,7 +12,14 @@ import { useGSAP } from "@gsap/react";
  * ScrollHero.tsx — that stays exactly as it is. This is for GSAP-driven
  * sections only (currently just the pinned Packages horizontal scroll).
  */
-gsap.registerPlugin(ScrollTrigger, useGSAP);
-ScrollTrigger.config({ ignoreMobileResize: true });
+let registered = false;
 
-export { gsap, ScrollTrigger, useGSAP };
+export function ensureGsapRegistered(): void {
+  if (!registered && typeof window !== "undefined") {
+    gsap.registerPlugin(ScrollTrigger, useGSAP);
+    ScrollTrigger.config({ ignoreMobileResize: true });
+    registered = true;
+  }
+}
+
+ensureGsapRegistered();
