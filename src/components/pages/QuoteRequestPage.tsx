@@ -22,6 +22,12 @@ export function QuoteRequestPage() {
   const listingId = params.get("listingId") ?? "";
   const listingTitle = params.get("title") ?? "";
   const currency = params.get("currency") || "USD";
+  const paxParam = Number(params.get("pax"));
+  const initialTravelers = Number.isFinite(paxParam) && paxParam >= 1 && paxParam <= 50 ? Math.floor(paxParam) : 2;
+  const dateParam = (params.get("date") ?? "").trim();
+  const initialDate = /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : "";
+  const roomsParam = (params.get("rooms") ?? "").trim();
+  const initialMessage = roomsParam ? `Requested rooms: ${roomsParam}` : "";
 
   const [form, setForm] = useState({
     firstName: "",
@@ -29,9 +35,9 @@ export function QuoteRequestPage() {
     email: "",
     phone: "",
     nationality: "",
-    numberOfTravelers: 2,
-    preferredDate: "",
-    message: "",
+    numberOfTravelers: initialTravelers,
+    preferredDate: initialDate,
+    message: initialMessage,
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);

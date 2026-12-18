@@ -7,8 +7,14 @@ import { FieldError, FormAlert, INVALID_FIELD } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
 import { ArrowRight, ArrowLeft, Info, Sparkles } from "lucide-react";
 import { formatCurrency } from "@/lib/mappers/listings";
-import { TAX_LABEL, cartDisplayTotals } from "@/lib/pricing/bookingTotals";
+import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal } from "@/lib/pricing/bookingTotals";
 import { format } from "date-fns";
+
+function formatCartDate(value: string | undefined, pattern: string): string {
+  const first = (value || "").split(" to ")[0].trim();
+  const parsed = new Date(first);
+  return first && !Number.isNaN(parsed.getTime()) ? format(parsed, pattern) : "TBD";
+}
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { PhoneInput } from "@/components/ui/PhoneInput";
@@ -217,14 +223,14 @@ export function ContactDetailsPage() {
         case "stay":
           return (
             <div className="text-xs text-slate-500 mt-1">
-              Stay • {travelers || 1} Guests • Check-in: {item.travelDate ? format(new Date(item.travelDate), "MMM d") : "TBD"}
+              Stay • {travelers || 1} Guests • Check-in: {item.travelDate ? formatCartDate(item.travelDate, "MMM d") : "TBD"}
             </div>
           );
         case "safari":
         case "experience":
           return (
             <div className="text-xs text-slate-500 mt-1">
-              {type === "safari" ? "Safari" : "Experience"} • {travelers || 1} Guests • Date: {item.travelDate ? format(new Date(item.travelDate), "MMM d, h:mm a") : "TBD"}
+              {type === "safari" ? "Safari" : "Experience"} • {travelers || 1} Guests • Date: {item.travelDate ? formatCartDate(item.travelDate, "MMM d, h:mm a") : "TBD"}
             </div>
           );
         default:
@@ -242,7 +248,7 @@ export function ContactDetailsPage() {
                   <div className="line-clamp-2 font-bold text-slate-800">{item.title}</div>
                   {renderCartItemDetails(item, typeParam || item.type || "unknown")}
                 </div>
-                <span className="text-slate-900 font-bold shrink-0">{formatCurrency(item.price, item.baseCurrency)}</span>
+                <span className="text-slate-900 font-bold shrink-0">{formatCurrency(cartItemDisplayTotal(item), item.baseCurrency)}</span>
              </div>
           ))}
           <div className="border-t border-border pt-4 space-y-2">
@@ -287,7 +293,7 @@ export function ContactDetailsPage() {
                     <Sparkles className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="font-bold text-slate-800">Have a Tour Ceylon account?</p>
+                    <p className="font-bold text-slate-800">Have a Travel Ready Tours account?</p>
                     <p className="text-slate-600">Sign in to auto-fill your contact details and track your booking.</p>
                   </div>
                 </div>

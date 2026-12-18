@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 
 /** UI-3: only real channels. The old "live chat" and "FAQs" buttons did nothing, and "24/7" was not true. */
-const SUPPORT_EMAIL = "support@travelreadytours.com";
+const SUPPORT_EMAIL = "info@trt.lk";
 
 export function HelpWidget() {
   const [open, setOpen] = useState(false);

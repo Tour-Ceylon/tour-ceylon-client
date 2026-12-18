@@ -1180,7 +1180,13 @@ function resolveGroupSize(
   return null;
 }
 
-export const LKR_TO_USD_RATE = 300; // Fixed rate for approximate conversion
+export const LKR_TO_USD_RATE = 320; // Fixed LKR -> USD display conversion rate
+
+export function toUsdAmount(value: number, currency: CurrencyCode | string = "USD"): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return 0;
+  return String(currency || "USD").toUpperCase() === "LKR" ? num / LKR_TO_USD_RATE : num;
+}
 
 export function formatCurrencyLKR(amount: number) {
   return new Intl.NumberFormat("en-LK", {
@@ -1196,13 +1202,24 @@ export function formatCurrencyUSD(amount: number) {
     style: "currency",
     currency: "USD",
     minimumFractionDigits: 0,
+    maximumFractionDigits: 0,
   }).format(amount / LKR_TO_USD_RATE);
 }
 
 export function formatCurrency(value: number, currency: CurrencyCode | string = "USD"): string {
-  const normalized = Number.isInteger(value) ? value.toString() : value.toFixed(2);
-  if (currency === "USD") return `$${normalized}`;
-  return `${currency} ${normalized}`;
+  const code = String(currency || "USD").toUpperCase();
+  if (code === "LKR" || code === "USD") {
+    const usd = toUsdAmount(value, code);
+    const small = Math.abs(usd) > 0 && Math.abs(usd) < 10;
+    return new Intl.NumberFormat("en-US", {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: small ? 2 : 0,
+      maximumFractionDigits: small ? 2 : 0,
+    }).format(usd);
+  }
+  const normalized = Number.isInteger(value) ? value.toLocaleString("en-US") : value.toFixed(2);
+  return `${code} ${normalized}`;
 }
 
 export function listingToTripType(listing: ListingResponse): TripItem["type"] {

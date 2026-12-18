@@ -270,6 +270,7 @@ export function RoomCard({
   hasBreakfast,
   isNonSmoking,
   availabilityLoaded,
+  allowPayAtProperty = true,
 }: {
   option: UiHotelRoomOption;
   /** Position in the room list, which offsets the gallery fallback photo. */
@@ -283,6 +284,7 @@ export function RoomCard({
   isNonSmoking: boolean;
   /** Suppresses scarcity and sold-out copy until the first feed has landed. */
   availabilityLoaded: boolean;
+  allowPayAtProperty?: boolean;
 }) {
   const [showAllAmenities, setShowAllAmenities] = useState(false);
 
@@ -394,10 +396,12 @@ export function RoomCard({
                 <Check className="w-3.5 h-3.5 shrink-0 text-[color:var(--forest-green)]" />
                 Cancellation policy applies
               </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-3.5 h-3.5 shrink-0 text-[color:var(--forest-green)]" />
-                Pay at property accepted
-              </li>
+              {allowPayAtProperty && (
+                <li className="flex items-center gap-2">
+                  <Check className="w-3.5 h-3.5 shrink-0 text-[color:var(--forest-green)]" />
+                  Pay at property accepted
+                </li>
+              )}
               {hotelDetail?.wifi_available && (
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 shrink-0 text-[color:var(--forest-green)]" />

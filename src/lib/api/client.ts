@@ -65,13 +65,14 @@ function normalizeDetail(payload: unknown): ApiErrorDetail {
 export interface ApiRequestOptions extends RequestInit {
   skipJson?: boolean;
   requiresAuth?: boolean;
+  optionalAuth?: boolean;
 }
 
 export async function apiRequest<T>(
   path: string,
   options: ApiRequestOptions = {}
 ): Promise<T> {
-  const { skipJson = false, requiresAuth = false, headers, ...init } = options;
+  const { skipJson = false, requiresAuth = false, optionalAuth = false, headers, ...init } = options;
   const url = `${getApiBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`;
 
   const requestHeaders = new Headers({
@@ -95,6 +96,15 @@ export async function apiRequest<T>(
     }
 
     requestHeaders.set("Authorization", `Bearer ${token}`);
+  } else if (optionalAuth && apiTokenProvider) {
+    try {
+      const token = await apiTokenProvider();
+      if (token) {
+        requestHeaders.set("Authorization", `Bearer ${token}`);
+      }
+    } catch {
+      // Guest request: proceed without Authorization header
+    }
   }
 
   const response = await fetch(url, {

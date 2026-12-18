@@ -5,6 +5,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useRouter } from "next/navigation";
 import { TripItem } from "@/context/TripContext";
 import { formatCurrency } from "@/lib/mappers/listings";
+import { cartItemDisplayTotal } from "@/lib/pricing/bookingTotals";
 import { PolicyChips } from "@/components/PolicyChips";
 import { Trash2, Edit, CalendarDays, GripVertical } from "lucide-react";
 import { useState } from "react";
@@ -75,7 +76,7 @@ export function SortableCartItem({ item, index, onRemove }: SortableCartItemProp
               <p className="text-muted-foreground" style={{ fontSize: "0.8125rem" }}>{item.location}</p>
             </div>
             <p className="text-primary shrink-0" style={{ fontSize: "1rem", fontWeight: 600 }}>
-              {formatCurrency(item.price, item.baseCurrency)}
+              {formatCurrency(cartItemDisplayTotal(item), item.baseCurrency)}
             </p>
           </div>
 

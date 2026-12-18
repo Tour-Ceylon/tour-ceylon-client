@@ -37,12 +37,13 @@ import type { ListingResponse } from "@/lib/api/types";
 import {
   searchParamToBrowseTab,
   shouldIncludeListingInBrowseTab,
+  toUsdAmount,
   type BrowseTab,
 } from "@/lib/mappers/listings";
 import { TransportPage } from "@/components/pages/TransportPage";
 
 const DEFAULT_FILTERS: FiltersState = {
-  priceRange: [0, 100000],
+  priceRange: [0, 5000],
   rating: null,
   propertyTypes: [],
   nationalParks: [],
@@ -169,8 +170,11 @@ export function BrowsePage() {
 
   const filteredResults = useMemo(() => {
     return results.filter((listing) => {
-      // 2. Existing filters
-      const fromPrice = listing.from_price?.amount ?? 0;
+      // 2. Existing filters (normalized to USD at the site's 320 LKR/USD display rate)
+      const fromPrice = toUsdAmount(
+        listing.from_price?.amount ?? 0,
+        listing.from_price?.currency || listing.base_currency || "LKR"
+      );
       if (fromPrice > 0) {
         if (fromPrice < filters.priceRange[0] || fromPrice > filters.priceRange[1]) return false;
       }
@@ -184,6 +188,16 @@ export function BrowsePage() {
             const pType = listing.hotel_detail?.property_type?.toLowerCase() || "";
             if (!filters.propertyTypes.some(t => pType.includes(t.toLowerCase()))) return false;
         }
+        if (filters.amenities.length > 0) {
+            const hotelAmenities = (listing.hotel_detail?.amenities ?? []).map((a) => String(a).toLowerCase());
+            if (listing.hotel_detail?.wifi_available) hotelAmenities.push("wifi", "free wifi");
+            if (listing.hotel_detail?.parking_available) hotelAmenities.push("parking", "free parking");
+            const hasAllAmenities = filters.amenities.every((selected) => {
+              const target = selected.toLowerCase();
+              return hotelAmenities.some((a) => a.includes(target) || target.includes(a));
+            });
+            if (!hasAllAmenities) return false;
+        }
       }
 
       if (activeTab === "Safaris") {
@@ -191,8 +205,24 @@ export function BrowsePage() {
             const park = listing.safari_detail?.national_park?.toLowerCase() || "";
             if (!filters.nationalParks.some(p => park.includes(p.toLowerCase()))) return false;
         }
+        if (filters.wildlife.length > 0) {
+            const highlights = ((listing.safari_detail as any)?.wildlife_highlights ?? []).map((w: any) => String(w).toLowerCase());
+            const textFallback = `${listing.title || ""} ${listing.description || ""}`.toLowerCase();
+            const matchesWildlife = filters.wildlife.some((species) => {
+              const s = species.toLowerCase();
+              return highlights.some((h: string) => h.includes(s)) || textFallback.includes(s);
+            });
+            if (!matchesWildlife) return false;
+        }
         if (filters.difficulty.length > 0) {
             const diff = listing.safari_detail?.difficulty_level?.toLowerCase() || "";
+            if (!filters.difficulty.some(d => diff.includes(d.toLowerCase()))) return false;
+        }
+      }
+
+      if (activeTab === "Experiences") {
+        if (filters.difficulty.length > 0) {
+            const diff = String((listing.activity_detail as any)?.difficulty_level || "").toLowerCase();
             if (!filters.difficulty.some(d => diff.includes(d.toLowerCase()))) return false;
         }
       }
@@ -210,10 +240,14 @@ export function BrowsePage() {
       return true;
     }).sort((a, b) => {
       if (sortBy === "price-low") {
-        return (a.from_price?.amount || 0) - (b.from_price?.amount || 0);
+        const aUsd = toUsdAmount(a.from_price?.amount || 0, a.from_price?.currency || a.base_currency || "LKR");
+        const bUsd = toUsdAmount(b.from_price?.amount || 0, b.from_price?.currency || b.base_currency || "LKR");
+        return aUsd - bUsd;
       }
       if (sortBy === "price-high") {
-        return (b.from_price?.amount || 0) - (a.from_price?.amount || 0);
+        const aUsd = toUsdAmount(a.from_price?.amount || 0, a.from_price?.currency || a.base_currency || "LKR");
+        const bUsd = toUsdAmount(b.from_price?.amount || 0, b.from_price?.currency || b.base_currency || "LKR");
+        return bUsd - aUsd;
       }
       if (sortBy === "rating") {
         return (b.hotel_detail?.star_rating || 0) - (a.hotel_detail?.star_rating || 0);

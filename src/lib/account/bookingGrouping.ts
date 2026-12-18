@@ -1,4 +1,5 @@
 import type { BookingResponse } from "@/lib/api/types";
+import { formatCurrency } from "@/lib/mappers/listings";
 
 /**
  * Pure grouping + formatting helpers for the account page's booking list.
@@ -80,15 +81,7 @@ export function formatBookingTotal(booking: BookingResponse): string {
       : Number.parseFloat(booking.total_amount ?? "0");
   const safe = Number.isFinite(amount) ? amount : 0;
   const currency = String(booking.currency || "USD");
-  try {
-    return new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 2,
-    }).format(safe);
-  } catch {
-    return `${currency} ${safe.toFixed(2)}`;
-  }
+  return formatCurrency(safe, currency);
 }
 
 /** First–last travel date across all items, collapsed when they're the same. */

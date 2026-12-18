@@ -32,6 +32,7 @@ export function RoomList({
   availabilityMap,
   galleryPhotos = [],
   onViewPhotos,
+  allowPayAtProperty = true,
 }: {
   listing: ListingResponse;
   /** Every room for this stay. Filtering happens inside. */
@@ -42,6 +43,7 @@ export function RoomList({
   /** Property gallery, the fallback for rooms with no photos of their own. */
   galleryPhotos?: GalleryPhoto[];
   onViewPhotos?: (mediaId: string | null) => void;
+  allowPayAtProperty?: boolean;
 }) {
   const [roomFilters, setRoomFilters] = useState<string[]>([]);
 
@@ -159,6 +161,7 @@ export function RoomList({
             hasBreakfast={hasBreakfast}
             isNonSmoking={isNonSmoking}
             availabilityLoaded={availabilityLoaded}
+            allowPayAtProperty={allowPayAtProperty}
           />
         ))}
       </div>

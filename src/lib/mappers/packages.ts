@@ -1,4 +1,5 @@
 import type { PackageResponse } from "@/lib/api/types";
+import { formatCurrency } from "@/lib/mappers/listings";
 
 export interface PackageCardView {
   id: string;
@@ -180,8 +181,7 @@ export function packageCurrency(pkg: any): string {
   return String(code || "USD").toUpperCase();
 }
 
-/** "$1,200" for USD, "LKR 90,000" otherwise. */
+/** Formats any package price in USD (converting LKR at the site's 320 LKR/USD display rate). */
 export function packagePriceLabel(amount: number, currency: string): string {
-  const text = Number(amount || 0).toLocaleString();
-  return currency === "USD" ? `$${text}` : `${currency} ${text}`;
+  return formatCurrency(Number(amount || 0), currency || "LKR");
 }

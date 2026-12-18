@@ -159,9 +159,12 @@ export function PaymentReturnPage() {
           <p className="mt-2 text-muted-foreground">
             Your card was not charged. Your booking {reference ? <strong>{reference}</strong> : ""} is still saved, so you can contact us to try again.
           </p>
-          <Link href="/contact" className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground">
+          <a
+            href={`mailto:info@trt.lk${reference ? `?subject=${encodeURIComponent(`Payment Support - ${reference}`)}` : ""}`}
+            className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground"
+          >
             Contact Us
-          </Link>
+          </a>
         </>
       )}
 

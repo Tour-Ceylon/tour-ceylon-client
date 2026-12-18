@@ -18,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import type {
+  BookingUnit,
   GuestReviewResponse,
   ListingAddOnResponse,
   ListingResponse,
@@ -61,6 +62,7 @@ export interface SafariOption {
   id: string;
   name: string;
   type: "private_jeep" | "shared_seat" | "full_day";
+  bookingUnit: BookingUnit;
   price: number;
   currency: string;
   capacityMax: number;
@@ -69,6 +71,7 @@ export interface SafariOption {
   description: string;
   includesParkFees: boolean;
   slotType: string;
+  hasExplicitSlot?: boolean;
 }
 
 /** Safari's sections, in the order they appear on the page. Wildlife and the
@@ -150,19 +153,23 @@ export function SafariDetailTemplate({
         let slotType: "Morning" | "Afternoon" | "Full Day" = "Morning";
         let timeSlot = "Morning (06:00 AM)";
         let durationLabel = "4 Hours (06:00 AM – 10:00 AM)";
+        let nameHasExplicitSlot = false;
 
         if (nameLower.includes("afternoon") || nameLower.includes("evening") || nameLower.includes("02:30")) {
           slotType = "Afternoon";
           timeSlot = "Afternoon (02:30 PM)";
           durationLabel = "4 Hours (02:30 PM – 06:30 PM)";
+          nameHasExplicitSlot = true;
         } else if (nameLower.includes("full day") || nameLower.includes("fullday") || nameLower.includes("12 hr")) {
           slotType = "Full Day";
           timeSlot = "Full Day (06:00 AM)";
           durationLabel = "12 Hours (06:00 AM – 06:00 PM)";
+          nameHasExplicitSlot = true;
         } else if (nameLower.includes("morning") || nameLower.includes("06:00")) {
           slotType = "Morning";
           timeSlot = "Morning (06:00 AM)";
           durationLabel = "4 Hours (06:00 AM – 10:00 AM)";
+          nameHasExplicitSlot = true;
         } else {
           if (idx % 3 === 1) {
             slotType = "Afternoon";
@@ -175,16 +182,21 @@ export function SafariDetailTemplate({
           }
         }
 
-        const bookingUnit = (v.booking_unit || "").toLowerCase();
+        const rawUnit = (v.booking_unit || "").toLowerCase();
+        const isPerPerson = rawUnit === "per_person" || rawUnit === "per_seat" || rawUnit === "shared_seat";
         const pkgType: "private_jeep" | "shared_seat" | "full_day" =
-          slotType === "Full Day"
-            ? "full_day"
-            : bookingUnit === "per_person" || bookingUnit === "per_seat"
+          isPerPerson
             ? "shared_seat"
+            : slotType === "Full Day"
+            ? "full_day"
             : "private_jeep";
+        const resolvedBookingUnit: BookingUnit = isPerPerson ? "per_person" : "per_vehicle";
 
-        const savedJeepPackages: any[] = Array.isArray((listing.safari_detail as any)?.extra_details?.jeepPackages)
-          ? (listing.safari_detail as any).extra_details.jeepPackages
+        const extraDetails = ((listing.safari_detail as any)?.extra_details ?? {}) as Record<string, any>;
+        const savedJeepPackages: any[] = Array.isArray(extraDetails.jeepPackages)
+          ? extraDetails.jeepPackages
+          : Array.isArray(extraDetails.safariPackages)
+          ? extraDetails.safariPackages
           : [];
         const matchedPkg =
           savedJeepPackages.find((p) => p?.name && (v.name || "").includes(p.name)) ||
@@ -192,11 +204,13 @@ export function SafariDetailTemplate({
 
         const resolvedTimeSlot = matchedPkg?.timeSlot || timeSlot;
         const resolvedSlotKey = matchedPkg?.slotId || resolvedTimeSlot || slotType;
+        const hasExplicitSlot = Boolean(matchedPkg?.slotId || matchedPkg?.timeSlot || nameHasExplicitSlot);
 
         return {
           id: v.id,
           name: v.name || `Jeep Package ${idx + 1}`,
           type: pkgType,
+          bookingUnit: resolvedBookingUnit,
           price: v.pricing?.amount ?? listing.from_price?.amount ?? normalizedListing.price ?? 0,
           currency: v.pricing?.currency ?? listing.base_currency ?? "USD",
           capacityMax: v.capacity_max || matchedPkg?.capacityMax || 6,
@@ -204,10 +218,11 @@ export function SafariDetailTemplate({
           durationLabel: matchedPkg?.durationLabel || durationLabel,
           description:
             matchedPkg?.description ||
-            `Game drive with licensed naturalist guide (${bookingUnit === "per_person" ? "Per Seat" : "Private Jeep"}).`,
+            `Game drive with licensed naturalist guide (${isPerPerson ? "Per Seat" : "Private Jeep"}).`,
           includesParkFees:
             typeof matchedPkg?.includesParkFees === "boolean" ? matchedPkg.includesParkFees : true,
           slotType: resolvedSlotKey,
+          hasExplicitSlot,
         };
       });
     }
@@ -220,6 +235,7 @@ export function SafariDetailTemplate({
         id: listing.id,
         name: listing.title || "Safari Game Drive",
         type: "private_jeep",
+        bookingUnit: "per_vehicle",
         price: basePrice,
         currency,
         capacityMax: listing.safari_detail?.group_size_max || 6,
@@ -234,9 +250,13 @@ export function SafariDetailTemplate({
 
   // Dynamic vendor-created time slots (fallback to unique slots from safariOptions)
   const vendorTimeSlots = useMemo(() => {
-    const rawSlots: any[] = Array.isArray((listing.safari_detail as any)?.extra_details?.timeSlots)
-      ? (listing.safari_detail as any).extra_details.timeSlots.filter((s: any) => s && s.enabled !== false)
+    const extraDetails = ((listing.safari_detail as any)?.extra_details ?? {}) as Record<string, any>;
+    const rawSlotSource = Array.isArray(extraDetails.timeSlots)
+      ? extraDetails.timeSlots
+      : Array.isArray(extraDetails.safariTimeSlots)
+      ? extraDetails.safariTimeSlots
       : [];
+    const rawSlots: any[] = rawSlotSource.filter((s: any) => s && s.enabled !== false);
     if (rawSlots.length > 0) {
       return rawSlots.map((s: any, idx: number) => ({
         key: s.id || s.label || `slot_${idx}`,
@@ -267,10 +287,24 @@ export function SafariDetailTemplate({
       : vendorTimeSlots[0]?.key || "";
   const activeTimeSlotObj = vendorTimeSlots.find((s) => s.key === activeTimeSlotKey) || vendorTimeSlots[0];
 
-  // Any vehicle package can be booked in any vendor time slot
+  // Filter options by selected slot when real slot assignments exist; otherwise keep all options selectable.
   const filteredOptions = useMemo(() => {
-    return safariOptions;
-  }, [safariOptions]);
+    const hasRealSlotAssignments = safariOptions.some((opt) => opt.hasExplicitSlot);
+    if (!hasRealSlotAssignments || !activeTimeSlotKey) return safariOptions;
+    const activeLabel = (activeTimeSlotObj?.label || "").toLowerCase();
+    const activeKeyLower = activeTimeSlotKey.toLowerCase();
+    const matched = safariOptions.filter((opt) => {
+      const optSlot = (opt.slotType || "").toLowerCase();
+      const optTime = (opt.timeSlot || "").toLowerCase();
+      return (
+        optSlot === activeKeyLower ||
+        optTime === activeLabel ||
+        (activeLabel && (optTime.includes(activeLabel) || activeLabel.includes(optTime))) ||
+        (activeKeyLower && (optSlot.includes(activeKeyLower) || activeKeyLower.includes(optSlot)))
+      );
+    });
+    return matched.length > 0 ? matched : safariOptions;
+  }, [safariOptions, activeTimeSlotKey, activeTimeSlotObj]);
 
   // Keep selected option aligned with filtered options for selected time slot
   const selectedOption = useMemo(() => {
@@ -617,14 +651,20 @@ export function SafariDetailTemplate({
                   disabled={!isDateAvailable || checkingAvailability}
                   onClick={() => {
                     if (!tripItem || !isDateAvailable) return;
+                    const isSharedSeat =
+                      selectedOption.type === "shared_seat" ||
+                      selectedOption.bookingUnit === "per_person";
+                    const slotLabel = activeTimeSlotObj?.label || selectedOption.timeSlot;
                     const itemWithSafariDetails = {
                       ...tripItem,
                       variantId: selectedOption.id,
-                      variantName: `${selectedOption.name} (${activeTimeSlotObj?.label || selectedOption.timeSlot})`,
+                      variantName: `${selectedOption.name} (${slotLabel})`,
+                      bookingUnit: selectedOption.bookingUnit,
+                      selectedTimeSlot: slotLabel,
                       price: selectedOption.price,
                       baseCurrency: selectedOption.currency as any,
                       travelDate: safariDate,
-                      travelCount: 1,
+                      travelCount: isSharedSeat ? passengerCount : 1,
                       passengers: passengerCount,
                       unitPriceMinor: Math.round(selectedOption.price * 100),
                     };
@@ -675,8 +715,13 @@ export function SafariDetailTemplate({
                   listing.safari_detail?.cancellation_policy?.trim() ||
                   presetLabels[String(extra.cancellationPreset || "")] ||
                   "Free Cancellation up to 24 hours";
-                const cutoffHours = Number(extra.bookingCutoffHours);
-                const pickupAreas: string[] = Array.isArray(extra.pickupAreas) ? extra.pickupAreas : [];
+                const rawCutoff = extra.bookingCutoffHours ?? extra.bookingCutoffTime;
+                const cutoffHours = Number(typeof rawCutoff === "string" ? parseFloat(rawCutoff) : rawCutoff);
+                const pickupAreas: string[] = Array.isArray(extra.pickupAreas)
+                  ? extra.pickupAreas
+                  : Array.isArray(extra.pickupTowns)
+                  ? extra.pickupTowns
+                  : [];
 
                 return (
                   <div className="mt-6 pt-4 border-t border-border space-y-2 text-xs text-muted-foreground min-w-0">

@@ -103,18 +103,18 @@ export function DynamicFiltersPanel({
               <div className="flex items-center justify-between mb-3">
                 <div className="p-2.5 bg-muted/30 rounded-xl border border-transparent flex-1">
                   <span className="text-[9px] font-black uppercase text-muted-foreground/60 block mb-0.5">Min</span>
-                  <span className="font-black text-xs text-foreground">{filters.priceRange[0].toLocaleString()}</span>
+                  <span className="font-black text-xs text-foreground">${filters.priceRange[0].toLocaleString()}</span>
                 </div>
                 <div className="w-2 h-[1px] bg-border mx-2" />
                 <div className="p-2.5 bg-muted/30 rounded-xl border border-transparent flex-1">
                   <span className="text-[9px] font-black uppercase text-muted-foreground/60 block mb-0.5">Max</span>
-                  <span className="font-black text-xs text-foreground">{filters.priceRange[1].toLocaleString()}</span>
+                  <span className="font-black text-xs text-foreground">${filters.priceRange[1].toLocaleString()}</span>
                 </div>
               </div>
               <Slider
                 min={0}
-                max={100000}
-                step={500}
+                max={5000}
+                step={25}
                 value={filters.priceRange}
                 onValueChange={(val) => updateFilters({ priceRange: val as [number, number] })}
                 className="mt-6"

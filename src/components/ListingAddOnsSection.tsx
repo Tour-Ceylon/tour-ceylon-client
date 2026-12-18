@@ -2,6 +2,7 @@
 
 import { Puzzle, BedDouble } from "lucide-react";
 import type { ListingAddOnResponse } from "@/lib/api/types";
+import { formatCurrency } from "@/lib/mappers/listings";
 
 interface ListingAddOnsSectionProps {
   generalAddOns: ListingAddOnResponse[];
@@ -13,11 +14,7 @@ interface ListingAddOnsSectionProps {
 }
 
 function formatAddOnPrice(addOn: ListingAddOnResponse): string {
-  if (addOn.base_currency === "USD") {
-    return `$${addOn.price}`;
-  }
-
-  return `${addOn.base_currency} ${addOn.price}`;
+  return formatCurrency(addOn.price, addOn.base_currency);
 }
 
 function AddOnCard({

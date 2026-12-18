@@ -98,12 +98,13 @@ export function DetailPage() {
       try {
         const baseListing = await getListingById(id);
         setListing(baseListing);
+        const resolvedId = baseListing.id || id;
 
         const [reviewsResult, metricsResult, addOnsResult] =
           await Promise.allSettled([
-            getGuestReviewsByListing(id),
-            getReviewMetricsByListing(id),
-            getListingAddOnsByListing(id),
+            getGuestReviewsByListing(resolvedId),
+            getReviewMetricsByListing(resolvedId),
+            getListingAddOnsByListing(resolvedId),
           ]);
 
         setReviews(reviewsResult.status === "fulfilled" ? reviewsResult.value : []);
@@ -112,7 +113,7 @@ export function DetailPage() {
 
         if (baseListing.listing_type === "hotel") {
           try {
-            const propertyResult = await getStayPropertyByListingId(id);
+            const propertyResult = await getStayPropertyByListingId(resolvedId);
             setStayProperty(propertyResult);
           } catch (e) {
             console.error("Failed to load stay property details", e);
@@ -384,6 +385,7 @@ export function DetailPage() {
         listing={listing}
         normalizedListing={normalizedListing}
         hotelRoomOptions={hotelRoomOptions}
+        stayProperty={stayProperty}
         reviews={reviews}
         metrics={metrics}
         addOns={addOns}

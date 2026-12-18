@@ -32,7 +32,13 @@ export function CheckoutPage() {
   const nationalityManuallyEditedRef = useRef(false);
   const [pendingStep2, setPendingStep2] = useState(false);
   const [pendingSubmit, setPendingSubmit] = useState(false);
-  const allowPayAtProperty = cart.every((item: any) => item.allowPayAtProperty !== false);
+  const allowPayAtProperty = cart.every(
+    (item: any) =>
+      item.allowPayAtProperty !== false &&
+      !["full_online_payment", "online_only", "online_payment"].includes(
+        String(item.paymentPolicy || "").toLowerCase()
+      )
+  );
   const [paymentPreference, setPaymentPreference] = useState<"online" | "pay_at_property">(
     ONLINE_PAYMENTS_ENABLED ? "online" : "pay_at_property"
   );
@@ -152,6 +158,23 @@ export function CheckoutPage() {
     }
   }, [pendingSubmit, isSignedIn]);
 
+  // Reset cached inquiry if cart, payment preference, or contact details change before retry
+  const inquiryFingerprint = JSON.stringify({
+    cartIds: cart.map((c) => `${c.id}:${c.price}:${c.travelDate}:${c.travelCount}`),
+    effectivePreference,
+    firstName: form.firstName,
+    lastName: form.lastName,
+    email: form.email,
+    phone: form.phone,
+    nationality: form.nationality,
+    numberOfTravelers: form.numberOfTravelers,
+    specialRequests: form.specialRequests,
+  });
+  useEffect(() => {
+    createdInquiry.current = null;
+    idempotencyKeyRef.current = null;
+  }, [inquiryFingerprint]);
+
   const handleNextToPayment = () => {
     if (!form.firstName || !form.lastName || !form.email || !form.phone || !form.nationality) {
       setSubmitError("Please fill in all required fields including nationality.");
@@ -207,13 +230,20 @@ export function CheckoutPage() {
           travelDate: normalizedStart,
           travelDateEnd: normalizedEnd,
           travelDateRaw: rawDate,
-          // Stays send their room count; everything else sends the headcount it is priced for.
-          travelCount: (item as any).selectedRooms?.length || (item as any).checkInDate
-            ? item.travelCount || travelers || 1
-            : cartItemQuantity(item),
+          // Stays send their room count; flat package lines send their true traveler headcount.
+          travelCount:
+            (item as any).selectedRooms?.length ||
+            (item as any).checkInDate ||
+            (item as any).roomAllocation ||
+            String(item.bookingUnit || "").toLowerCase() === "per_package"
+              ? item.travelCount || travelers || 1
+              : cartItemQuantity(item),
           price: item.price,
           baseCurrency: item.baseCurrency,
           selectedRooms: (item as any).selectedRooms,
+          roomAllocation: (item as any).roomAllocation,
+          hotelTierId: (item as any).hotelTierId,
+          hotelTierName: (item as any).hotelTierName,
           variantId: item.variantId,
           variantName: item.variantName,
           bookingUnit: item.bookingUnit,
@@ -284,7 +314,7 @@ export function CheckoutPage() {
           bookingId: inquiryResponse.id,
           listingId: item.listingId,
           title: item.title,
-          status: paymentPreference === "pay_at_property" ? "pay_at_property" : "pending_payment",
+          status: effectivePreference === "pay_at_property" ? "pay_at_property" : "pending_payment",
           totalPriceMinor: Math.round(cartItemDisplayTotal(item) * 100),
           currency: item.baseCurrency,
           travelDate: item.travelDate,
@@ -593,7 +623,13 @@ export function CheckoutPage() {
         <div className="bg-muted rounded-xl p-4 mt-6 space-y-2" style={{ fontSize: "0.875rem" }}>
           <div className="flex justify-between">
             <span>Currency</span>
-            <span>{summaryCurrency && !hasMixedCurrencies ? summaryCurrency : "Mixed"}</span>
+            <span>
+              {summaryCurrency && !hasMixedCurrencies
+                ? summaryCurrency === "LKR" || summaryCurrency === "USD"
+                  ? "USD"
+                  : summaryCurrency
+                : "Mixed"}
+            </span>
           </div>
           <div className="flex justify-between">
             <span>Subtotal</span>

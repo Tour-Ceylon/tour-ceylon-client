@@ -42,21 +42,38 @@ import {
   Tag
 } from "lucide-react";
 import { ApiError } from "@/lib/api/client";
-import { getClientPackageById } from "@/lib/api/services";
-import type { CurrencyCode, PackageResponse, PackageDayBlock } from "@/lib/api/types";
+import {
+  getClientPackageById,
+  getGuestReviewsByListing,
+  getReviewMetricsByListing,
+} from "@/lib/api/services";
+import type {
+  CurrencyCode,
+  GuestReviewResponse,
+  PackageResponse,
+  PackageDayBlock,
+  ReviewMetricResponse,
+} from "@/lib/api/types";
 import { formatCategoryLabel, normalizePackage } from "@/lib/mappers/packages";
+import { formatCurrency } from "@/lib/mappers/listings";
+import { TAX_LABEL } from "@/lib/pricing/bookingTotals";
+import {
+  calculateTourPackagePrice,
+  formatRoomAllocationLabel,
+  getActivePaxTiers,
+  lowestStartingTourRate,
+  normalizeTourPricingConfig,
+  resolveActiveHotelTier,
+  suggestDefaultTourRooms,
+  type TourRoomAllocation,
+} from "@/lib/pricing/tourPricing";
 
 // Helper Functions
 function formatPrice(value?: number | null, currency = "USD"): string {
   if (value === undefined || value === null || isNaN(value) || value <= 0) {
     return "Custom Quote";
   }
-  return new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(value);
+  return formatCurrency(value, currency as CurrencyCode);
 }
 
 function formatDayNumber(day: number): string {
@@ -147,11 +164,74 @@ export function PackageDetailPage() {
   const { addToCart } = useTrip();
 
   const [pkg, setPkg] = useState<PackageResponse | null>(null);
+  const [reviews, setReviews] = useState<GuestReviewResponse[]>([]);
+  const [metrics, setMetrics] = useState<ReviewMetricResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
   // State for the Day Accordion navigation
   const [activeDay, setActiveDay] = useState<string>("");
+
+  // Interactive Pax & Room selection state for tiered LKR tour pricing
+  const [selectedStartDate, setSelectedStartDate] = useState<string>(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 7);
+    return d.toISOString().slice(0, 10);
+  });
+  const [selectedPax, setSelectedPax] = useState<number>(2);
+  const [paxInput, setPaxInput] = useState<string>("2");
+  const [selectedHotelTierId, setSelectedHotelTierId] = useState<string>("");
+  const [selectedRooms, setSelectedRooms] = useState<TourRoomAllocation>({
+    single: 0,
+    double: 1,
+    triple: 0,
+  });
+  const [showTierTable, setShowTierTable] = useState<boolean>(false);
+
+  const tourPricingConfig = useMemo(
+    () => normalizeTourPricingConfig((pkg as any)?.pricingConfig ?? (pkg as any)?.tour_detail?.pricing_config),
+    [pkg]
+  );
+
+  const activeHotelTier = useMemo(
+    () => (tourPricingConfig ? resolveActiveHotelTier(tourPricingConfig, selectedHotelTierId) : null),
+    [tourPricingConfig, selectedHotelTierId]
+  );
+
+  const activePaxTiers = useMemo(
+    () => (tourPricingConfig ? getActivePaxTiers(tourPricingConfig, activeHotelTier?.id) : []),
+    [tourPricingConfig, activeHotelTier]
+  );
+
+  // Sync default hotel star tier when package loads
+  useEffect(() => {
+    if (!tourPricingConfig || !tourPricingConfig.hotelTiers.length) return;
+    if (!tourPricingConfig.hotelTiers.some((ht) => ht.id === selectedHotelTierId)) {
+      setSelectedHotelTierId(tourPricingConfig.hotelTiers[0].id);
+    }
+  }, [tourPricingConfig, selectedHotelTierId]);
+
+  // Update pax and auto-fit rooms synchronously in one batch to prevent 1-frame warning flicker
+  const applyPaxChange = (nextPax: number, syncInput = true) => {
+    const clamped = Math.max(1, Math.min(500, nextPax));
+    setSelectedPax(clamped);
+    if (syncInput) setPaxInput(String(clamped));
+    if (tourPricingConfig) {
+      setSelectedRooms(suggestDefaultTourRooms(clamped, tourPricingConfig));
+    }
+  };
+
+  // Auto-suggest valid rooms once when package pricing config finishes loading
+  useEffect(() => {
+    if (!tourPricingConfig) return;
+    setSelectedRooms(suggestDefaultTourRooms(selectedPax, tourPricingConfig));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tourPricingConfig]);
+
+  const tourPriceBreakdown = useMemo(() => {
+    if (!tourPricingConfig) return null;
+    return calculateTourPackagePrice(tourPricingConfig, selectedPax, selectedRooms, activeHotelTier?.id);
+  }, [tourPricingConfig, selectedPax, selectedRooms, activeHotelTier]);
 
   useEffect(() => {
     if (!id) return;
@@ -162,6 +242,13 @@ export function PackageDetailPage() {
       try {
         const data = await getClientPackageById(id);
         setPkg(data);
+        const resolvedId = data?.id || id;
+        const [reviewsResult, metricsResult] = await Promise.allSettled([
+          getGuestReviewsByListing(resolvedId),
+          getReviewMetricsByListing(resolvedId),
+        ]);
+        setReviews(reviewsResult.status === "fulfilled" ? reviewsResult.value : []);
+        setMetrics(metricsResult.status === "fulfilled" ? metricsResult.value : []);
         if (data.structuredItinerary && data.structuredItinerary.length > 0) {
           setActiveDay(`day-${data.structuredItinerary[0].day}`);
         } else if (data.itinerary && data.itinerary.length > 0) {
@@ -545,7 +632,15 @@ export function PackageDetailPage() {
                                     <BedDouble className="w-5 h-5 text-primary" />
                                   </div>
                                   <div className="flex-1 min-w-0">
-                                    <p className="text-[10px] font-black text-primary uppercase tracking-widest mb-1">Overnight Stay</p>
+                                    <div className="flex flex-wrap items-center gap-2 mb-1">
+                                      <p className="text-[10px] font-black text-primary uppercase tracking-widest">Overnight Stay</p>
+                                      {activeHotelTier && (
+                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary">
+                                          <Star className="w-2.5 h-2.5 fill-accent text-accent" />
+                                          {activeHotelTier.stars}★ Hotel
+                                        </span>
+                                      )}
+                                    </div>
                                     <p className="font-bold text-foreground text-lg mb-1.5 break-words">
                                       {day.overnight || day.accommodation?.hotelName || "Accommodation TBC"}
                                     </p>
@@ -644,50 +739,71 @@ export function PackageDetailPage() {
             </div>
           )}
 
-          {/* TRANSPORT INCLUDED */}
-          <div id="transport" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
-            <h2 className="text-2xl font-bold text-foreground mb-6">Transport Included</h2>
-            <div className="grid sm:grid-cols-2 gap-4">
-               <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
-                 <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                   <Car className="w-5 h-5 text-primary" />
-                 </div>
-                 <div className="min-w-0">
-                   <div className="text-sm font-bold text-foreground mb-1 break-words">Private Vehicle</div>
-                   <div className="text-xs text-muted-foreground font-medium leading-relaxed">Air-conditioned comfort throughout the entire journey.</div>
-                 </div>
-               </div>
-               <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
-                 <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                   <Users className="w-5 h-5 text-primary" />
-                 </div>
-                 <div className="min-w-0">
-                   <div className="text-sm font-bold text-foreground mb-1 break-words">Chauffeur Guide</div>
-                   <div className="text-xs text-muted-foreground font-medium leading-relaxed">Professional, English-speaking dedicated guide.</div>
-                 </div>
-               </div>
-               {pkg.quickFacts?.airportTransferIncluded && (
-                 <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
-                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                     <Plane className="w-5 h-5 text-primary" />
+          {/* TRANSPORT INCLUDED — only render when transport/pickup/dropoff data is present */}
+          {(() => {
+            const pkgAny = pkg as any;
+            const hasTransportData = Boolean(
+              pkg.quickFacts?.airportTransferIncluded ||
+                pkgAny.pickupLocation ||
+                pkgAny.dropoffLocation ||
+                pkgAny.transportIncluded ||
+                pkgAny.tour_detail?.pickup_location ||
+                pkgAny.tour_detail?.dropoff_location ||
+                (pkg.includes ?? []).some((item: any) => {
+                  const text =
+                    typeof item === "string"
+                      ? item
+                      : String(item?.title || item?.name || item?.text || "");
+                  return /transport|vehicle|chauffeur|driver|airport|transfer/i.test(text);
+                })
+            );
+            if (!hasTransportData) return null;
+            return (
+              <div id="transport" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
+                <h2 className="text-2xl font-bold text-foreground mb-6">Transport Included</h2>
+                <div className="grid sm:grid-cols-2 gap-4">
+                   <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
+                     <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                       <Car className="w-5 h-5 text-primary" />
+                     </div>
+                     <div className="min-w-0">
+                       <div className="text-sm font-bold text-foreground mb-1 break-words">Private Vehicle</div>
+                       <div className="text-xs text-muted-foreground font-medium leading-relaxed">Air-conditioned comfort throughout the entire journey.</div>
+                     </div>
                    </div>
-                   <div className="min-w-0">
-                     <div className="text-sm font-bold text-foreground mb-1 break-words">Airport Transfers</div>
-                     <div className="text-xs text-muted-foreground font-medium leading-relaxed">Pickup and drop-off directly at the airport.</div>
+                   <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
+                     <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                       <Users className="w-5 h-5 text-primary" />
+                     </div>
+                     <div className="min-w-0">
+                       <div className="text-sm font-bold text-foreground mb-1 break-words">Chauffeur Guide</div>
+                       <div className="text-xs text-muted-foreground font-medium leading-relaxed">Professional, English-speaking dedicated guide.</div>
+                     </div>
                    </div>
-                 </div>
-               )}
-               <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
-                 <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                   <ShieldCheck className="w-5 h-5 text-primary" />
-                 </div>
-                 <div className="min-w-0">
-                   <div className="text-sm font-bold text-foreground mb-1 break-words">All Transport Costs</div>
-                   <div className="text-xs text-muted-foreground font-medium leading-relaxed">Fuel, parking, highway tolls are fully covered.</div>
-                 </div>
-               </div>
-            </div>
-          </div>
+                   {pkg.quickFacts?.airportTransferIncluded && (
+                     <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
+                       <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                         <Plane className="w-5 h-5 text-primary" />
+                       </div>
+                       <div className="min-w-0">
+                         <div className="text-sm font-bold text-foreground mb-1 break-words">Airport Transfers</div>
+                         <div className="text-xs text-muted-foreground font-medium leading-relaxed">Pickup and drop-off directly at the airport.</div>
+                       </div>
+                     </div>
+                   )}
+                   <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
+                     <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                       <ShieldCheck className="w-5 h-5 text-primary" />
+                     </div>
+                     <div className="min-w-0">
+                       <div className="text-sm font-bold text-foreground mb-1 break-words">All Transport Costs</div>
+                       <div className="text-xs text-muted-foreground font-medium leading-relaxed">Fuel, parking, highway tolls are fully covered.</div>
+                     </div>
+                   </div>
+                </div>
+              </div>
+            );
+          })()}
 
           {/* 7. INCLUDED / EXCLUDED */}
           <div id="inclusions" className="scroll-mt-[var(--navbar-pinned-anchor)] grid md:grid-cols-2 gap-6 bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
@@ -732,73 +848,92 @@ export function PackageDetailPage() {
             </div>
           </div>
 
-          {/* REVIEWS SECTION */}
-          <div id="reviews" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4">
-              <h2 className="text-2xl font-bold text-foreground">Traveler Reviews</h2>
-              <div className="flex items-center gap-4 min-w-0">
-                <div className="flex flex-col text-right min-w-0">
-                  <span className="text-sm font-bold text-primary">Excellent</span>
-                  <span className="text-xs text-muted-foreground font-medium">24 verified reviews</span>
-                </div>
-                <div className="bg-primary text-primary-foreground w-12 h-12 shrink-0 flex items-center justify-center rounded-xl text-xl font-extrabold shadow-md">
-                  4.9
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-y-6 gap-x-4 sm:gap-x-8 mb-8 pb-8 border-b border-border/60">
-              {[
-                { label: "Itinerary", score: 4.9 },
-                { label: "Guide", score: 5.0 },
-                { label: "Transport", score: 4.8 },
-                { label: "Value", score: 4.7 }
-              ].map((metric) => (
-                <div key={metric.label}>
-                  <div className="flex justify-between gap-2 text-sm font-bold text-foreground/80 mb-2">
-                    <span>{metric.label}</span>
-                    <span>{metric.score.toFixed(1)}</span>
-                  </div>
-                  <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-primary rounded-full"
-                      style={{ width: `${(metric.score / 5) * 100}%` }}
-                    />
+          {/* REVIEWS SECTION — only render when real reviews or metrics exist */}
+          {(reviews.length > 0 || metrics.length > 0) && (() => {
+            const avgScore =
+              metrics.length > 0
+                ? metrics.reduce((acc, m) => acc + (Number(m.score) || 0), 0) / metrics.length
+                : reviews.reduce((acc, r) => acc + Number((r as any).rating ?? (r as any).score ?? 5), 0) /
+                  reviews.length;
+            return (
+              <div id="reviews" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4">
+                  <h2 className="text-2xl font-bold text-foreground">Traveler Reviews</h2>
+                  <div className="flex items-center gap-4 min-w-0">
+                    <div className="flex flex-col text-right min-w-0">
+                      <span className="text-sm font-bold text-primary">Guest Rating</span>
+                      <span className="text-xs text-muted-foreground font-medium">
+                        {reviews.length} verified {reviews.length === 1 ? "review" : "reviews"}
+                      </span>
+                    </div>
+                    {Number.isFinite(avgScore) && avgScore > 0 && (
+                      <div className="bg-primary text-primary-foreground w-12 h-12 shrink-0 flex items-center justify-center rounded-xl text-xl font-extrabold shadow-md">
+                        {avgScore.toFixed(1)}
+                      </div>
+                    )}
                   </div>
                 </div>
-              ))}
-            </div>
 
-            <div className="grid sm:grid-cols-2 gap-4">
-              {[
-                { author: "Sarah M.", category: "Couples Tour", quote: "Absolutely incredible experience. The guide was knowledgeable and the hotels were fantastic." },
-                { author: "David & Emma", category: "Family Vacation", quote: "Perfectly organized from start to finish. Sri Lanka is beautiful and this tour covered all the best spots." }
-              ].map((review, i) => (
-                <div key={i} className="p-6 rounded-2xl border border-border bg-muted/40 relative overflow-hidden group hover:border-primary/20 transition-all">
-                  <div className="flex items-center gap-1 mb-3">
-                    {[...Array(5)].map((_, j) => (
-                      <Star key={j} className="w-3.5 h-3.5 fill-accent text-accent" />
+                {metrics.length > 0 && (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-y-6 gap-x-4 sm:gap-x-8 mb-8 pb-8 border-b border-border/60">
+                    {metrics.map((metric) => (
+                      <div key={metric.id}>
+                        <div className="flex justify-between gap-2 text-sm font-bold text-foreground/80 mb-2">
+                          <span>{metric.label}</span>
+                          <span>{metric.score.toFixed(1)}</span>
+                        </div>
+                        <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-primary rounded-full"
+                            style={{ width: `${(metric.score / 5) * 100}%` }}
+                          />
+                        </div>
+                      </div>
                     ))}
                   </div>
-                  <p className="text-sm text-foreground/80 font-medium italic mb-4 leading-relaxed">"{review.quote}"</p>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="text-xs font-bold text-foreground min-w-0 break-words">— {review.author}</div>
-                    <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider">{review.category}</div>
+                )}
+
+                {reviews.length > 0 && (
+                  <div className="grid sm:grid-cols-2 gap-4">
+                    {reviews.slice(0, 4).map((review) => {
+                      const rawRating = Number((review as any).rating ?? (review as any).score ?? 5);
+                      const starCount = Number.isFinite(rawRating)
+                        ? Math.max(1, Math.min(5, Math.round(rawRating)))
+                        : 5;
+                      return (
+                        <div key={review.id} className="p-6 rounded-2xl border border-border bg-muted/40 relative overflow-hidden group hover:border-primary/20 transition-all">
+                          <div className="flex items-center gap-1 mb-3">
+                            {[...Array(5)].map((_, j) => (
+                              <Star
+                                key={j}
+                                className={`w-3.5 h-3.5 ${j < starCount ? "fill-accent text-accent" : "text-muted-foreground/30"}`}
+                              />
+                            ))}
+                          </div>
+                          <p className="text-sm text-foreground/80 font-medium italic mb-4 leading-relaxed">"{review.quote}"</p>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="text-xs font-bold text-foreground min-w-0 break-words">— {review.author}</div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-                </div>
-              ))}
-            </div>
-          </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* FAQ SECTION */}
           <div id="faq" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
             <h2 className="text-2xl font-bold text-foreground mb-6">Frequently Asked Questions</h2>
             <Accordion.Root type="single" collapsible className="space-y-4">
               {[
-                { q: "Is airport pickup included?", a: "Yes, airport pickup and drop-off are fully included in all our packages." },
+                ...(pkg.quickFacts?.airportTransferIncluded
+                  ? [{ q: "Is airport pickup included?", a: "Yes, airport pickup and drop-off are included in this package." }]
+                  : []),
                 { q: "Can this package be customized?", a: "Absolutely! You can use the 'Get Custom Quote' button to request modifications to the itinerary, hotels, or duration." },
-                { q: "Is this a private tour?", a: "Yes, this is a private tour exclusively for you and your group with a dedicated chauffeur guide." },
-                { q: "Are hotels and meals included?", a: "Accommodation is included as per the itinerary. Breakfast is included at all hotels, and you can request to add half-board (dinner) during the quote process." },
+                { q: "Is this a private tour?", a: pkg.quickFacts?.privateTour === false ? "This tour may include shared group segments. Check the itinerary or request a custom quote for a private arrangement." : "Yes, this is a private tour exclusively for you and your group with a dedicated chauffeur guide." },
+                { q: "Are hotels and meals included?", a: "Accommodation is included as per the itinerary. Check the What's Included section for meal plan details, or request meal upgrades via a custom quote." },
                 { q: "How does booking work?", a: "Pick your dates and travellers, then pay online at checkout. Your confirmation arrives by email." }
               ].map((faq, i) => (
                 <Accordion.Item key={i} value={`faq-${i}`} className="bg-card rounded-2xl border border-border overflow-hidden shadow-sm">
@@ -824,15 +959,71 @@ export function PackageDetailPage() {
             <div className="bg-card rounded-3xl border border-border p-6 shadow-xl shadow-primary/10 relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 pointer-events-none" />
               
-              <div className="mb-6">
-                <span className="text-muted-foreground font-bold text-xs uppercase tracking-widest">Starts from</span>
-                <div className="flex flex-wrap items-baseline gap-x-1 gap-y-0 mt-1 min-w-0">
-                  <span className="text-3xl sm:text-4xl font-black text-primary min-w-0 break-words">{formatPrice(pkg.basePrice, normalizedPackage.currency)}</span>
-                  <span className="text-muted-foreground font-medium">/ person</span>
+              <div className="mb-5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground font-bold text-xs uppercase tracking-widest">Starts from</span>
+                  {tourPricingConfig && activePaxTiers.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowTierTable((v) => !v)}
+                      className="text-[11px] font-bold text-primary hover:underline inline-flex items-center gap-1"
+                    >
+                      {showTierTable ? "Hide group rates" : "Group rates"}
+                      <ChevronDown className={`w-3.5 h-3.5 transition-transform ${showTierTable ? "rotate-180" : ""}`} />
+                    </button>
+                  )}
                 </div>
+                <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0 mt-1 min-w-0">
+                  <span className="text-3xl sm:text-4xl font-black text-primary min-w-0 break-words">
+                    {tourPricingConfig
+                      ? formatCurrency(
+                          lowestStartingTourRate(tourPricingConfig, activeHotelTier?.id),
+                          tourPricingConfig.currency as CurrencyCode
+                        )
+                      : formatPrice(pkg.basePrice, normalizedPackage.currency)}
+                  </span>
+                  <span className="text-muted-foreground font-medium text-sm">
+                    / person{tourPricingConfig?.hasAccommodation ? " (2 sharing)" : ""}
+                  </span>
+                </div>
+
+                {tourPricingConfig && showTierTable && (
+                  <div className="mt-3 p-3 rounded-xl border border-border bg-muted/40 space-y-1.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-1">
+                      {activeHotelTier ? `${activeHotelTier.name} · ` : ""}Per-Person Rate by Group Size
+                    </p>
+                    {activePaxTiers.map((tier) => {
+                      const active =
+                        selectedPax >= tier.minPax && (tier.maxPax === null || selectedPax <= tier.maxPax);
+                      const paxLabel =
+                        tier.maxPax === null
+                          ? `${tier.minPax}+ Guests`
+                          : tier.minPax === tier.maxPax
+                            ? `${tier.minPax} ${tier.minPax === 1 ? "Guest" : "Guests"}`
+                            : `${tier.minPax}–${tier.maxPax} Guests`;
+                      return (
+                        <button
+                          key={tier.id}
+                          type="button"
+                          onClick={() => applyPaxChange(tier.minPax)}
+                          className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs transition-colors ${
+                            active
+                              ? "bg-primary text-primary-foreground font-bold"
+                              : "hover:bg-card text-foreground font-medium"
+                          }`}
+                        >
+                          <span className="truncate">{paxLabel}</span>
+                          <span className="shrink-0 font-extrabold">
+                            {formatCurrency(tier.pricePerPerson, tourPricingConfig.currency as CurrencyCode)}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
-              <div className="space-y-4 mb-8 pt-6 border-t border-border">
+              <div className="space-y-3 mb-5 pt-4 border-t border-border">
                 <div className="flex justify-between items-center gap-3 text-sm">
                   <span className="text-muted-foreground font-bold uppercase tracking-tighter text-[10px] shrink-0">Duration</span>
                   <span className="font-bold min-w-0 text-right break-words">{durationDays} Days {pkg.nights ? `/ ${pkg.nights} Nights` : ""}</span>
@@ -847,27 +1038,443 @@ export function PackageDetailPage() {
                 </div>
               </div>
 
+              {tourPricingConfig && (
+                <div className="space-y-4 mb-6 pt-4 border-t border-border">
+                  {/* 1. Start Date — matches Stay BookingSidebar date box */}
+                  <div className="p-2.5 border border-border rounded-xl bg-muted/40">
+                    <label className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block mb-1">
+                      Tour Start Date
+                    </label>
+                    <div className="flex items-center gap-2 text-xs font-semibold text-foreground min-w-0">
+                      <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <input
+                        type="date"
+                        value={selectedStartDate}
+                        min={new Date().toISOString().slice(0, 10)}
+                        onChange={(e) => setSelectedStartDate(e.target.value)}
+                        className="w-full min-w-0 max-w-full bg-transparent border-0 font-bold text-xs text-foreground p-0 focus:outline-none cursor-pointer"
+                      />
+                    </div>
+                  </div>
+
+                  {/* 1b. Hotel Star Tier Selector (3★ / 4★ / 5★) */}
+                  {tourPricingConfig.hasAccommodation && tourPricingConfig.hotelTiers.length > 0 && (
+                    <div className="p-3.5 rounded-xl border border-border bg-muted/40 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                          <Star className="w-3.5 h-3.5 fill-accent text-accent shrink-0" />
+                          Hotel Category
+                        </span>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                          Verified Stays
+                        </span>
+                      </div>
+                      <div
+                        className={`grid gap-1.5 ${
+                          tourPricingConfig.hotelTiers.length === 1
+                            ? "grid-cols-1"
+                            : tourPricingConfig.hotelTiers.length === 2
+                              ? "grid-cols-2"
+                              : "grid-cols-3"
+                        }`}
+                      >
+                        {tourPricingConfig.hotelTiers.map((ht) => {
+                          const isSelected = activeHotelTier?.id === ht.id;
+                          return (
+                            <button
+                              key={ht.id}
+                              type="button"
+                              onClick={() => setSelectedHotelTierId(ht.id)}
+                              className={`px-2 py-2 rounded-lg border text-center transition-all ${
+                                isSelected
+                                  ? "bg-primary text-primary-foreground border-primary shadow-sm"
+                                  : "bg-card text-foreground border-border hover:border-primary/40"
+                              }`}
+                            >
+                              <div className="text-xs font-extrabold leading-tight">{ht.stars}★</div>
+                              <div
+                                className={`text-[10px] font-semibold leading-tight mt-0.5 truncate ${
+                                  isSelected ? "text-primary-foreground/85" : "text-muted-foreground"
+                                }`}
+                              >
+                                {ht.name.replace(/^\d★\s*/, "")}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* 2. Travelers & Room Selection Panel — matches Stay & Safari card styling */}
+                  <div className="p-4 rounded-xl border border-border bg-muted/40 space-y-3.5">
+                    {/* Travelers Count */}
+                    <div className="flex items-center justify-between gap-2 min-w-0">
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                          <Users className="w-3.5 h-3.5 text-primary shrink-0" />
+                          Travelers (Pax)
+                        </div>
+                        {tourPriceBreakdown && (
+                          <p className="text-[11px] font-medium text-muted-foreground mt-0.5 truncate">
+                            {formatCurrency(tourPriceBreakdown.tierRatePerPerson, tourPricingConfig.currency as CurrencyCode)} / person
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => applyPaxChange(selectedPax - 1)}
+                          disabled={selectedPax <= 1}
+                          className="w-7 h-7 rounded bg-card border border-border text-foreground/80 font-bold text-xs hover:bg-muted flex items-center justify-center transition duration-200 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
+                          aria-label="Decrease travelers"
+                        >
+                          −
+                        </button>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]*"
+                          value={paxInput}
+                          onFocus={(e) => e.currentTarget.select()}
+                          onChange={(e) => {
+                            const digits = e.target.value.replace(/\D/g, "").slice(0, 3);
+                            setPaxInput(digits);
+                            if (digits !== "") {
+                              const parsed = parseInt(digits, 10);
+                              if (parsed >= 1) {
+                                applyPaxChange(parsed, false);
+                              }
+                            }
+                          }}
+                          onBlur={() => {
+                            const parsed = parseInt(paxInput, 10);
+                            if (!Number.isFinite(parsed) || parsed < 1) {
+                              setPaxInput(String(selectedPax));
+                            } else {
+                              applyPaxChange(parsed, true);
+                            }
+                          }}
+                          aria-label="Number of travelers"
+                          className="w-11 h-7 rounded bg-card border border-border text-center text-xs font-extrabold text-primary transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => applyPaxChange(selectedPax + 1)}
+                          className="w-7 h-7 rounded bg-card border border-border text-foreground/80 font-bold text-xs hover:bg-muted flex items-center justify-center transition duration-200 active:scale-95"
+                          aria-label="Increase travelers"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Room Allocation (Single / Double / Triple) */}
+                    {tourPricingConfig.hasAccommodation && tourPriceBreakdown && (
+                      <div className="pt-3 border-t border-border space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                            <BedDouble className="w-3.5 h-3.5 text-primary shrink-0" />
+                            Room Configuration
+                          </span>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                            2 / room base
+                          </span>
+                        </div>
+
+                        <p className="text-[11px] leading-relaxed text-muted-foreground">
+                          Standard pricing is based on <strong className="text-foreground">2 guests sharing a room</strong>. Select your preferred room setup below.
+                        </p>
+
+                        {(() => {
+                          const remainingBeds = Math.max(0, selectedPax - tourPriceBreakdown.assignedBeds);
+                          const setRoomTyped = (key: "single" | "double" | "triple", bedsPerRoom: number, raw: string) => {
+                            const digits = raw.replace(/\D/g, "").slice(0, 3);
+                            const parsed = digits === "" ? 0 : parseInt(digits, 10);
+                            setSelectedRooms((r) => {
+                              const otherBeds =
+                                (key === "single" ? 0 : r.single) +
+                                (key === "double" ? 0 : r.double * 2) +
+                                (key === "triple" ? 0 : r.triple * 3);
+                              const maxAllowed = Math.max(0, Math.floor((selectedPax - otherBeds) / bedsPerRoom));
+                              return { ...r, [key]: Math.min(parsed, maxAllowed) };
+                            });
+                          };
+                          return (
+                            <div className="space-y-2.5">
+                              {tourPricingConfig.allowSingle && (
+                                <div className="flex items-center justify-between gap-2 text-xs">
+                                  <div className="min-w-0">
+                                    <p className="font-bold text-foreground">Single Room (1 guest)</p>
+                                    <p className="text-[11px] text-muted-foreground">Private single occupancy</p>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedRooms((r) => ({ ...r, single: Math.max(0, r.single - 1) }))}
+                                      disabled={selectedRooms.single <= 0}
+                                      className="w-7 h-7 rounded bg-card border border-border text-foreground/80 font-bold text-xs hover:bg-muted flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
+                                      aria-label="Decrease single rooms"
+                                    >
+                                      −
+                                    </button>
+                                    <input
+                                      type="text"
+                                      inputMode="numeric"
+                                      pattern="[0-9]*"
+                                      value={selectedRooms.single}
+                                      onFocus={(e) => e.currentTarget.select()}
+                                      onChange={(e) => setRoomTyped("single", 1, e.target.value)}
+                                      aria-label="Single rooms count"
+                                      className="w-11 h-7 rounded bg-card border border-border text-center text-xs font-extrabold text-primary focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setSelectedRooms((r) =>
+                                          r.single + r.double * 2 + r.triple * 3 + 1 <= selectedPax
+                                            ? { ...r, single: r.single + 1 }
+                                            : r
+                                        )
+                                      }
+                                      disabled={remainingBeds < 1}
+                                      className="w-7 h-7 rounded bg-card border border-border text-foreground/80 font-bold text-xs hover:bg-muted flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
+                                      aria-label="Increase single rooms"
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+
+                              {tourPricingConfig.allowDouble && (
+                                <div className="flex items-center justify-between gap-2 text-xs">
+                                  <div className="min-w-0">
+                                    <p className="font-bold text-foreground">Double / Twin Room (2 guests)</p>
+                                    <p className="text-[11px] text-muted-foreground">2 guests sharing</p>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedRooms((r) => ({ ...r, double: Math.max(0, r.double - 1) }))}
+                                      disabled={selectedRooms.double <= 0}
+                                      className="w-7 h-7 rounded bg-card border border-border text-foreground/80 font-bold text-xs hover:bg-muted flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
+                                      aria-label="Decrease double rooms"
+                                    >
+                                      −
+                                    </button>
+                                    <input
+                                      type="text"
+                                      inputMode="numeric"
+                                      pattern="[0-9]*"
+                                      value={selectedRooms.double}
+                                      onFocus={(e) => e.currentTarget.select()}
+                                      onChange={(e) => setRoomTyped("double", 2, e.target.value)}
+                                      aria-label="Double rooms count"
+                                      className="w-11 h-7 rounded bg-card border border-border text-center text-xs font-extrabold text-primary focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setSelectedRooms((r) =>
+                                          r.single + r.double * 2 + r.triple * 3 + 2 <= selectedPax
+                                            ? { ...r, double: r.double + 1 }
+                                            : r
+                                        )
+                                      }
+                                      disabled={remainingBeds < 2}
+                                      className="w-7 h-7 rounded bg-card border border-border text-foreground/80 font-bold text-xs hover:bg-muted flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
+                                      aria-label="Increase double rooms"
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+
+                              {tourPricingConfig.allowTriple && (
+                                <div className="flex items-center justify-between gap-2 text-xs">
+                                  <div className="min-w-0">
+                                    <p className="font-bold text-foreground">Triple Room (3 guests)</p>
+                                    <p className="text-[11px] text-muted-foreground">3 guests sharing</p>
+                                  </div>
+                                  <div className="flex items-center gap-1.5 shrink-0">
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedRooms((r) => ({ ...r, triple: Math.max(0, r.triple - 1) }))}
+                                      disabled={selectedRooms.triple <= 0}
+                                      className="w-7 h-7 rounded bg-card border border-border text-foreground/80 font-bold text-xs hover:bg-muted flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
+                                      aria-label="Decrease triple rooms"
+                                    >
+                                      −
+                                    </button>
+                                    <input
+                                      type="text"
+                                      inputMode="numeric"
+                                      pattern="[0-9]*"
+                                      value={selectedRooms.triple}
+                                      onFocus={(e) => e.currentTarget.select()}
+                                      onChange={(e) => setRoomTyped("triple", 3, e.target.value)}
+                                      aria-label="Triple rooms count"
+                                      className="w-11 h-7 rounded bg-card border border-border text-center text-xs font-extrabold text-primary focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setSelectedRooms((r) =>
+                                          r.single + r.double * 2 + r.triple * 3 + 3 <= selectedPax
+                                            ? { ...r, triple: r.triple + 1 }
+                                            : r
+                                        )
+                                      }
+                                      disabled={remainingBeds < 3}
+                                      className="w-7 h-7 rounded bg-card border border-border text-foreground/80 font-bold text-xs hover:bg-muted flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
+                                      aria-label="Increase triple rooms"
+                                    >
+                                      +
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })()}
+
+                        <div
+                          className={`min-h-[38px] text-[11px] font-semibold px-3 py-2 rounded-lg border flex items-center justify-between gap-2 transition-all duration-300 ease-out ${
+                            tourPriceBreakdown.roomsValid
+                              ? "bg-[var(--forest-green)]/10 border-[var(--forest-green)]/25 text-[color:var(--forest-green)]"
+                              : "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300"
+                          }`}
+                        >
+                          <span className="flex items-center min-w-0">
+                            <span
+                              className={`inline-flex items-center overflow-hidden transition-all duration-300 ease-out shrink-0 ${
+                                tourPriceBreakdown.roomsValid
+                                  ? "w-5 opacity-100 scale-100"
+                                  : "w-0 opacity-0 scale-75"
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5 shrink-0" />
+                            </span>
+                            <span className="truncate transition-opacity duration-300 ease-out">
+                              {tourPriceBreakdown.roomsValid
+                                ? `${selectedPax} ${selectedPax > 1 ? "guests" : "guest"} · ${formatRoomAllocationLabel(selectedRooms)}`
+                                : `Assign ${selectedPax - tourPriceBreakdown.assignedBeds} more ${selectedPax - tourPriceBreakdown.assignedBeds > 1 ? "guests" : "guest"} to rooms`}
+                            </span>
+                          </span>
+                          <button
+                            type="button"
+                            tabIndex={tourPriceBreakdown.roomsValid ? -1 : 0}
+                            aria-hidden={tourPriceBreakdown.roomsValid}
+                            onClick={() => setSelectedRooms(suggestDefaultTourRooms(selectedPax, tourPricingConfig))}
+                            className={`text-[11px] font-bold underline whitespace-nowrap shrink-0 transition-all duration-300 ease-out overflow-hidden ${
+                              tourPriceBreakdown.roomsValid
+                                ? "max-w-0 opacity-0 translate-x-1 pointer-events-none"
+                                : "max-w-[72px] opacity-100 translate-x-0 hover:opacity-80"
+                            }`}
+                          >
+                            Auto-fit
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 3. Clean Customer Price Summary (USD) OR Custom Quote Notice */}
+                  {tourPriceBreakdown ? (
+                    <div className="space-y-2 pt-1 text-xs">
+                      <div className="flex justify-between gap-2 text-muted-foreground">
+                        <span>
+                          Package ({selectedPax} {selectedPax > 1 ? "guests" : "guest"}
+                          {activeHotelTier ? ` · ${activeHotelTier.stars}★` : ""})
+                        </span>
+                        <span className="font-bold text-foreground shrink-0">
+                          {formatCurrency(tourPriceBreakdown.subtotal, tourPricingConfig.currency as CurrencyCode)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2 text-muted-foreground">
+                        <span>{TAX_LABEL}</span>
+                        <span className="font-bold text-foreground shrink-0">
+                          {formatCurrency(tourPriceBreakdown.taxes, tourPricingConfig.currency as CurrencyCode)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-baseline gap-2 pt-2.5 border-t border-border text-sm">
+                        <span className="font-extrabold text-foreground">Total</span>
+                        <div className="text-right">
+                          <span className="text-xl font-black text-primary">
+                            {formatCurrency(tourPriceBreakdown.grandTotal, tourPricingConfig.currency as CurrencyCode)}
+                          </span>
+                          <p className="text-[10px] text-muted-foreground font-semibold">
+                            {formatCurrency(tourPriceBreakdown.perPersonWithTax, tourPricingConfig.currency as CurrencyCode)} / person incl. taxes
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="rounded-xl bg-muted/60 border border-border p-3.5 text-xs text-muted-foreground leading-relaxed">
+                      For groups of <strong className="text-foreground">{selectedPax} travelers</strong>, request a tailored group quote below for the best private coach & hotel rates.
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="space-y-3">
+                {(!tourPricingConfig || tourPriceBreakdown) && (
+                  <button
+                    disabled={Boolean(tourPricingConfig && tourPriceBreakdown && !tourPriceBreakdown.roomsValid)}
+                    onClick={() => {
+                      if (tourPricingConfig && tourPriceBreakdown) {
+                        const roomText = tourPricingConfig.hasAccommodation
+                          ? formatRoomAllocationLabel(selectedRooms)
+                          : "No hotel accommodation";
+                        const tierPrefix = activeHotelTier ? `${activeHotelTier.name} · ` : "";
+                        addToCart({
+                          id: pkg.id,
+                          listingId: pkg.id,
+                          type: "package",
+                          title: pkg.name,
+                          baseCurrency: (tourPricingConfig.currency || "LKR") as CurrencyCode,
+                          price: tourPriceBreakdown.subtotal,
+                          bookingUnit: "per_package",
+                          travelCount: selectedPax,
+                          travelDate: selectedStartDate,
+                          roomAllocation: tourPricingConfig.hasAccommodation ? selectedRooms : undefined,
+                          hotelTierId: activeHotelTier?.id,
+                          hotelTierName: activeHotelTier?.name,
+                          variantName: `${tierPrefix}${selectedPax} Traveler${selectedPax > 1 ? "s" : ""}${roomText ? ` · ${roomText}` : ""}`,
+                          image: normalizedPackage.image,
+                          location: pkg.route || "Sri Lanka",
+                        });
+                      } else {
+                        addToCart({
+                          id: pkg.id,
+                          type: "package",
+                          title: pkg.name,
+                          baseCurrency: normalizedPackage.currency as CurrencyCode,
+                          price: pkg.basePrice,
+                          image: normalizedPackage.image,
+                          location: pkg.route || "Sri Lanka",
+                        });
+                      }
+                      router.push("/booking/contact?type=package");
+                    }}
+                    className="w-full min-h-14 h-auto py-3 rounded-2xl flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all active:scale-[0.98] shadow-xl shadow-primary/20 bg-primary text-primary-foreground hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <Navigation className="w-5 h-5" /> Book It Now
+                  </button>
+                )}
                 <button
                   onClick={() => {
-                    addToCart({
-                      id: pkg.id,
-                      type: "package",
-                      title: pkg.name,
-                      baseCurrency: normalizedPackage.currency as CurrencyCode,
-                      price: pkg.basePrice,
-                      image: normalizedPackage.image,
-                      location: pkg.route || "Sri Lanka"
-                    });
-                    router.push("/booking/contact?type=package");
-                  }}
-                  className="w-full min-h-14 h-auto py-3 rounded-2xl flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all active:scale-[0.98] shadow-xl shadow-primary/20 bg-primary text-primary-foreground hover:bg-secondary"
-                >
-                  <Navigation className="w-5 h-5" /> Book It Now
-                </button>
-                <button
-                  onClick={() => {
-                    router.push(`/quote?listingId=${encodeURIComponent(String(pkg.id))}&title=${encodeURIComponent(pkg.name)}&currency=${encodeURIComponent(normalizedPackage.currency)}`);
+                    const roomQuery =
+                      tourPricingConfig?.hasAccommodation && formatRoomAllocationLabel(selectedRooms)
+                        ? `&rooms=${encodeURIComponent(formatRoomAllocationLabel(selectedRooms))}`
+                        : "";
+                    router.push(
+                      `/quote?listingId=${encodeURIComponent(String(pkg.id))}&title=${encodeURIComponent(pkg.name)}&currency=${encodeURIComponent(
+                        tourPricingConfig ? tourPricingConfig.currency : normalizedPackage.currency
+                      )}&pax=${selectedPax}&date=${encodeURIComponent(selectedStartDate)}${roomQuery}`
+                    );
                   }}
                   className="w-full min-h-14 h-auto py-3 rounded-2xl flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all active:scale-[0.98] border-2 border-primary text-primary hover:bg-primary hover:text-primary-foreground"
                 >

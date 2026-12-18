@@ -147,30 +147,24 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
               </ul>
             </div>
 
-            {/* Newsletter Section */}
+            {/* Direct Contact / Custom Trip Section */}
             <div className="lg:pl-8">
               <h4 className="text-[12px] font-black uppercase tracking-[0.3em] text-primary-foreground mb-5">
-                Newsletter
+                Plan With Us
               </h4>
               <p className="text-primary-foreground/70 text-[15px] font-medium mb-4 leading-relaxed">
-                Subscribe to receive curated travel guides and exclusive offers.
+                Have a custom itinerary in mind? Reach our Sri Lanka travel specialists directly.
               </p>
               <div className="space-y-3">
-                <div className="relative">
-                  <input
-                    type="email"
-                    placeholder="ENTER YOUR EMAIL"
-                    className="w-full h-14 bg-primary-foreground/10 border-2 border-primary-foreground/20 text-primary-foreground border-border/40 rounded-2xl px-6 text-[11px] font-black tracking-widest focus:outline-none focus:border-accent/50 transition-all placeholder:text-primary-foreground/70/50"
-                  />
-                  <button
-                    {...joinFill}
-                    className="btn-fill btn-fill--gold-on-dark absolute right-2 top-2 bottom-2 px-6 bg-accent text-accent-foreground rounded-xl font-black text-[10px] uppercase tracking-widest transition-all hover:shadow-lg hover:shadow-primary/20 active:scale-95"
-                  >
-                    JOIN
-                  </button>
-                </div>
+                <a
+                  href="mailto:info@trt.lk?subject=Custom%20Sri%20Lanka%20Trip%20Inquiry"
+                  {...joinFill}
+                  className="btn-fill btn-fill--gold-on-dark inline-flex h-12 items-center justify-center px-6 bg-accent text-accent-foreground rounded-xl font-black text-[10px] uppercase tracking-widest transition-all hover:shadow-lg hover:shadow-primary/20 active:scale-95"
+                >
+                  EMAIL INFO@TRT.LK
+                </a>
                 <p className="text-[9px] text-primary-foreground/70 font-bold uppercase tracking-widest opacity-60">
-                    No spam. Just pure inspiration.
+                  Tailored routes &amp; private chauffeur guides.
                 </p>
               </div>
             </div>

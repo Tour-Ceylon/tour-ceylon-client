@@ -1,7 +1,9 @@
 "use client";
 
 import React, { createContext, useContext, useState, ReactNode } from "react";
-import type { BookingStatus, BookingUnit, CurrencyCode } from "@/lib/api/types";
+import { useAuth } from "@clerk/nextjs";
+import type { BookingStatus, BookingUnit, CurrencyCode, WishlistItemType } from "@/lib/api/types";
+import { getWishlist, toggleWishlistItem } from "@/lib/api/services";
 
 export interface TripItem {
   id: string;
@@ -25,11 +27,16 @@ export interface TripItem {
   variantName?: string;
   bookingUnit?: BookingUnit;
   selectedTimeSlot?: string;
+  roomAllocation?: { single: number; double: number; triple: number };
+  hotelTierId?: string;
+  hotelTierName?: string;
   day?: number;
   cancellation?: string;
   travelDate?: string;
   travelCount?: number;
   unitPriceMinor?: number;
+  allowPayAtProperty?: boolean;
+  paymentPolicy?: string;
 }
 
 export interface BookingConfirmationItem {
@@ -85,9 +92,59 @@ function toMinor(value: number) {
   return Math.round(value * 100);
 }
 
+function defaultTripDates(): { start: string; end: string } {
+  const start = new Date();
+  start.setDate(start.getDate() + 14);
+  const end = new Date();
+  end.setDate(end.getDate() + 21);
+  return {
+    start: start.toISOString().slice(0, 10),
+    end: end.toISOString().slice(0, 10),
+  };
+}
+
+function wishlistTypeForItem(type?: TripItem["type"]): WishlistItemType {
+  return type === "package" || type === "tour" ? "tour_package" : "destination";
+}
+
+function wishlistRowToTripItem(
+  row: Record<string, unknown>,
+  itemType: WishlistItemType
+): TripItem | null {
+  const id = typeof row.id === "string" && row.id ? row.id : "";
+  if (!id) return null;
+  const title =
+    (typeof row.title === "string" && row.title) ||
+    (typeof row.name === "string" && row.name) ||
+    "Saved item";
+  const cover =
+    typeof row.image === "string"
+      ? row.image
+      : typeof row.cover_image === "object" && row.cover_image !== null
+      ? String((row.cover_image as Record<string, unknown>).url || "")
+      : "";
+  const rawPrice = Number(row.base_price ?? row.price ?? 0);
+  const currency = (
+    (typeof row.base_currency === "string" && row.base_currency) ||
+    (typeof row.currency === "string" && row.currency) ||
+    "LKR"
+  ) as CurrencyCode;
+  return {
+    id,
+    listingId: id,
+    type: itemType === "tour_package" ? "package" : "stay",
+    title,
+    location: typeof row.location === "string" ? row.location : "Sri Lanka",
+    price: Number.isFinite(rawPrice) ? rawPrice : 0,
+    image: cover,
+    baseCurrency: currency,
+  };
+}
+
 export function TripProvider({ children }: { children: ReactNode }) {
+  const { isLoaded: isAuthLoaded, isSignedIn, userId } = useAuth();
   const [wizardStep, setWizardStep] = useState(1);
-  const [dates, setDates] = useState({ start: "2026-04-10", end: "2026-04-17" });
+  const [dates, setDates] = useState<{ start: string; end: string }>(() => defaultTripDates());
   const [travelers, setTravelers] = useState(2);
   const [interests, setInterests] = useState<string[]>(["Culture", "Beaches"]);
   const [pace, setPace] = useState("Balanced");
@@ -97,6 +154,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
   const [backendUserId, setBackendUserId] = useState<string | null>(null);
   const [bookingConfirmation, setBookingConfirmation] =
     useState<BookingConfirmationState | null>(null);
+  const fetchedWishlistForRef = React.useRef<string | null>(null);
 
   const toggleInterest = (interest: string) => {
     setInterests((prev) =>
@@ -105,11 +163,39 @@ export function TripProvider({ children }: { children: ReactNode }) {
   };
 
   const addToShortlist = (item: TripItem) => {
-    setShortlist((prev) => (prev.find((i) => i.id === item.id) ? prev : [...prev, item]));
+    let didAdd = false;
+    setShortlist((prev) => {
+      if (prev.some((i) => i.id === item.id)) return prev;
+      didAdd = true;
+      return [...prev, item];
+    });
+    if (isSignedIn) {
+      const targetId = item.listingId || item.id;
+      const itemType = wishlistTypeForItem(item.type);
+      void toggleWishlistItem(targetId, itemType).catch(() => {
+        if (didAdd) {
+          setShortlist((prev) => prev.filter((i) => i.id !== item.id));
+        }
+      });
+    }
   };
 
   const removeFromShortlist = (id: string) => {
-    setShortlist((prev) => prev.filter((i) => i.id !== id));
+    let removedItem: TripItem | undefined;
+    setShortlist((prev) => {
+      removedItem = prev.find((i) => i.id === id);
+      return prev.filter((i) => i.id !== id);
+    });
+    if (isSignedIn) {
+      const targetId = removedItem?.listingId || id;
+      const itemType = wishlistTypeForItem(removedItem?.type);
+      void toggleWishlistItem(targetId, itemType).catch(() => {
+        if (removedItem) {
+          const restore = removedItem;
+          setShortlist((prev) => (prev.some((i) => i.id === restore.id) ? prev : [...prev, restore]));
+        }
+      });
+    }
   };
 
   const addToCart = (item: TripItem) => {
@@ -163,6 +249,11 @@ export function TripProvider({ children }: { children: ReactNode }) {
         const parsed = JSON.parse(savedCart);
         if (Array.isArray(parsed)) setCart(parsed);
       }
+      const savedShortlist = localStorage.getItem("tripShortlist");
+      if (savedShortlist) {
+        const parsed = JSON.parse(savedShortlist);
+        if (Array.isArray(parsed)) setShortlist(parsed);
+      }
       const savedDates = localStorage.getItem("tripDates");
       if (savedDates) {
         const parsed = JSON.parse(savedDates);
@@ -192,6 +283,59 @@ export function TripProvider({ children }: { children: ReactNode }) {
       localStorage.setItem("tripCart", JSON.stringify(cart));
     } catch {}
   }, [cart]);
+
+  React.useEffect(() => {
+    if (!isHydratedRef.current) return;
+    try {
+      localStorage.setItem("tripShortlist", JSON.stringify(shortlist));
+    } catch {}
+  }, [shortlist]);
+
+  // Fetch signed-in user's wishlist once and merge with local shortlist
+  React.useEffect(() => {
+    if (!isAuthLoaded) return;
+    if (!isSignedIn || !userId) {
+      fetchedWishlistForRef.current = null;
+      return;
+    }
+    if (!backendUserId) return;
+    if (fetchedWishlistForRef.current === userId) return;
+    fetchedWishlistForRef.current = userId;
+
+    let cancelled = false;
+    void getWishlist()
+      .then((data) => {
+        if (cancelled || !data) return;
+        const remoteItems: TripItem[] = [
+          ...(data.packages ?? [])
+            .map((row) => wishlistRowToTripItem(row, "tour_package"))
+            .filter((item): item is TripItem => item !== null),
+          ...(data.destinations ?? [])
+            .map((row) => wishlistRowToTripItem(row, "destination"))
+            .filter((item): item is TripItem => item !== null),
+        ];
+        if (remoteItems.length === 0) return;
+        setShortlist((prev) => {
+          const existingIds = new Set(prev.map((i) => i.id));
+          const merged = [...prev];
+          for (const item of remoteItems) {
+            if (!existingIds.has(item.id)) {
+              merged.push(item);
+              existingIds.add(item.id);
+            }
+          }
+          return merged;
+        });
+      })
+      .catch(() => {
+        // Allow retry if initial fetch failed before token was ready
+        fetchedWishlistForRef.current = null;
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthLoaded, isSignedIn, userId, backendUserId]);
 
   React.useEffect(() => {
     if (!isHydratedRef.current) return;

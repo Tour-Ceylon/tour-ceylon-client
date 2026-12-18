@@ -203,7 +203,7 @@ export function TripCartPage() {
                         ? formatCurrency(total, summaryCurrency)
                         : "Mixed currencies"}
                     </span>
-                    <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mt-1">Estimating in {summaryCurrency || 'USD'}</p>
+                    <p className="text-[10px] text-muted-foreground font-bold uppercase tracking-widest mt-1">Prices shown in USD · settled in LKR at checkout</p>
                 </div>
               </div>
 
