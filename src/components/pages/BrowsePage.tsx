@@ -362,7 +362,7 @@ export function BrowsePage() {
 
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm" className="rounded-xl border-2 font-black text-[10px] uppercase tracking-widest px-4 h-9 gap-2">
+                      <Button variant="secondary" size="sm" className="font-black text-[10px] uppercase tracking-widest px-4 h-9 gap-2">
                         <ArrowUpDown className="w-3.5 h-3.5" />
                         Sort: {sortBy.replace("-", " ")}
                         <ChevronDown className="w-3.5 h-3.5 opacity-50" />
@@ -394,7 +394,7 @@ export function BrowsePage() {
           <div className="lg:hidden flex items-center gap-3 mb-8">
             <Sheet>
                 <SheetTrigger asChild>
-                    <Button variant="outline" className="flex-1 h-12 rounded-2xl font-black text-xs uppercase tracking-widest gap-2 bg-card border-2">
+                    <Button variant="secondary" className="flex-1 h-12 font-black text-xs uppercase tracking-widest gap-2 bg-card">
                         <SlidersHorizontal className="w-4 h-4" />
                         Filters
                     </Button>
@@ -417,7 +417,7 @@ export function BrowsePage() {
             
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                    <Button variant="outline" className="flex-1 h-12 rounded-2xl border-2 font-black text-xs uppercase tracking-widest gap-2 bg-card">
+                    <Button variant="secondary" className="flex-1 h-12 font-black text-xs uppercase tracking-widest gap-2 bg-card">
                         <ArrowUpDown className="w-4 h-4" />
                         Sort
                     </Button>
@@ -450,7 +450,7 @@ export function BrowsePage() {
                 actions={
                   <Button
                     onClick={() => window.location.reload()}
-                    className="rounded-2xl h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
+                    className="h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
                   >
                     Try again
                   </Button>
@@ -482,7 +482,7 @@ export function BrowsePage() {
                 actions={
                   <Button
                     onClick={handleClearAll}
-                    className="rounded-2xl h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
+                    className="h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
                   >
                     Clear all filters
                   </Button>

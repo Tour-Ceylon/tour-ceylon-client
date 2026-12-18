@@ -27,6 +27,7 @@ function isBotProtectionChallengeMessage(message: string): boolean {
 
 import { Suspense } from "react";
 import { FormAlert } from "@/components/states";
+import { Button } from "@/components/ui/button";
 
 function SignInContent() {
   const { isLoaded, isSignedIn } = useAuth();
@@ -286,11 +287,12 @@ function SignInContent() {
 
             <div className="mt-8 space-y-5">
               {/* Google Sign-In Button */}
-              <button
+              <Button
                 type="button"
+                variant="secondary"
                 onClick={handleGoogleSignIn}
                 disabled={isGoogleLoading || isSubmitting || !isLoaded}
-                className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-input bg-white px-4 text-sm font-semibold text-foreground transition hover:bg-primary/5 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground/60"
+                className="h-11 w-full text-sm"
               >
                 {isGoogleLoading ? (
                   "Redirecting to Google..."
@@ -317,7 +319,7 @@ function SignInContent() {
                     Continue with Google
                   </>
                 )}
-              </button>
+              </Button>
 
               {/* Divider */}
               <div className="relative">
@@ -349,7 +351,7 @@ function SignInContent() {
                     required
                     value={resetCode}
                     onChange={(e) => setResetCode(e.target.value)}
-                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
+                    className="h-11 w-full rounded-[var(--radius-control)] border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                     placeholder="Enter 6-digit code"
                     disabled={isSubmitting}
                   />
@@ -366,7 +368,7 @@ function SignInContent() {
                     required
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
+                    className="h-11 w-full rounded-[var(--radius-control)] border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                     placeholder="Enter new password"
                     disabled={isSubmitting}
                   />
@@ -374,25 +376,26 @@ function SignInContent() {
 
                 <FormAlert message={errorMessage} />
 
-                <button
+                <Button
                   type="submit"
                   disabled={isSubmitting || !isLoaded}
-                  className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-white transition hover:bg-[color:var(--navy-medium)] disabled:cursor-not-allowed disabled:bg-muted-foreground/40"
+                  className="h-11 w-full text-sm"
                 >
                   {isSubmitting ? "Resetting Password..." : "Set New Password"}
-                </button>
+                </Button>
 
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={() => {
                     setIsResetMode(false);
                     setResetCodeSent(false);
                     setErrorMessage(null);
                   }}
-                  className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-input bg-white px-4 text-sm font-semibold text-foreground transition hover:bg-primary/5"
+                  className="h-11 w-full text-sm"
                 >
                   Back to Sign In
-                </button>
+                </Button>
               </form>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-5">
@@ -409,7 +412,7 @@ function SignInContent() {
                     required
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
+                    className="h-11 w-full rounded-[var(--radius-control)] border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                     placeholder="you@example.com"
                     disabled={isSubmitting}
                   />
@@ -420,13 +423,14 @@ function SignInContent() {
                     <label htmlFor="password" className="text-sm font-medium text-foreground">
                       Password
                     </label>
-                    <button
+                    <Button
                       type="button"
+                      variant="link"
                       onClick={handleRequestPasswordReset}
-                      className="text-xs font-semibold text-[color:var(--gold-deep-text)] hover:text-primary"
+                      className="h-auto p-0 text-xs"
                     >
                       Forgot password?
-                    </button>
+                    </Button>
                   </div>
                   <input
                     id="password"
@@ -437,7 +441,7 @@ function SignInContent() {
                     required
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    className="h-11 w-full rounded-xl border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
+                    className="h-11 w-full rounded-[var(--radius-control)] border border-input bg-white px-3 text-foreground outline-none transition focus:border-[color:var(--gold-deep)] focus:ring-2 focus:ring-[color:var(--gold)]/30"
                     placeholder="Enter your password"
                     disabled={isSubmitting}
                   />
@@ -445,13 +449,13 @@ function SignInContent() {
 
                 <FormAlert message={errorMessage} />
 
-                <button
+                <Button
                   type="submit"
                   disabled={isSubmitting || !isLoaded}
-                  className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-primary px-4 text-sm font-semibold text-white transition hover:bg-[color:var(--navy-medium)] disabled:cursor-not-allowed disabled:bg-muted-foreground/40"
+                  className="h-11 w-full text-sm"
                 >
                   {isSubmitting ? "Signing in..." : "Sign In"}
-                </button>
+                </Button>
               </form>
             )}
 
@@ -467,7 +471,7 @@ function SignInContent() {
         <aside className="relative hidden w-full overflow-hidden bg-primary p-10 text-[color:var(--cream)] lg:block lg:w-1/2">
           <div className="absolute -left-20 top-10 h-72 w-72 rounded-full bg-[color:var(--gold)]/20 blur-3xl" />
           <div className="absolute -right-20 bottom-10 h-72 w-72 rounded-full bg-[color:var(--gold-light)]/20 blur-3xl" />
-          <div className="relative z-10 flex h-full flex-col justify-between rounded-3xl border border-white/10 bg-white/5 p-8 backdrop-blur-sm">
+          <div className="relative z-10 flex h-full flex-col justify-between rounded-[var(--radius-card)] border border-white/10 bg-white/5 p-8 backdrop-blur-sm">
             <div>
               <p className="text-xs uppercase tracking-[0.22em] text-[color:var(--gold)]">Explore With Confidence</p>
               <h2 className="mt-4 max-w-sm text-3xl font-semibold leading-snug">

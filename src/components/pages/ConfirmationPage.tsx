@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useTrip } from "@/context/TripContext";
 import { CheckCircle, Headphones, FileQuestion, Loader2 } from "lucide-react";
 import { EmptyState, SuccessState } from "@/components/states";
+import { Button } from "@/components/ui/button";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { ApiError } from "@/lib/api/client";
 import { getInquiryByReference, getTransportBookingByReference } from "@/lib/api/services";
@@ -190,18 +191,12 @@ export function ConfirmationPage() {
           }
           actions={
             <div className="flex gap-3">
-              <button
-                onClick={() => router.push("/requests")}
-                className="px-8 py-3 rounded-2xl border border-border font-semibold hover:bg-muted transition-colors"
-              >
+              <Button variant="secondary" onClick={() => router.push("/requests")}>
                 Find my request
-              </button>
-              <button
-                onClick={() => router.push("/")}
-                className="px-8 py-3 rounded-2xl bg-primary text-primary-foreground font-semibold hover:bg-secondary transition-all"
-              >
+              </Button>
+              <Button onClick={() => router.push("/")}>
                 Go home
-              </button>
+              </Button>
             </div>
           }
         />
@@ -288,7 +283,7 @@ export function ConfirmationPage() {
         </SuccessState>
       </div>
 
-      <div className="p-6 bg-card border border-border rounded-2xl mb-8">
+      <div className="p-6 bg-card border border-border rounded-[var(--radius-card)] mb-8">
         <h2 className="mb-4" style={{ fontSize: "1.0625rem", fontWeight: 700 }}>
           {isConfirmed ? "Booked items" : "Booking summary"}
         </h2>
@@ -331,24 +326,21 @@ export function ConfirmationPage() {
       </div>
 
       <div className="flex flex-col sm:flex-row gap-3">
-        <Link
-          href={`/requests?ref=${encodeURIComponent(view.reference)}`}
-          className="flex-1 py-3 rounded-xl bg-primary text-primary-foreground font-semibold hover:bg-secondary transition-colors text-center"
-        >
-          Track or cancel this request
-        </Link>
-        <button
-          onClick={() => router.push("/browse")}
-          className="flex-1 py-3 rounded-xl border border-border hover:bg-muted font-semibold transition-colors"
-        >
+        <Button asChild className="flex-1">
+          <Link href={`/requests?ref=${encodeURIComponent(view.reference)}`}>
+            Track or cancel this request
+          </Link>
+        </Button>
+        <Button variant="secondary" className="flex-1" onClick={() => router.push("/browse")}>
           Explore More Tours
-        </button>
-        <a
-          href={`mailto:info@trt.lk?subject=Inquiry%20Support%20-%20${encodeURIComponent(view.reference)}`}
-          className="flex-1 py-3 rounded-xl border border-border hover:bg-muted flex items-center justify-center gap-2 font-semibold text-slate-800 transition-colors"
-        >
-          <Headphones className="w-4 h-4 text-cyan-700" /> Contact Support
-        </a>
+        </Button>
+        <Button asChild variant="secondary" className="flex-1">
+          <a
+            href={`mailto:info@trt.lk?subject=Inquiry%20Support%20-%20${encodeURIComponent(view.reference)}`}
+          >
+            <Headphones className="w-4 h-4 text-cyan-700" /> Contact Support
+          </a>
+        </Button>
       </div>
     </div>
   );

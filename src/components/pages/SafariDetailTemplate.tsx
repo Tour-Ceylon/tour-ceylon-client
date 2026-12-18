@@ -30,6 +30,7 @@ import {
 } from "@/lib/mappers/listings";
 import { getListingAvailability } from "@/lib/api/services";
 import { cn } from "@/components/ui/utils";
+import { Button } from "@/components/ui/button";
 import {
   DetailInPageNav,
   type InPageNavItem,
@@ -394,7 +395,7 @@ export function SafariDetailTemplate({
 
         {/* Rate summary — unchanged content, now its own card instead of being
             wedged into the old title header. */}
-        <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
+        <div className="bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
           <div className="min-w-0">
             <div className="text-xs text-muted-foreground font-bold uppercase tracking-wider break-words">Rate for Selected Package</div>
             <div className="text-2xl sm:text-3xl font-extrabold text-primary min-w-0 break-words">
@@ -416,7 +417,7 @@ export function SafariDetailTemplate({
             
             {/* Wildlife Spotter Highlights Card (only if configured) */}
             {wildlifeHighlights.length > 0 && (
-              <div id="wildlife" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+              <div id="wildlife" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
                 <div className="flex items-start sm:items-center gap-2 mb-4 min-w-0">
                   <Compass className="w-5 h-5 shrink-0 mt-1 sm:mt-0 text-accent" />
                   <h2 className="text-2xl font-bold text-foreground min-w-0 break-words">Target Wildlife Species Highlights</h2>
@@ -439,7 +440,7 @@ export function SafariDetailTemplate({
             )}
 
             {/* Session Time Slot Selection */}
-            <div id="sessions" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+            <div id="sessions" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
               <div className="flex items-center justify-between mb-4">
                 <h2 className="text-2xl font-bold text-foreground flex items-start sm:items-center gap-2 min-w-0 break-words">
                   <Clock className="w-5 h-5 shrink-0 mt-1 sm:mt-0 text-primary" />
@@ -478,7 +479,7 @@ export function SafariDetailTemplate({
             </div>
 
             {/* Safari Jeep Options List filtered by Session Slot */}
-            <div id="packages" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+            <div id="packages" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
               <div className="flex flex-wrap items-start justify-between gap-3 mb-4 min-w-0">
                 <div className="min-w-0">
                   <h2 className="text-2xl font-bold text-foreground break-words">Available Safari Jeep Packages</h2>
@@ -544,14 +545,14 @@ export function SafariDetailTemplate({
 
             {/* Location Map Component */}
             {typeof listing.latitude === "number" && typeof listing.longitude === "number" && (
-              <div id="location" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+              <div id="location" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
                 <div className="flex items-center justify-between mb-4">
                   <h2 className="text-2xl font-bold text-foreground flex items-start sm:items-center gap-2 min-w-0 break-words">
                     <MapPin className="w-5 h-5 shrink-0 mt-1 sm:mt-0 text-accent" />
                     Park Location & Meeting Point Map
                   </h2>
                 </div>
-                <div className="h-[320px] rounded-xl overflow-hidden border border-border">
+                <div className="h-[320px] rounded-[var(--radius-card)] overflow-hidden border border-border">
                   <MiniMap latitude={listing.latitude} longitude={listing.longitude} />
                 </div>
               </div>
@@ -559,7 +560,7 @@ export function SafariDetailTemplate({
 
             {/* Description */}
             {normalizedListing.description && (
-              <div id="about" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border space-y-4">
+              <div id="about" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border space-y-4">
                 <h2 className="text-2xl font-bold text-foreground">About this Game Drive</h2>
                 <p className="text-sm text-foreground/80 leading-relaxed break-words">{normalizedListing.description}</p>
               </div>
@@ -568,7 +569,7 @@ export function SafariDetailTemplate({
 
           {/* Right Column: Sticky Booking Sidebar */}
           <div className="min-w-0 space-y-6">
-            <div className="lg:sticky lg:top-[calc(var(--navbar-pinned-top)_+_1.5rem)] min-w-0 bg-card rounded-3xl border border-border p-6 shadow-xl shadow-primary/10">
+            <div className="lg:sticky lg:top-[calc(var(--navbar-pinned-top)_+_1.5rem)] min-w-0 bg-card rounded-[var(--radius-card)] border border-border p-6 shadow-xl shadow-primary/10">
               <div className="pb-4 border-b border-border mb-5">
                 <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-1">
                   Selected Safari Package
@@ -590,7 +591,7 @@ export function SafariDetailTemplate({
                     min={new Date().toISOString().slice(0, 10)}
                     value={safariDate}
                     onChange={(e) => setSafariDate(e.target.value)}
-                    className="w-full min-w-0 max-w-full h-11 lg:h-10 px-3 rounded-lg border border-border font-semibold text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                    className="w-full min-w-0 max-w-full h-11 lg:h-10 px-3 rounded-[var(--radius-control)] border border-border font-semibold text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                   {checkingAvailability ? (
                     <p className="text-[11px] text-muted-foreground mt-1.5 flex items-center gap-1">
@@ -647,7 +648,7 @@ export function SafariDetailTemplate({
 
               {/* Action Buttons */}
               <div className="space-y-3">
-                <button
+                <Button
                   disabled={!isDateAvailable || checkingAvailability}
                   onClick={() => {
                     if (!tripItem || !isDateAvailable) return;
@@ -675,19 +676,20 @@ export function SafariDetailTemplate({
                       router.push("/cart");
                     }
                   }}
+                  withFill={isDateAvailable && !inCart}
                   className={cn(
-                    "w-full min-h-14 h-auto py-3 rounded-2xl flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all active:scale-[0.98] shadow-xl shadow-primary/20",
+                    "w-full min-h-14 h-auto py-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] shadow-xl shadow-primary/20",
                     !isDateAvailable
                       ? "bg-muted text-muted-foreground cursor-not-allowed border border-border"
-                      : inCart
-                      ? "bg-[var(--forest-green)]/10 text-[color:var(--forest-green)] border border-[var(--forest-green)]/30 hover:bg-[var(--forest-green)]/15"
-                      : "bg-primary text-primary-foreground hover:bg-secondary"
+                      : inCart &&
+                        "bg-[var(--forest-green)]/10 text-[color:var(--forest-green)] border border-[var(--forest-green)]/30 hover:bg-[var(--forest-green)]/15"
                   )}
                 >
                   {inCart ? "✓ Added to Trip Cart" : !isDateAvailable ? "Sold Out On This Date" : "Book Safari Jeep"}
-                </button>
+                </Button>
 
-                <button
+                <Button
+                  variant="secondary"
                   onClick={() => {
                     if (isSaved) {
                       removeFromShortlist(tripItem.id);
@@ -695,11 +697,12 @@ export function SafariDetailTemplate({
                       addToShortlist(tripItem);
                     }
                   }}
-                  className="w-full min-h-11 lg:min-h-10 h-auto py-2 rounded-xl border border-border font-bold text-xs text-foreground/80 hover:bg-muted/40 flex flex-wrap items-center justify-center gap-2 text-center"
+                  withFill={!isSaved}
+                  className="w-full min-h-11 lg:min-h-10 h-auto py-2"
                 >
                   <Heart className={cn("w-4 h-4", isSaved && "fill-destructive text-destructive")} />
                   {isSaved ? "Saved to Shortlist" : "Save to Shortlist"}
-                </button>
+                </Button>
               </div>
 
               {/* Trust Badges & Safari Practical Info */}

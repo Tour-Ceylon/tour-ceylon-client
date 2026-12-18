@@ -105,15 +105,12 @@ export function QuoteRequestPage() {
           Reference: <span className="font-mono font-bold">{reference}</span>
         </p>
         <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-          <Link
-            href={`/requests?ref=${encodeURIComponent(reference)}`}
-            className="px-6 py-3 rounded-xl bg-primary text-primary-foreground font-semibold"
-          >
-            Track this request
-          </Link>
-          <Link href="/packages" className="px-6 py-3 rounded-xl border border-border font-semibold">
-            Browse more packages
-          </Link>
+          <Button asChild>
+            <Link href={`/requests?ref=${encodeURIComponent(reference)}`}>Track this request</Link>
+          </Button>
+          <Button asChild variant="secondary">
+            <Link href="/packages">Browse more packages</Link>
+          </Button>
         </div>
       </main>
     );

@@ -8,6 +8,7 @@ import { getAuthSyncErrorMessage, syncAuthenticatedUserWithRetry } from "@/lib/a
 import { finalizeClientSignIn, finalizeClientSignUp, getSafeRedirectTarget } from "@/lib/auth/clerk-flow";
 import { useTrip } from "@/context/TripContext";
 import { FormAlert } from "@/components/states";
+import { Button } from "@/components/ui/button";
 
 function getClerkErrorText(error: unknown): string {
   const clerkError = error as { errors?: Array<{ longMessage?: string; message?: string }> };
@@ -240,7 +241,7 @@ export function AuthModal() {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-primary/60 backdrop-blur-sm transition-all duration-300">
       {/* Modal Card wrapper */}
-      <div className="relative flex w-full max-w-4xl min-h-[580px] bg-white rounded-[2rem] overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+      <div className="relative flex w-full max-w-4xl min-h-[580px] bg-white rounded-[var(--radius-card)] overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
 
         {/* Close Button */}
         <button
@@ -299,11 +300,12 @@ export function AuthModal() {
                 </p>
 
                 {/* Google SSO */}
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={handleGoogleAuth}
                   disabled={isGoogleLoading || isSubmitting}
-                  className="w-full flex items-center justify-center gap-2 h-11 border border-border rounded-xl hover:bg-primary/5 text-xs font-bold text-foreground transition-colors mb-4 disabled:opacity-60"
+                  className="w-full h-11 gap-2 text-xs mb-4"
                 >
                   <svg className="w-4 h-4" viewBox="0 0 24 24">
                     <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
@@ -312,7 +314,7 @@ export function AuthModal() {
                     <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
                   </svg>
                   Continue with Google
-                </button>
+                </Button>
 
                 <div className="relative flex items-center justify-center my-4">
                   <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border"></div></div>
@@ -329,7 +331,7 @@ export function AuthModal() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
-                      className="w-full h-11 bg-muted/50 border border-border focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-foreground focus:outline-none transition-all"
+                      className="w-full h-11 bg-muted/50 border border-border focus:border-[#051f36]/40 focus:bg-white rounded-[var(--radius-control)] px-4 text-xs font-bold text-foreground focus:outline-none transition-all"
                     />
                   </div>
                   <div className="space-y-1.5">
@@ -340,23 +342,23 @@ export function AuthModal() {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Enter your password"
-                      className="w-full h-11 bg-muted/50 border border-border focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-foreground focus:outline-none transition-all"
+                      className="w-full h-11 bg-muted/50 border border-border focus:border-[#051f36]/40 focus:bg-white rounded-[var(--radius-control)] px-4 text-xs font-bold text-foreground focus:outline-none transition-all"
                     />
                   </div>
-                  <button
+                  <Button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full h-11 bg-[#051f36] hover:bg-[#0a2e4c] text-white rounded-xl text-xs font-black uppercase tracking-widest transition-colors mt-2 disabled:opacity-60"
+                    className="w-full h-11 font-black text-xs uppercase tracking-widest mt-2"
                   >
                     {isSubmitting ? "Signing in..." : "Sign In"}
-                  </button>
+                  </Button>
                 </form>
 
                 <p className="mt-4 text-center text-xs text-muted-foreground font-semibold">
                   New to Travel Ready Tours?{" "}
-                  <button onClick={() => setModalMode('sign-up')} className="text-[#051f36] hover:underline font-black">
+                  <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setModalMode('sign-up')}>
                     Create an account
-                  </button>
+                  </Button>
                 </p>
               </div>
             )}
@@ -369,11 +371,12 @@ export function AuthModal() {
                 </p>
 
                 {/* Google SSO */}
-                <button
+                <Button
                   type="button"
+                  variant="secondary"
                   onClick={handleGoogleAuth}
                   disabled={isGoogleLoading || isSubmitting}
-                  className="w-full flex items-center justify-center gap-2 h-11 border border-border rounded-xl hover:bg-primary/5 text-xs font-bold text-foreground transition-colors mb-4 disabled:opacity-60"
+                  className="w-full h-11 gap-2 text-xs mb-4"
                 >
                   <svg className="w-4 h-4" viewBox="0 0 24 24">
                     <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
@@ -382,7 +385,7 @@ export function AuthModal() {
                     <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
                   </svg>
                   Continue with Google
-                </button>
+                </Button>
 
                 <div className="relative flex items-center justify-center my-4">
                   <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border"></div></div>
@@ -400,7 +403,7 @@ export function AuthModal() {
                         value={firstName}
                         onChange={(e) => setFirstName(e.target.value)}
                         placeholder="First name"
-                        className="w-full h-11 bg-muted/50 border border-border focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-foreground focus:outline-none transition-all"
+                        className="w-full h-11 bg-muted/50 border border-border focus:border-[#051f36]/40 focus:bg-white rounded-[var(--radius-control)] px-4 text-xs font-bold text-foreground focus:outline-none transition-all"
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -411,7 +414,7 @@ export function AuthModal() {
                         value={lastName}
                         onChange={(e) => setLastName(e.target.value)}
                         placeholder="Last name"
-                        className="w-full h-11 bg-muted/50 border border-border focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-foreground focus:outline-none transition-all"
+                        className="w-full h-11 bg-muted/50 border border-border focus:border-[#051f36]/40 focus:bg-white rounded-[var(--radius-control)] px-4 text-xs font-bold text-foreground focus:outline-none transition-all"
                       />
                     </div>
                   </div>
@@ -423,7 +426,7 @@ export function AuthModal() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@example.com"
-                      className="w-full h-11 bg-muted/50 border border-border focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-foreground focus:outline-none transition-all"
+                      className="w-full h-11 bg-muted/50 border border-border focus:border-[#051f36]/40 focus:bg-white rounded-[var(--radius-control)] px-4 text-xs font-bold text-foreground focus:outline-none transition-all"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-4">
@@ -435,7 +438,7 @@ export function AuthModal() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Password"
-                        className="w-full h-11 bg-muted/50 border border-border focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-foreground focus:outline-none transition-all"
+                        className="w-full h-11 bg-muted/50 border border-border focus:border-[#051f36]/40 focus:bg-white rounded-[var(--radius-control)] px-4 text-xs font-bold text-foreground focus:outline-none transition-all"
                       />
                     </div>
                     <div className="space-y-1.5">
@@ -446,24 +449,24 @@ export function AuthModal() {
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Confirm password"
-                        className="w-full h-11 bg-muted/50 border border-border focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-foreground focus:outline-none transition-all"
+                        className="w-full h-11 bg-muted/50 border border-border focus:border-[#051f36]/40 focus:bg-white rounded-[var(--radius-control)] px-4 text-xs font-bold text-foreground focus:outline-none transition-all"
                       />
                     </div>
                   </div>
-                  <button
+                  <Button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full h-11 bg-[#051f36] hover:bg-[#0a2e4c] text-white rounded-xl text-xs font-black uppercase tracking-widest transition-colors mt-2 disabled:opacity-60"
+                    className="w-full h-11 font-black text-xs uppercase tracking-widest mt-2"
                   >
                     {isSubmitting ? "Creating account..." : "Create account"}
-                  </button>
+                  </Button>
                 </form>
 
                 <p className="mt-4 text-center text-xs text-muted-foreground font-semibold">
                   Already have an account?{" "}
-                  <button onClick={() => setModalMode('sign-in')} className="text-[#051f36] hover:underline font-black">
+                  <Button variant="link" className="h-auto p-0 text-xs" onClick={() => setModalMode('sign-in')}>
                     Sign in instead
-                  </button>
+                  </Button>
                 </p>
               </div>
             )}
@@ -484,24 +487,25 @@ export function AuthModal() {
                       value={verificationCode}
                       onChange={(e) => setVerificationCode(e.target.value)}
                       placeholder="e.g. 123456"
-                      className="w-full h-11 bg-muted/50 border border-border focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-center text-foreground tracking-[0.5em] focus:outline-none transition-all"
+                      className="w-full h-11 bg-muted/50 border border-border focus:border-[#051f36]/40 focus:bg-white rounded-[var(--radius-control)] px-4 text-xs font-bold text-center text-foreground tracking-[0.5em] focus:outline-none transition-all"
                     />
                   </div>
-                  <button
+                  <Button
                     type="submit"
                     disabled={isSubmitting}
-                    className="w-full h-11 bg-[#051f36] hover:bg-[#0a2e4c] text-white rounded-xl text-xs font-black uppercase tracking-widest transition-colors mt-2 disabled:opacity-60"
+                    className="w-full h-11 font-black text-xs uppercase tracking-widest mt-2"
                   >
                     {isSubmitting ? "Verifying..." : "Verify email"}
-                  </button>
+                  </Button>
                 </form>
 
-                <button
+                <Button
+                  variant="link"
+                  className="mt-4 h-auto p-0 text-xs block mx-auto"
                   onClick={() => setModalMode('sign-up')}
-                  className="mt-4 text-center text-xs text-muted-foreground hover:text-primary font-bold block mx-auto underline"
                 >
                   Back to Sign Up
-                </button>
+                </Button>
               </div>
             )}
 

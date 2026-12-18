@@ -41,6 +41,7 @@ import {
   X,
   Tag
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ApiError } from "@/lib/api/client";
 import {
   getClientPackageById,
@@ -322,13 +323,14 @@ export function PackageDetailPage() {
         <p className="text-destructive" style={{ fontSize: "1rem" }}>
           {error || "Package not found"}
         </p>
-        <button
+        <Button
+          variant="link"
           onClick={() => router.push("/packages")}
-          className="text-primary mt-3 hover:underline"
+          className="h-auto p-0 mt-3"
           style={{ fontSize: "0.875rem" }}
         >
           Back to packages
-        </button>
+        </Button>
       </div>
     );
   }
@@ -409,7 +411,7 @@ export function PackageDetailPage() {
           
           {/* 3. OVERVIEW */}
           <div id="overview" className="scroll-mt-[var(--navbar-pinned-anchor)]">
-            <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-8">
+            <div className="bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border mb-8">
               <h2 className="text-2xl font-bold text-foreground mb-4">Overview</h2>
               <p className="text-muted-foreground leading-relaxed text-lg">{pkg.description}</p>
             </div>
@@ -454,7 +456,7 @@ export function PackageDetailPage() {
 
           {/* 4. ROUTE FLOW */}
           {pkg.destinations && pkg.destinations.length > 0 && (
-            <div id="route" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+            <div id="route" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
               <h2 className="text-2xl font-bold text-foreground mb-8">Journey Route</h2>
               
               <div className="relative">
@@ -475,7 +477,7 @@ export function PackageDetailPage() {
 
           {/* 5. HIGHLIGHTS */}
           {pkg.highlights && pkg.highlights.length > 0 && (
-            <div className="bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+            <div className="bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
               <h2 className="text-2xl font-bold text-foreground mb-6">Package Highlights</h2>
               <ul className="grid sm:grid-cols-2 gap-y-4 gap-x-6">
                 {pkg.highlights.map((h, i) => {
@@ -530,7 +532,7 @@ export function PackageDetailPage() {
                     const transSummary = getTransferSummary(day);
                     
                     return (
-                      <Accordion.Item key={day.day} value={dayId} id={dayId} className="bg-card rounded-3xl border border-border shadow-sm overflow-hidden scroll-mt-[var(--navbar-pinned-anchor)] data-[state=open]:border-primary/40 transition-colors">
+                      <Accordion.Item key={day.day} value={dayId} id={dayId} className="bg-card rounded-[var(--radius-card)] border border-border shadow-sm overflow-hidden scroll-mt-[var(--navbar-pinned-anchor)] data-[state=open]:border-primary/40 transition-colors">
                         <Accordion.Trigger className="w-full text-left px-5 py-5 sm:px-6 sm:py-6 group hover:bg-primary/[0.02] transition-colors focus:outline-none">
                           <div className="flex items-start sm:items-center justify-between gap-4">
                             <div className="flex flex-col sm:flex-row sm:items-center gap-4 w-full min-w-0 pr-2">
@@ -686,7 +688,7 @@ export function PackageDetailPage() {
                 {pkg.itinerary.map((day) => {
                   const dayId = `day-${day.day}`;
                   return (
-                    <Accordion.Item key={day.day} value={dayId} id={dayId} className="bg-card rounded-3xl border border-border shadow-sm overflow-hidden scroll-mt-[var(--navbar-pinned-anchor)] data-[state=open]:border-primary/40 transition-colors">
+                    <Accordion.Item key={day.day} value={dayId} id={dayId} className="bg-card rounded-[var(--radius-card)] border border-border shadow-sm overflow-hidden scroll-mt-[var(--navbar-pinned-anchor)] data-[state=open]:border-primary/40 transition-colors">
                       <Accordion.Trigger className="flex items-center gap-4 w-full px-5 py-5 sm:px-6 sm:py-6 text-left hover:bg-primary/[0.02] transition-colors group">
                         <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold shrink-0 group-data-[state=open]:bg-primary group-data-[state=open]:text-primary-foreground transition-colors">
                           {formatDayNumber(day.day)}
@@ -717,7 +719,7 @@ export function PackageDetailPage() {
 
           {/* HOTELS INCLUDED */}
           {packageHotels.length > 0 && (
-            <div id="hotels" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mt-12 mb-12">
+            <div id="hotels" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border mt-12 mb-12">
               <h2 className="text-2xl font-bold text-foreground mb-6">Where You'll Stay</h2>
               <div className="grid sm:grid-cols-2 gap-4">
                 {packageHotels.map((hotel, i) => (
@@ -759,7 +761,7 @@ export function PackageDetailPage() {
             );
             if (!hasTransportData) return null;
             return (
-              <div id="transport" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
+              <div id="transport" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border mb-12">
                 <h2 className="text-2xl font-bold text-foreground mb-6">Transport Included</h2>
                 <div className="grid sm:grid-cols-2 gap-4">
                    <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
@@ -806,7 +808,7 @@ export function PackageDetailPage() {
           })()}
 
           {/* 7. INCLUDED / EXCLUDED */}
-          <div id="inclusions" className="scroll-mt-[var(--navbar-pinned-anchor)] grid md:grid-cols-2 gap-6 bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
+          <div id="inclusions" className="scroll-mt-[var(--navbar-pinned-anchor)] grid md:grid-cols-2 gap-6 bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border mb-12">
             <div>
               <h3 className="text-foreground font-bold text-lg mb-6 flex items-center gap-2">
                 <Check className="w-5 h-5 text-[color:var(--forest-green)]" /> What's Included
@@ -856,7 +858,7 @@ export function PackageDetailPage() {
                 : reviews.reduce((acc, r) => acc + Number((r as any).rating ?? (r as any).score ?? 5), 0) /
                   reviews.length;
             return (
-              <div id="reviews" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border mb-12">
+              <div id="reviews" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border mb-12">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4">
                   <h2 className="text-2xl font-bold text-foreground">Traveler Reviews</h2>
                   <div className="flex items-center gap-4 min-w-0">
@@ -924,7 +926,7 @@ export function PackageDetailPage() {
           })()}
 
           {/* FAQ SECTION */}
-          <div id="faq" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-3xl p-6 md:p-8 shadow-sm border border-border">
+          <div id="faq" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
             <h2 className="text-2xl font-bold text-foreground mb-6">Frequently Asked Questions</h2>
             <Accordion.Root type="single" collapsible className="space-y-4">
               {[
@@ -956,7 +958,7 @@ export function PackageDetailPage() {
         {/* 8. SIDEBAR - STICKY BOOKING CARD */}
         <div className="min-w-0 space-y-6">
           <div className="lg:sticky lg:top-[calc(var(--navbar-pinned-top)_+_1.5rem)] space-y-6">
-            <div className="bg-card rounded-3xl border border-border p-6 shadow-xl shadow-primary/10 relative overflow-hidden">
+            <div className="bg-card rounded-[var(--radius-card)] border border-border p-6 shadow-xl shadow-primary/10 relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 pointer-events-none" />
               
               <div className="mb-5">
@@ -1421,7 +1423,7 @@ export function PackageDetailPage() {
 
               <div className="space-y-3">
                 {(!tourPricingConfig || tourPriceBreakdown) && (
-                  <button
+                  <Button
                     disabled={Boolean(tourPricingConfig && tourPriceBreakdown && !tourPriceBreakdown.roomsValid)}
                     onClick={() => {
                       if (tourPricingConfig && tourPriceBreakdown) {
@@ -1459,12 +1461,13 @@ export function PackageDetailPage() {
                       }
                       router.push("/booking/contact?type=package");
                     }}
-                    className="w-full min-h-14 h-auto py-3 rounded-2xl flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all active:scale-[0.98] shadow-xl shadow-primary/20 bg-primary text-primary-foreground hover:bg-secondary disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="w-full min-h-14 h-auto py-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] shadow-xl shadow-primary/20"
                   >
                     <Navigation className="w-5 h-5" /> Book It Now
-                  </button>
+                  </Button>
                 )}
-                <button
+                <Button
+                  variant="secondary"
                   onClick={() => {
                     const roomQuery =
                       tourPricingConfig?.hasAccommodation && formatRoomAllocationLabel(selectedRooms)
@@ -1476,10 +1479,10 @@ export function PackageDetailPage() {
                       )}&pax=${selectedPax}&date=${encodeURIComponent(selectedStartDate)}${roomQuery}`
                     );
                   }}
-                  className="w-full min-h-14 h-auto py-3 rounded-2xl flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center font-black uppercase text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] transition-all active:scale-[0.98] border-2 border-primary text-primary hover:bg-primary hover:text-primary-foreground"
+                  className="w-full min-h-14 h-auto py-3"
                 >
                   <MessageCircle className="w-5 h-5" /> Get Custom Quote
-                </button>
+                </Button>
               </div>
 
               <div className="mt-6 flex flex-wrap items-center gap-2 justify-center text-center text-[10px] font-bold text-muted-foreground uppercase tracking-wider sm:tracking-widest">

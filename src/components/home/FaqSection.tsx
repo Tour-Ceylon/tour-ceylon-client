@@ -6,6 +6,7 @@ import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { Reveal, fadeUpVariants } from "@/components/motion/Reveal";
 import { cn } from "@/components/ui/utils";
 import { useDirectionalFill } from "@/lib/ui/useDirectionalFill";
+import { Button } from "@/components/ui/button";
 
 /**
  * FAQ — sits after Reviews, before the Panorama section.
@@ -31,8 +32,6 @@ const CONTACT_ROUTE = "mailto:info@trt.lk";
 
 const FOCUS_RING_CREAM =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] focus-visible:ring-offset-[3px] focus-visible:ring-offset-[color:var(--cream)]";
-const FOCUS_RING_NAVY =
-  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] focus-visible:ring-offset-[3px] focus-visible:ring-offset-[color:var(--navy-dark)]";
 
 const CATEGORIES = ["All", "Booking", "Payments", "Before you go", "Support"] as const;
 type Category = (typeof CATEGORIES)[number];
@@ -231,7 +230,6 @@ function FaqRow({
 
 export function FaqSection() {
   const reduced = Boolean(useReducedMotion());
-  const chatFill = useDirectionalFill();
   const [activeCategory, setActiveCategory] = useState<Category>("All");
   const [openId, setOpenId] = useState<number>(FAQ_ITEMS[0].id);
 
@@ -310,16 +308,9 @@ export function FaqSection() {
                   <p className="m-0 mb-6 text-[15px] text-[color:var(--cream)]/75">
                     A real person replies.
                   </p>
-                  <a
-                    href={CONTACT_ROUTE}
-                    {...chatFill}
-                    className={cn(
-                      "btn-fill btn-fill--gold-on-dark inline-flex h-11 items-center justify-center rounded-full bg-[color:var(--gold)] px-6 text-sm font-bold text-[color:var(--navy-dark)]",
-                      FOCUS_RING_NAVY
-                    )}
-                  >
-                    Chat with us
-                  </a>
+                  <Button asChild variant="primary" surface="dark">
+                    <a href={CONTACT_ROUTE}>Chat with us</a>
+                  </Button>
                 </div>
               </Reveal>
             </div>

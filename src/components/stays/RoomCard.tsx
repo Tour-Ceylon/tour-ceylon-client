@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { BedDouble, Check, ChevronLeft, ChevronRight, Users, X } from "lucide-react";
 import { cn } from "@/components/ui/utils";
+import { Button } from "@/components/ui/button";
 import { formatCurrency, toTitleCase } from "@/lib/mappers/listings";
 import type { UiHotelRoomOption } from "@/lib/mappers/listings";
 import type { HotelDetailResponse } from "@/lib/api/types";
@@ -135,7 +136,7 @@ function RoomPhotoFrame({
 
   return (
     <div
-      className="group relative h-48 md:h-full md:min-h-[240px] overflow-hidden rounded-2xl bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="group relative h-48 md:h-full md:min-h-[240px] overflow-hidden rounded-[var(--radius-card)] bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       tabIndex={photos.length > 1 ? 0 : -1}
       role={photos.length > 1 ? "group" : undefined}
       aria-label={photos.length > 1 ? `${name} photos, use arrow keys` : undefined}
@@ -316,7 +317,7 @@ export function RoomCard({
       className={cn(
         /* 40/60, and the photo is the left grid item itself so it stretches to
            the row height instead of needing an aspect ratio of its own. */
-        "grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-5 rounded-2xl border bg-card p-4 transition-all md:min-h-[240px]",
+        "grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-5 rounded-[var(--radius-card)] border bg-card p-4 transition-all md:min-h-[240px]",
         isSoldOut
           ? "border-border opacity-75"
           : isSelected
@@ -483,18 +484,18 @@ export function RoomCard({
                 </div>
               )}
 
-              <button
+              <Button
                 type="button"
                 disabled={!canSelect}
                 aria-pressed={isSelected}
                 onClick={() => (isSelected ? selection.remove(option.id) : selection.select(option))}
+                withFill={canSelect && !isSelected}
                 className={cn(
-                  "w-full py-2.5 rounded-full font-bold text-sm transition-all",
+                  "w-full py-2.5 text-sm",
                   !canSelect
                     ? "bg-border text-muted-foreground/70 cursor-not-allowed"
-                    : isSelected
-                      ? "bg-[color:var(--forest-green)] text-primary-foreground hover:opacity-90"
-                      : "bg-primary text-primary-foreground hover:bg-secondary"
+                    : isSelected &&
+                      "bg-[color:var(--forest-green)] text-primary-foreground hover:opacity-90"
                 )}
               >
                 {isSoldOut ? (
@@ -508,7 +509,7 @@ export function RoomCard({
                 ) : (
                   "Select"
                 )}
-              </button>
+              </Button>
 
               {/* The way out. Clicking "Selected" deselects too, but a guest
                   should not have to guess that a button labelled "Selected" is

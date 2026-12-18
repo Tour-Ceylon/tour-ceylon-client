@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { searchListings } from "@/lib/api/services";
 import { useReadySignal } from "@/context/SplashContext";
 import {
@@ -157,12 +158,9 @@ export function StaysSection() {
             <p className="mb-6 text-white/60">
               No stays found at the moment.
             </p>
-            <Link
-              href={ALL_STAYS_HREF}
-              className="font-bold text-accent underline-offset-4 hover:underline"
-            >
-              Browse all stays
-            </Link>
+            <Button asChild variant="link" surface="dark">
+              <Link href={ALL_STAYS_HREF}>Browse all stays</Link>
+            </Button>
           </div>
         </div>
       </section>

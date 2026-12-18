@@ -17,6 +17,7 @@ import { useGSAP } from "@gsap/react";
 import { ensureGsapRegistered } from "@/lib/scroll/gsapSetup";
 import { cn } from "@/components/ui/utils";
 import { useDirectionalFill } from "@/lib/ui/useDirectionalFill";
+import { Button } from "@/components/ui/button";
 
 ensureGsapRegistered();
 
@@ -74,13 +75,12 @@ function PackagesHeader({ className }: { className?: string }) {
           Journeys, <span style={{ fontStyle: "italic" }}>ready to go.</span>
         </h2>
       </div>
-      <Link
-        href="/packages"
-        className="group inline-flex shrink-0 items-center gap-2 text-sm font-bold text-[color:var(--navy-dark)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] focus-visible:ring-offset-[3px] focus-visible:ring-offset-[color:var(--cream)]"
-      >
-        <span className="border-b-[1.5px] border-[color:var(--navy-dark)] pb-0.5">View all packages</span>
-        <ArrowRight className="h-4 w-4 transition-transform duration-300 ease-out group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
-      </Link>
+      <Button asChild variant="link" surface="light" className="group shrink-0 gap-2 normal-case tracking-normal">
+        <Link href="/packages">
+          View all packages
+          <ArrowRight className="h-4 w-4 transition-transform duration-300 ease-out group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
+        </Link>
+      </Button>
     </div>
   );
 }
@@ -195,10 +195,14 @@ function SeeAllTile() {
       className="group relative flex h-full w-full shrink-0 items-center justify-center overflow-hidden rounded-[24px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--gold)] focus-visible:ring-offset-[3px] focus-visible:ring-offset-[color:var(--cream)]"
       style={{ backgroundColor: "#0a1628" }}
     >
+      {/* A decorative label, not its own interactive element — the whole
+          tile above is already the <Link>, so this stays a styled <span>
+          rather than a nested <Button> (which would nest a <button> inside
+          an <a>). Coloured and filled exactly like the shared secondary/dark
+          pill for consistency. */}
       <span
         {...fill}
-        className="btn-fill btn-fill--outline-on-dark transition-colors inline-flex items-center gap-2 rounded-full border px-6 py-3 text-sm font-bold uppercase tracking-widest text-[color:var(--gold)]"
-        style={{ borderColor: "var(--gold)" }}
+        className="btn-fill btn-fill--secondary-dark transition-colors inline-flex items-center gap-2 rounded-[var(--radius-pill)] border-2 border-[color:var(--cream)] px-6 py-3 text-sm font-bold uppercase tracking-widest text-[color:var(--cream)]"
       >
         See all packages
         <ArrowRight className="h-4 w-4 transition-transform duration-300 ease-out group-hover:translate-x-1" aria-hidden="true" />
@@ -479,13 +483,9 @@ export function PackagesGridSection() {
           <p className="mb-4" style={{ color: "var(--navy-dark)" }}>
             Couldn&apos;t load packages right now.
           </p>
-          <button
-            onClick={() => window.location.reload()}
-            className="font-bold underline"
-            style={{ color: "var(--navy-dark)" }}
-          >
+          <Button variant="link" surface="light" onClick={() => window.location.reload()}>
             Try refreshing the page
-          </button>
+          </Button>
         </div>
       ) : packages.length === 0 ? (
         <div className="mx-auto max-w-[1440px] px-4 py-24 text-center sm:px-6 lg:px-8">

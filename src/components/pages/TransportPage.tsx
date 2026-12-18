@@ -26,6 +26,7 @@ import {
   useTransportLocationSuggestions,
 } from "@/components/transport/TransportLocationField";
 import { PageHero } from "@/components/PageHero";
+import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/utils";
 import { getTransportQuote } from "@/lib/api/services";
 import type { TransportLocationSuggestion, TransportVehicleEstimate } from "@/lib/api/types";
@@ -526,7 +527,7 @@ export function TransportPage() {
 
       {/* Search */}
       <section className="relative z-10 mx-auto mb-16 -mt-8 max-w-7xl px-4 sm:px-6" aria-labelledby="transfer-search-title">
-        <div className="rounded-3xl border border-border bg-card p-6 shadow-xl shadow-primary/5 md:p-8">
+        <div className="rounded-[var(--radius-card)] border border-border bg-card p-6 shadow-xl shadow-primary/5 md:p-8">
           <form onSubmit={handleFindVehicle} className="space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
               <h2 id="transfer-search-title" className="text-xl font-black tracking-tight text-foreground">
@@ -675,14 +676,10 @@ export function TransportPage() {
                 <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
                 Need a multi-stop itinerary? Add the details in the notes on the next step.
               </p>
-              <button
-                type="submit"
-                disabled={isQuoteLoading}
-                className="inline-flex h-12 touch-manipulation items-center justify-center gap-2 rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20 transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
-              >
+              <Button type="submit" disabled={isQuoteLoading}>
                 {isQuoteLoading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Search className="h-4 w-4" aria-hidden />}
                 {isQuoteLoading ? "Calculating Fares…" : "Find Vehicles"}
-              </button>
+              </Button>
             </div>
 
             <div aria-live="polite">
@@ -725,7 +722,7 @@ export function TransportPage() {
                     <li key={vehicle.slug}>
                       <article
                         className={cn(
-                          "grid overflow-hidden rounded-3xl border bg-card transition-shadow md:grid-cols-[13rem_minmax(0,1fr)_13rem]",
+                          "grid overflow-hidden rounded-[var(--radius-card)] border bg-card transition-shadow md:grid-cols-[13rem_minmax(0,1fr)_13rem]",
                           isSelected ? "border-primary shadow-lg ring-2 ring-accent" : "border-border hover:shadow-md"
                         )}
                       >
@@ -817,19 +814,15 @@ export function TransportPage() {
                             </details>
                           </div>
 
-                          <button
+                          <Button
                             type="button"
+                            variant={isSelected ? "default" : "secondary"}
                             aria-pressed={isSelected}
                             onClick={() => handleSelectVehicle(vehicle)}
-                            className={cn(
-                              "h-11 w-full touch-manipulation rounded-xl text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-                              isSelected
-                                ? "bg-primary text-primary-foreground"
-                                : "border border-primary bg-card text-primary hover:bg-primary hover:text-primary-foreground"
-                            )}
+                            className="w-full"
                           >
                             {isSelected ? "Selected" : "Select This Vehicle"}
-                          </button>
+                          </Button>
                         </div>
                       </article>
                     </li>
@@ -863,15 +856,15 @@ export function TransportPage() {
                     <p role="alert" className="mb-3 text-sm font-semibold text-destructive">{continueError}</p>
                   )}
                 </div>
-                <button
+                <Button
                   type="button"
                   onClick={handleContinue}
                   disabled={!selectedVehicle}
-                  className="group inline-flex h-12 w-full touch-manipulation items-center justify-center gap-2 rounded-xl bg-primary text-sm font-bold text-primary-foreground shadow-lg shadow-primary/20 transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="group w-full"
                 >
                   {selectedVehicle ? "Continue to Your Details" : "Select a Vehicle to Continue"}
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0" aria-hidden />
-                </button>
+                </Button>
                 <p className="text-center text-xs text-muted-foreground">No payment is taken today.</p>
               </TransportSummaryCard>
             </div>
@@ -892,7 +885,7 @@ export function TransportPage() {
               { icon: Clock, title: "Flight Tracking Included", body: "Share your flight number and your driver follows your landing in real time. No waiting charges." },
               { icon: Car, title: "Verified Local Drivers", body: "Vetted, licensed professionals with safe-driver certificates, in commercially insured cars." },
             ].map(({ icon: Icon, title, body }) => (
-              <li key={title} className="flex items-start gap-4 rounded-3xl border border-border bg-card p-6">
+              <li key={title} className="flex items-start gap-4 rounded-[var(--radius-card)] border border-border bg-card p-6">
                 <span className="shrink-0 rounded-2xl bg-primary p-3 text-accent">
                   <Icon className="h-5 w-5" aria-hidden />
                 </span>
@@ -910,7 +903,7 @@ export function TransportPage() {
 }
 
 const FIELD_CLASS =
-  "h-12 w-full rounded-xl border border-input bg-card px-4 text-sm font-medium text-foreground placeholder:text-muted-foreground/70 transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
+  "h-12 w-full rounded-[var(--radius-control)] border border-input bg-card px-4 text-sm font-medium text-foreground placeholder:text-muted-foreground/70 transition-colors focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40";
 
 function toLocalISODate(value: Date) {
   return format(value, "yyyy-MM-dd");

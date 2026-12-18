@@ -18,6 +18,7 @@ function formatCartDate(value: string | undefined, pattern: string): string {
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { PhoneInput } from "@/components/ui/PhoneInput";
+import { Button } from "@/components/ui/button";
 
 export function ContactDetailsPage() {
   const router = useRouter();
@@ -239,7 +240,7 @@ export function ContactDetailsPage() {
     };
 
     return (
-      <div className="bg-muted/50 rounded-2xl p-6 border border-border">
+      <div className="bg-muted/50 rounded-[var(--radius-card)] p-6 border border-border">
         <h3 className="font-black text-lg text-slate-900 mb-4 tracking-tight">Booking Summary</h3>
         <div className="space-y-4 text-sm font-medium text-slate-600">
           {cart.map((item) => (
@@ -285,7 +286,7 @@ export function ContactDetailsPage() {
             <p className="text-slate-500 font-medium mt-2">Please provide your details for the booking request.</p>
           </div>
 
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 md:p-8 space-y-6">
+          <div className="bg-white rounded-[var(--radius-card)] border border-slate-200/80 shadow-sm p-6 md:p-8 space-y-6">
             {isAuthLoaded && !isSignedIn && (
               <div className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 border border-blue-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2.5">
@@ -297,13 +298,15 @@ export function ContactDetailsPage() {
                     <p className="text-slate-600">Sign in to auto-fill your contact details and track your booking.</p>
                   </div>
                 </div>
-                <button
+                <Button
                   type="button"
+                  size="sm"
+                  variant="secondary"
                   onClick={() => openAuthModal({ mode: 'sign-in' })}
-                  className="px-4 py-2 bg-white hover:bg-slate-50 text-[#051f36] border border-slate-300 font-bold rounded-xl shadow-xs transition-colors shrink-0 text-center cursor-pointer"
+                  className="shrink-0"
                 >
                   Sign in
-                </button>
+                </Button>
               </div>
             )}
 
@@ -430,18 +433,20 @@ export function ContactDetailsPage() {
             <FormAlert message={submitError} />
             
             <div className="flex flex-col sm:flex-row gap-4 pt-4">
-               <button
+               <Button
+                  variant="secondary"
+                  size="lg"
                   onClick={() => router.back()}
-                  className="h-14 px-8 rounded-xl border border-slate-200 hover:bg-slate-50 flex items-center justify-center gap-2 font-black text-xs uppercase tracking-widest text-slate-600 transition-colors"
                 >
                   <ArrowLeft className="w-4 h-4" /> Back
-                </button>
-                <button
+                </Button>
+                <Button
+                  size="lg"
                   onClick={handleContinue}
-                  className="flex-1 h-14 bg-[#051f36] hover:bg-[#0a2e4c] rounded-xl flex items-center justify-center gap-2 font-black text-xs uppercase tracking-widest text-white shadow-xl shadow-[#051f36]/20 transition-colors group"
+                  className="flex-1 group"
                 >
                   Continue to Payment <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                </button>
+                </Button>
             </div>
           </div>
         </div>

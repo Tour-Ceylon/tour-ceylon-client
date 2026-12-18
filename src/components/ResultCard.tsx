@@ -215,10 +215,7 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
               )}
             </div>
 
-            <Button
-              onClick={handleAddToCart}
-              className="rounded-[10px] h-10 px-5 font-bold text-xs shadow-md transition-all active:scale-95 border-none bg-primary text-primary-foreground hover:-translate-y-[2px] hover:shadow-lg hover:shadow-primary/20 hover:bg-secondary"
-            >
+            <Button onClick={handleAddToCart} size="sm" className="text-xs">
               <span className="flex items-center gap-2"><Calendar className="w-4 h-4" /> SELECT DATES</span>
             </Button>
           </div>
@@ -303,10 +300,7 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
             )}
           </div>
 
-          <Button
-            onClick={handleAddToCart}
-            className="rounded-xl h-10 px-4 font-extrabold text-[11px] uppercase tracking-wider shadow-md transition-all active:scale-95 border-none bg-primary text-primary-foreground hover:bg-secondary shrink-0"
-          >
+          <Button onClick={handleAddToCart} size="sm" className="text-[11px] shrink-0">
             <span className="flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5" /> SELECT DATES
             </span>

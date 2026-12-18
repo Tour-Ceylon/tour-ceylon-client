@@ -9,6 +9,7 @@ import { ApiError } from "@/lib/api/client";
 import type { PayLinkSummary } from "@/lib/api/types";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { savePendingPayment, startOnsitePayment } from "@/lib/payments";
+import { Button } from "@/components/ui/button";
 
 /** The page behind the "Pay now" button in the email sent when the team confirms a stay. */
 
@@ -33,9 +34,9 @@ function Notice({ icon, title, body, action }: { icon: React.ReactNode; title: s
 }
 
 const ContactLink = () => (
-  <a href="mailto:info@trt.lk" className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground">
-    Contact Us (info@trt.lk)
-  </a>
+  <Button asChild size="lg" className="mt-8">
+    <a href="mailto:info@trt.lk">Contact Us (info@trt.lk)</a>
+  </Button>
 );
 
 export function PayLinkPage({ token }: { token: string }) {
@@ -127,9 +128,9 @@ export function PayLinkPage({ token }: { token: string }) {
         title="Your card is on a 48-hour hold"
         body={summary.message || `Booking ${summary.reference} already has a card hold in place. You will only be charged once it is confirmed.`}
         action={
-          <Link href="/" className="mt-8 inline-flex h-12 items-center rounded-xl bg-primary px-8 text-sm font-bold text-primary-foreground">
-            Back to Home
-          </Link>
+          <Button asChild size="lg" className="mt-8">
+            <Link href="/">Back to Home</Link>
+          </Button>
         }
       />
     );
@@ -142,9 +143,9 @@ export function PayLinkPage({ token }: { token: string }) {
         title="This stay is already paid"
         body={summary.message || `Thank you. Booking ${summary.reference} is paid and confirmed.`}
         action={
-          <Link href="/" className="mt-8 inline-flex h-12 items-center rounded-xl border border-border px-8 text-sm font-bold text-foreground">
-            Back to Home
-          </Link>
+          <Button asChild variant="secondary" size="lg" className="mt-8">
+            <Link href="/">Back to Home</Link>
+          </Button>
         }
       />
     );
@@ -181,7 +182,7 @@ export function PayLinkPage({ token }: { token: string }) {
 
       <section aria-label="Your stay" className="mt-8 space-y-4">
         {summary.lines.map((line, index) => (
-          <div key={`${line.title}-${index}`} className="rounded-2xl border border-border bg-card p-5">
+          <div key={`${line.title}-${index}`} className="rounded-[var(--radius-card)] border border-border bg-card p-5">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
                 <h2 className="flex items-center gap-2 font-black text-foreground">
@@ -212,7 +213,7 @@ export function PayLinkPage({ token }: { token: string }) {
         ))}
       </section>
 
-      <section aria-label="Price" className="mt-6 rounded-2xl bg-muted/60 p-5">
+      <section aria-label="Price" className="mt-6 rounded-[var(--radius-card)] bg-muted/60 p-5">
         <div className="flex justify-between text-sm text-muted-foreground">
           <span>Subtotal</span>
           <span>{money(summary.subtotal)}</span>
@@ -235,11 +236,12 @@ export function PayLinkPage({ token }: { token: string }) {
         )}
       </div>
 
-      <button
+      <Button
         type="button"
+        size="lg"
         onClick={handlePay}
         disabled={isPaying}
-        className="mt-6 inline-flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-primary px-8 text-sm font-bold uppercase tracking-widest text-primary-foreground shadow-lg shadow-primary/20 transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-70"
+        className="mt-6 w-full uppercase tracking-widest"
       >
         {isPaying ? (
           <>
@@ -248,7 +250,7 @@ export function PayLinkPage({ token }: { token: string }) {
         ) : (
           <>Pay {money(summary.amount)} securely</>
         )}
-      </button>
+      </Button>
 
       <p className="mt-4 flex items-center justify-center gap-2 text-center text-xs text-muted-foreground">
         <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden />

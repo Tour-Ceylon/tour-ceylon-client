@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { useReducedMotion } from "framer-motion";
 import { useScrollProgress } from "@/lib/scroll/useScrollProgress";
 import { useIsAtLeast } from "@/components/motion/useIsAtLeast";
-import { useDirectionalFill } from "@/lib/ui/useDirectionalFill";
+import { Button } from "@/components/ui/button";
 
 /**
  * PANORAMA — one very wide line-art illustration that pans sideways as the
@@ -102,11 +102,7 @@ const ctaHeadingStyle: CSSProperties = {
   color: CREAM,
 };
 
-const FOCUS_RING_CLASS =
-  "rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c9a961] focus-visible:ring-offset-[3px] focus-visible:ring-offset-[#0a1628]";
-
 function PanoramaCta() {
-  const fill = useDirectionalFill();
   return (
     <div>
       <p style={ctaEyebrowStyle}>AYUBOWAN &middot; MAY YOU LIVE LONG</p>
@@ -118,26 +114,16 @@ function PanoramaCta() {
         <span style={{ fontStyle: "italic", color: GOLD }}>starts here.</span>
       </h2>
       <div className="flex flex-wrap items-center" style={{ gap: 20, marginTop: 28 }}>
-        <a
-          href="#plan-my-trip"
-          {...fill}
-          className={`btn-fill btn-fill--gold-on-dark transition-colors inline-flex items-center justify-center rounded-full bg-[#c9a961] font-bold uppercase text-[#0a1628] ${FOCUS_RING_CLASS}`}
-          style={{
-            minHeight: 56,
-            padding: "0 32px",
-            letterSpacing: "0.08em",
-            fontSize: 14,
-          }}
-        >
-          Plan my trip
-        </a>
-        <a
-          href={CONTACT_ROUTE}
-          className={`inline-flex items-center ${FOCUS_RING_CLASS}`}
-          style={{ color: CREAM, fontSize: 16, minHeight: 44, borderBottom: `2px solid ${GOLD}` }}
-        >
-          or chat with us
-        </a>
+        <Button asChild variant="primary" surface="dark" className="uppercase tracking-[0.08em]">
+          <a href="#plan-my-trip" style={{ minHeight: 56, padding: "0 32px", fontSize: 14 }}>
+            Plan my trip
+          </a>
+        </Button>
+        <Button asChild variant="link" surface="dark" className="normal-case tracking-normal">
+          <a href={CONTACT_ROUTE} style={{ fontSize: 16, minHeight: 44 }}>
+            or chat with us
+          </a>
+        </Button>
       </div>
     </div>
   );

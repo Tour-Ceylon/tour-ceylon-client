@@ -144,6 +144,28 @@
   --sidebar-accent-foreground: oklch(0.205 0 0);
   --sidebar-border: oklch(0.922 0 0);
   --sidebar-ring: oklch(0.708 0 0);
+
+  /* ── Shared layout & motion tokens (PR 1 of the shared-style refactor) ───
+     Not yet consumed anywhere except Container/Section/Chip — see those
+     files. Existing components keep their own one-off values until a later
+     PR migrates them deliberately. */
+  --section-py: 4rem;
+  --container-max: 80rem;
+  --gutter: 1rem;
+  --ease-ui: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur-ui: 250ms;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --gutter: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --section-py: 6rem;
+  }
 }
 
 /* At lg+ the nav links become visible in the header's one row (see
@@ -372,6 +394,12 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  /* --radius-control matches the existing --radius-xl (12px) exactly, so it
+     reuses that step rather than redeclaring 12px. --radius-card (20px) and
+     --radius-pill are new steps the existing scale has no equivalent for. */
+  --radius-control: var(--radius-xl);
+  --radius-card: 20px;
+  --radius-pill: 9999px;
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -754,21 +782,23 @@
 }
 
 /* --- Card: Subtle border + glow on hover --- */
-.card-interactive {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  transition:
-    box-shadow 0.28s ease,
-    transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
-    border-color 0.22s ease;
-}
+@layer components {
+  .card-interactive {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    transition:
+      box-shadow 0.28s ease,
+      transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1),
+      border-color 0.22s ease;
+  }
 
-.card-interactive:hover,
-.card-interactive:focus-within {
-  box-shadow: 0 8px 40px rgba(10, 22, 40, 0.16), 0 1px 4px rgba(10, 22, 40, 0.06);
-  border-color: rgba(10, 22, 40, 0.18);
-  transform: translateY(-4px);
+  .card-interactive:hover,
+  .card-interactive:focus-within {
+    box-shadow: 0 8px 40px rgba(10, 22, 40, 0.16), 0 1px 4px rgba(10, 22, 40, 0.06);
+    border-color: rgba(10, 22, 40, 0.18);
+    transform: translateY(-4px);
+  }
 }
 
 /* --- Section spacing: 80px vertical breathing room --- */
@@ -1129,7 +1159,13 @@ html[data-trt-splash="show"] #trt-reveal.trt-revealing {
 }
 
 /* Colour recipes — pick the one matching the button's own look and the
-   background it sits on. */
+   background it sits on. The btn-fill--{gold,outline}-on-{dark,cream} set
+   below predates the role-based Button system (surface prop) and is kept
+   only for the handful of one-off, non-<Button> raw buttons that still
+   reference them directly (icon-only controls, bespoke home-section CTAs
+   left outside this PR's scope). Every <Button> reads one of the
+   --{primary,secondary,destructive}-{light,dark} recipes instead, via
+   FILL_RECIPE in ui/button.tsx. */
 .btn-fill--gold-on-dark {
   --fill: var(--cream);
   --fill-text: var(--navy-dark);
@@ -1146,12 +1182,35 @@ html[data-trt-splash="show"] #trt-reveal.trt-revealing {
   --fill: var(--navy-dark);
   --fill-text: var(--cream);
 }
-/* The shared <Button>'s "default" variant (ui/button.tsx): a solid navy
-   pill on the site's cream pages — neither "gold" nor "outline" by class
-   name, but the same brand highlight on hover reads best here too. */
-.btn-fill--primary-on-cream {
-  --fill: var(--gold);
+
+/* The role-based Button system (src/components/ui/button.tsx). Primary's
+   idle look (gold fill, navy text) never changes with `surface` — only
+   which colour the hover/focus fill sweeps TO does, because that fill has
+   to read against the opposite kind of background in each case. Secondary
+   is the mirror: its IDLE look already flips with `surface` (handled by
+   button.tsx's own compound variants, not here), and the hover fill here
+   again targets whichever colour reads against that idle outline. */
+.btn-fill--primary-light {
+  --fill: var(--navy-dark);
+  --fill-text: var(--gold);
+}
+.btn-fill--primary-dark {
+  --fill: var(--cream);
   --fill-text: var(--navy-dark);
+}
+.btn-fill--secondary-light {
+  --fill: var(--navy-dark);
+  --fill-text: #ffffff;
+}
+.btn-fill--secondary-dark {
+  --fill: var(--cream);
+  --fill-text: var(--navy-dark);
+}
+/* Same on both surfaces — a red outline reads fine on light or dark, so the
+   hover fill target (red, white text) never needs to change. */
+.btn-fill--destructive {
+  --fill: var(--destructive);
+  --fill-text: #ffffff;
 }
 
 /* ── FAQ answer expand/collapse (src/components/home/FaqSection.tsx) ───────

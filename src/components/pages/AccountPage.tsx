@@ -109,9 +109,10 @@ export function AccountPage() {
         {/* Clerk already owns name / email / password / connected accounts —
             open its UserProfile modal instead of rebuilding that surface. */}
         <Button
-          variant="outline"
+          variant="secondary"
+          surface="dark"
           onClick={() => openUserProfile()}
-          className="relative shrink-0 self-start sm:self-auto bg-transparent border-[color:var(--gold)]/50 text-[color:var(--cream)] hover:bg-[color:var(--gold)]/15 hover:text-[color:var(--cream)] hover:border-[color:var(--gold)]"
+          className="relative shrink-0 self-start sm:self-auto"
         >
           <Settings className="size-4" />
           Manage account

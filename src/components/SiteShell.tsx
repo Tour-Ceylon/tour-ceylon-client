@@ -11,11 +11,10 @@ import { NetworkStatusBanners } from "@/components/states";
 import { Instagram, Facebook, Linkedin } from "lucide-react";
 import { SiTripadvisor } from "react-icons/si";
 import { ENTRANCE_VIEWPORT, fadeRise } from "@/components/motion/easings";
-import { useDirectionalFill } from "@/lib/ui/useDirectionalFill";
+import { Button } from "@/components/ui/button";
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
   const reduced = Boolean(useHydratedReducedMotion());
-  const joinFill = useDirectionalFill();
 
   return (
     <div className="min-h-screen bg-background">
@@ -156,13 +155,16 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
                 Have a custom itinerary in mind? Reach our Sri Lanka travel specialists directly.
               </p>
               <div className="space-y-3">
-                <a
-                  href="mailto:info@trt.lk?subject=Custom%20Sri%20Lanka%20Trip%20Inquiry"
-                  {...joinFill}
-                  className="btn-fill btn-fill--gold-on-dark inline-flex h-12 items-center justify-center px-6 bg-accent text-accent-foreground rounded-xl font-black text-[10px] uppercase tracking-widest transition-all hover:shadow-lg hover:shadow-primary/20 active:scale-95"
+                <Button
+                  asChild
+                  variant="primary"
+                  surface="dark"
+                  className="h-12 px-6 text-[10px] tracking-widest"
                 >
-                  EMAIL INFO@TRT.LK
-                </a>
+                  <a href="mailto:info@trt.lk?subject=Custom%20Sri%20Lanka%20Trip%20Inquiry">
+                    EMAIL INFO@TRT.LK
+                  </a>
+                </Button>
                 <p className="text-[9px] text-primary-foreground/70 font-bold uppercase tracking-widest opacity-60">
                   Tailored routes &amp; private chauffeur guides.
                 </p>

@@ -688,7 +688,7 @@ export function PackagesPage() {
                     <Button
                       variant="outline"
                       size="sm"
-                      className="rounded-xl border-2 font-black text-[10px] uppercase tracking-widest px-3 h-9 gap-1.5"
+                      className="font-black text-[10px] uppercase tracking-widest px-3 h-9 gap-1.5"
                     >
                       <SlidersHorizontal className="w-3.5 h-3.5" />
                       Filters
@@ -739,7 +739,7 @@ export function PackagesPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    className="rounded-xl border-2 font-black text-[10px] uppercase tracking-widest px-3.5 h-9 gap-2"
+                    className="font-black text-[10px] uppercase tracking-widest px-3.5 h-9 gap-2"
                   >
                     <ArrowUpDown className="w-3.5 h-3.5" />
                     Sort: {sortBy.replace("-", " ")}
@@ -867,7 +867,7 @@ export function PackagesPage() {
                     ? "Clear filters or try a broader search — a region or a single city works better than a full itinerary."
                     : "We couldn't find any tour packages matching your filters. Try widening your price range or clearing filters."}
                 </p>
-                <Button onClick={handleClearAll} variant="outline" className="rounded-xl font-bold text-xs uppercase tracking-widest">
+                <Button onClick={handleClearAll} variant="outline" className="font-bold text-xs uppercase tracking-widest">
                   Clear Filters
                 </Button>
               </div>
@@ -891,7 +891,7 @@ export function PackagesPage() {
                         {category.packages.map((pkg: any) => (
                           <div
                             key={pkg.id}
-                            className="card-interactive group cursor-pointer flex flex-col h-full overflow-hidden border border-border shadow-sm hover:shadow-xl transition-all rounded-3xl bg-card hover:border-primary/40"
+                            className="card-interactive group cursor-pointer flex flex-col h-full overflow-hidden border border-border shadow-sm hover:shadow-xl transition-all bg-card hover:border-primary/40"
                             onClick={() => router.push(`/packages/${pkg.id}`)}
                           >
                             {/* Card Image */}
@@ -955,10 +955,7 @@ export function PackagesPage() {
                                   )}
                                 </div>
 
-                                <Button
-                                  variant="ghost"
-                                  className="group-hover:bg-primary group-hover:text-primary-foreground rounded-xl h-9 px-3 transition-colors"
-                                >
+                                <Button size="sm" className="px-3">
                                   <span className="text-[10px] font-black uppercase tracking-widest">View Details</span>
                                   <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
                                 </Button>
@@ -973,7 +970,7 @@ export function PackagesPage() {
                         {category.packages.map((pkg: any) => (
                           <div
                             key={pkg.id}
-                            className="card-interactive group cursor-pointer flex flex-col sm:flex-row overflow-hidden border border-border shadow-sm hover:shadow-xl transition-all rounded-3xl bg-card hover:border-primary/40"
+                            className="card-interactive group cursor-pointer flex flex-col sm:flex-row overflow-hidden border border-border shadow-sm hover:shadow-xl transition-all bg-card hover:border-primary/40"
                             onClick={() => router.push(`/packages/${pkg.id}`)}
                           >
                             {/* Left Image */}
@@ -1057,9 +1054,7 @@ export function PackagesPage() {
                                   )}
                                 </div>
 
-                                <Button
-                                  className="rounded-xl h-10 px-5 font-bold text-xs shadow-md transition-all border-none bg-primary text-primary-foreground hover:bg-primary/90"
-                                >
+                                <Button size="sm">
                                   <span className="uppercase tracking-widest font-black text-[10px]">View Details</span>
                                   <ArrowRight className="w-3.5 h-3.5 ml-2" />
                                 </Button>

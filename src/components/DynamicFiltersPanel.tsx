@@ -80,11 +80,11 @@ export function DynamicFiltersPanel({
             {resultsCount !== undefined ? `${resultsCount} Results` : "Refine Search"}
           </p>
         </div>
-        <Button 
-          variant="ghost" 
-          size="sm" 
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={onClearAll}
-          className="text-primary hover:text-primary hover:bg-primary/5 font-black text-[9px] uppercase tracking-widest h-7 px-2"
+          className="text-primary font-black text-[9px] uppercase tracking-widest h-7 px-2"
         >
           <FilterX className="w-3 h-3 mr-1.5" />
           Clear
