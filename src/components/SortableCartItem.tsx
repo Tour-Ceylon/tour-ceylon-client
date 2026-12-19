@@ -78,9 +78,9 @@ export function SortableCartItem({ item, index, onRemove, onDateChange }: Sortab
         <div className="flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <span className="text-primary bg-secondary px-2 py-0.5 rounded-full" style={{ fontSize: "0.6875rem" }}>
+              <Chip tone="info" pill>
                 Day {index + 1} · {item.type.charAt(0).toUpperCase() + item.type.slice(1)}
-              </span>
+              </Chip>
               <h3 className="mt-1" style={{ fontSize: "0.9375rem" }}>{item.title}</h3>
               <p className="text-muted-foreground" style={{ fontSize: "0.8125rem" }}>{item.location}</p>
             </div>

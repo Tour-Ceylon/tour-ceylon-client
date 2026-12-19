@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
-  Heart, User, LogOut,
+  Heart, User, LogOut, Briefcase,
   Home, Navigation, Star, Car, X, Menu, Package, Luggage
 } from "lucide-react";
 import { useUser, UserButton, useClerk } from '@clerk/nextjs';
@@ -13,6 +13,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { useTrip } from "@/context/TripContext";
 import { cn } from "@/components/ui/utils";
 import { Button } from "@/components/ui/button";
 
@@ -58,6 +59,16 @@ function HeaderContent() {
   const router = useRouter();
   const activeTab = searchParams.get("tab");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  /* `isHydrated` flips true only after TripContext's own mount effect has
+     restored the cart from localStorage (see TripContext.tsx) — reading
+     cart.length before that would render "0" on the server and the
+     client's first pass, then jump once localStorage loads, which is a
+     hydration mismatch. Gating on isHydrated keeps server and first-paint
+     client output identical; the badge appears a tick later, post-mount. */
+  const { cart, isHydrated } = useTrip();
+  const cartCount = isHydrated ? cart.length : 0;
+  const cartBadgeLabel = cartCount > 9 ? "9+" : String(cartCount);
 
   /* Only the home page gets the transparent-over-hero treatment; every other
      page is solid navy from the very first paint (no flash, no transition to
@@ -233,6 +244,25 @@ function HeaderContent() {
 
         {/* Saved / notifications / auth — right */}
         <div className="flex items-center gap-1 shrink-0">
+          {/* Trip cart — the shared TripContext cart, served by /cart. */}
+          <Link
+            href="/cart"
+            id="cart-link"
+            className="nav-util-btn relative hidden sm:flex items-center gap-1.5 no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--navy-dark)]"
+            aria-label={`Trip cart, ${cartCount} item${cartCount === 1 ? "" : "s"}`}
+          >
+            <Briefcase className="w-4 h-4" />
+            <span className="hidden lg:inline">Trip</span>
+            {cartCount > 0 && (
+              <span
+                className="nav-badge"
+                style={{ background: "var(--gold)", color: "var(--navy-dark)" }}
+              >
+                {cartBadgeLabel}
+              </span>
+            )}
+          </Link>
+
           {/* Saved — the signed-in user's wishlist, served by /saved.
               No badge: the count would have to come from the wishlist API on
               every page, and it is a different dataset from the local
@@ -351,6 +381,25 @@ function HeaderContent() {
                 </Link>
               );
             })}
+
+            {/* Mobile Trip cart */}
+            <Link
+              href="/cart"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-3 px-4 py-3 rounded-lg no-underline text-muted-foreground hover:bg-primary/8 hover:text-primary transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--gold)]"
+              aria-label={`Trip cart, ${cartCount} item${cartCount === 1 ? "" : "s"}`}
+            >
+              <Briefcase className="w-5 h-5" />
+              <span className="font-medium">Trip</span>
+              {cartCount > 0 && (
+                <span
+                  className="ml-auto w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold"
+                  style={{ background: "var(--gold)", color: "var(--navy-dark)" }}
+                >
+                  {cartBadgeLabel}
+                </span>
+              )}
+            </Link>
 
             {/* Mobile Saved */}
             <Link
