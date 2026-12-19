@@ -3,13 +3,20 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { useRouter } from "next/navigation";
-import { TripItem } from "@/context/TripContext";
+import { TripItem, isTravelDatePlaceholder } from "@/context/TripContext";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { cartItemDisplayTotal } from "@/lib/pricing/bookingTotals";
 import { PolicyChips } from "@/components/PolicyChips";
-import { Trash2, Edit, CalendarDays, GripVertical } from "lucide-react";
+import { Trash2, Edit, CalendarDays, GripVertical, AlertCircle } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/Chip";
+import { Calendar as CalendarPicker } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 
 interface SortableCartItemProps {
   item: TripItem;
@@ -18,7 +25,7 @@ interface SortableCartItemProps {
   onDateChange?: (id: string, date: Date) => void;
 }
 
-export function SortableCartItem({ item, index, onRemove }: SortableCartItemProps) {
+export function SortableCartItem({ item, index, onRemove, onDateChange }: SortableCartItemProps) {
   const router = useRouter();
   const [confirmRemove, setConfirmRemove] = useState(false);
 
@@ -45,6 +52,7 @@ export function SortableCartItem({ item, index, onRemove }: SortableCartItemProp
   };
 
   const targetListingId = item.listingId || item.id;
+  const needsDate = isTravelDatePlaceholder(item);
 
   return (
     <div 
@@ -94,10 +102,36 @@ export function SortableCartItem({ item, index, onRemove }: SortableCartItemProp
               <Edit className="w-3.5 h-3.5" /> Edit
             </button>
             
-            <div className="flex items-center gap-1.5 font-bold text-slate-800" style={{ fontSize: "0.75rem" }}>
-              <CalendarDays className="w-3.5 h-3.5 text-primary shrink-0" />
-              <span>{item.travelDate || "Dates Selected"}</span>
-            </div>
+            {needsDate ? (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button type="button" className="hover:opacity-80 transition-opacity">
+                    <Chip tone="gold" pill icon={AlertCircle}>
+                      Choose your dates
+                    </Chip>
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="start"
+                  className="w-auto overflow-hidden rounded-[2rem] border-none p-0 shadow-2xl"
+                >
+                  <CalendarPicker
+                    mode="single"
+                    selected={undefined}
+                    onSelect={(date) => {
+                      if (date) onDateChange?.(item.id, date);
+                    }}
+                    disabled={{ before: new Date() }}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
+            ) : (
+              <div className="flex items-center gap-1.5 font-bold text-slate-800" style={{ fontSize: "0.75rem" }}>
+                <CalendarDays className="w-3.5 h-3.5 text-primary shrink-0" />
+                <span>{item.travelDate}</span>
+              </div>
+            )}
 
             <button
               onClick={() => setConfirmRemove(true)}
