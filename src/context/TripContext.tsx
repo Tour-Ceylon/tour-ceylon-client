@@ -39,6 +39,41 @@ export interface TripItem {
   paymentPolicy?: string;
 }
 
+/**
+ * Was `item.travelDate` actually chosen by the traveller, or is it just
+ * addToCart's own fallback (`item.travelDate || todayStr`, below) having
+ * quietly filled in today's date because no caller passed one?
+ *
+ * A HEURISTIC ON THE STORED VALUE, not a stored flag — deliberately, so nothing
+ * about the existing add-to-cart call sites (DetailPage, PackageDetailPage,
+ * SafariDetailTemplate, StayDetailTemplate) has to change for this to work.
+ * It reads the exact shapes those flows (and updateCartItemDate, below)
+ * already produce:
+ *
+ *   - a stay's own flow stores "YYYY-MM-DD to YYYY-MM-DD" once the guest has
+ *     picked real check-in/check-out dates (see StayDetailTemplate) — never
+ *     mistaken for the bare fallback string.
+ *   - updateCartItemDate (the cart's own date picker, see TripCartPage/
+ *     SortableCartItem) stores a FULL ISO timestamp (date.toISOString()),
+ *     which always contains "T" — also never the bare fallback string.
+ *   - anything else that is EXACTLY today's bare YYYY-MM-DD is addToCart's
+ *     fallback having fired, i.e. nobody chose a date.
+ *
+ * KNOWN LIMITATION: a traveller who goes through a flow this heuristic does
+ * not special-case (e.g. SafariDetailTemplate's own date field, if it ever
+ * stores a bare YYYY-MM-DD) and deliberately picks literally today will also
+ * read as "unconfirmed" here. There is no stored signal that distinguishes
+ * that from the fallback without touching that flow, which this intentionally
+ * does not do.
+ */
+export function isTravelDatePlaceholder(item: TripItem): boolean {
+  const date = item.travelDate;
+  if (!date) return true;
+  if (date.includes(" to ")) return false;
+  if (date.includes("T")) return false;
+  return date === todayDateStr();
+}
+
 export interface BookingConfirmationItem {
   bookingId: string;
   listingId: string;
@@ -90,6 +125,12 @@ const TripContext = createContext<TripState | null>(null);
 
 function toMinor(value: number) {
   return Math.round(value * 100);
+}
+
+/** UTC calendar date, shared so addToCart's fallback and isTravelDatePlaceholder's
+ *  check can never drift onto different "today"s (e.g. local vs UTC near midnight). */
+function todayDateStr(): string {
+  return new Date().toISOString().slice(0, 10);
 }
 
 function defaultTripDates(): { start: string; end: string } {
@@ -199,7 +240,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
   };
 
   const addToCart = (item: TripItem) => {
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = todayDateStr();
     const normalized: TripItem = {
       ...item,
       listingId: item.listingId || item.id,

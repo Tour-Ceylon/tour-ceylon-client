@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { useTrip } from "@/context/TripContext";
+import { useTrip, isTravelDatePlaceholder } from "@/context/TripContext";
 import { EmptyState } from "@/components/states";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal, cartItemNights } from "@/lib/pricing/bookingTotals";
@@ -50,8 +50,10 @@ export function TripCartPage() {
     }
   };
 
+  const itemsNeedingDates = cart.filter(isTravelDatePlaceholder).length;
+
   const handleContinueToCheckout = () => {
-    if (!isLoaded) return;
+    if (!isLoaded || itemsNeedingDates > 0) return;
     if (!isSignedIn) {
       setPendingCheckout(true);
       openAuthModal({ mode: 'sign-in' });
@@ -243,11 +245,18 @@ export function TripCartPage() {
 
               <Button
                 size="lg"
+                variant="primary"
                 onClick={handleContinueToCheckout}
+                disabled={itemsNeedingDates > 0}
                 className="w-full uppercase tracking-widest"
               >
                 Proceed to Checkout <ArrowRight className="w-5 h-5" />
               </Button>
+              {itemsNeedingDates > 0 && (
+                <p className="text-center text-amber-700" style={{ fontSize: "0.75rem" }}>
+                  Choose dates for {itemsNeedingDates} item{itemsNeedingDates !== 1 ? "s" : ""} above before checking out.
+                </p>
+              )}
             </div>
           </div>
         </div>
