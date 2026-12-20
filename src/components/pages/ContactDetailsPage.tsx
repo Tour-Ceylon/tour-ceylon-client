@@ -34,8 +34,11 @@ export function ContactDetailsPage() {
   const nationalityManuallyEditedRef = useRef(false);
 
   const initialTravelers = useMemo(() => {
-    const cartPassengers = cart.reduce((max, item) => Math.max(max, (item as any).passengers || 0), 0);
-    if (cartPassengers > 0) return cartPassengers;
+    const cartCount = cart.reduce(
+      (max, item) => Math.max(max, Number(item.travelCount || 0), Number((item as any).passengers || 0)),
+      0
+    );
+    if (cartCount > 0) return cartCount;
     let roomCapacity = 0;
     cart.forEach((item: any) => {
       if (Array.isArray(item.selectedRooms)) {
@@ -105,11 +108,12 @@ export function ContactDetailsPage() {
   }, [isUserLoaded, user]);
 
   useEffect(() => {
-    if (initialTravelers > 1) {
-      setForm((prev) => ({
-        ...prev,
-        numberOfTravelers: prev.numberOfTravelers === 1 || prev.numberOfTravelers === 2 ? initialTravelers : prev.numberOfTravelers
-      }));
+    if (initialTravelers > 0) {
+      setForm((prev) =>
+        prev.numberOfTravelers === initialTravelers
+          ? prev
+          : { ...prev, numberOfTravelers: initialTravelers }
+      );
     }
   }, [initialTravelers]);
 
@@ -213,25 +217,32 @@ export function ContactDetailsPage() {
   const renderBookingSummary = () => {
     // Base Cart Summary Logic (for generic or mixed cart)
     const renderCartItemDetails = (item: any, type: string) => {
+      const itemGuests = Number(item.travelCount || item.passengers || 0) || travelers || 1;
       switch (type) {
         case "package":
         case "tour":
           return (
-            <div className="text-xs text-slate-500 mt-1">
-              Package • {travelers || 1} Travelers
+            <div className="text-xs text-slate-500 mt-1 space-y-0.5">
+              <div>
+                Package • {itemGuests} {itemGuests === 1 ? "Traveler" : "Travelers"}
+                {item.travelDate ? ` • ${formatCartDate(item.travelDate, "MMM d, yyyy")}` : ""}
+              </div>
+              {item.variantName && (
+                <div className="text-[11px] text-slate-400">{item.variantName}</div>
+              )}
             </div>
           );
         case "stay":
           return (
             <div className="text-xs text-slate-500 mt-1">
-              Stay • {travelers || 1} Guests • Check-in: {item.travelDate ? formatCartDate(item.travelDate, "MMM d") : "TBD"}
+              Stay • {itemGuests} {itemGuests === 1 ? "Guest" : "Guests"} • Check-in: {item.travelDate ? formatCartDate(item.travelDate, "MMM d") : "TBD"}
             </div>
           );
         case "safari":
         case "experience":
           return (
             <div className="text-xs text-slate-500 mt-1">
-              {type === "safari" ? "Safari" : "Experience"} • {travelers || 1} Guests • Date: {item.travelDate ? formatCartDate(item.travelDate, "MMM d, h:mm a") : "TBD"}
+              {type === "safari" ? "Safari" : "Experience"} • {itemGuests} {itemGuests === 1 ? "Guest" : "Guests"} • Date: {item.travelDate ? formatCartDate(item.travelDate, "MMM d, h:mm a") : "TBD"}
             </div>
           );
         default:

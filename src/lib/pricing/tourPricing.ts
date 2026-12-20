@@ -60,6 +60,7 @@ export interface TourPriceBreakdown {
   subtotal: number;
   taxes: number;
   grandTotal: number;
+  perPersonBeforeTax: number;
   perPersonWithTax: number;
 }
 
@@ -270,6 +271,7 @@ export function calculateTourPackagePrice(
     subtotal,
     taxes,
     grandTotal,
+    perPersonBeforeTax: roundMoney(subtotal / pax),
     perPersonWithTax,
   };
 }
