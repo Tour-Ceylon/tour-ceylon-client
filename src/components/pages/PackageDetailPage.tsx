@@ -1388,8 +1388,16 @@ export function PackageDetailPage() {
                     <div className="space-y-2 pt-1 text-xs">
                       <div className="flex justify-between gap-2 text-muted-foreground">
                         <span>
-                          Package ({selectedPax} {selectedPax > 1 ? "guests" : "guest"}
-                          {activeHotelTier ? ` · ${activeHotelTier.stars}★` : ""})
+                          Per person{activeHotelTier ? ` (${activeHotelTier.stars}★)` : ""}
+                        </span>
+                        <span className="font-bold text-foreground shrink-0">
+                          {formatCurrency(tourPriceBreakdown.perPersonBeforeTax, tourPricingConfig.currency as CurrencyCode)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2 text-muted-foreground">
+                        <span>
+                          {selectedPax} {selectedPax > 1 ? "travelers" : "traveler"} ×{" "}
+                          {formatCurrency(tourPriceBreakdown.perPersonBeforeTax, tourPricingConfig.currency as CurrencyCode)}
                         </span>
                         <span className="font-bold text-foreground shrink-0">
                           {formatCurrency(tourPriceBreakdown.subtotal, tourPricingConfig.currency as CurrencyCode)}

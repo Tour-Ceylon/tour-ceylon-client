@@ -249,7 +249,11 @@ export function TripProvider({ children }: { children: ReactNode }) {
       travelCount: item.travelCount ?? travelers,
     };
 
-    setCart((prev) => (prev.find((i) => i.id === normalized.id) ? prev : [...prev, normalized]));
+    setCart((prev) =>
+      prev.some((i) => i.id === normalized.id)
+        ? prev.map((i) => (i.id === normalized.id ? normalized : i))
+        : [...prev, normalized]
+    );
   };
 
   const removeFromCart = (id: string) => {
