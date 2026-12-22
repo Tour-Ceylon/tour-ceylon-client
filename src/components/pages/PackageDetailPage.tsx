@@ -42,6 +42,7 @@ import {
   Tag
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/Chip";
 import { ApiError } from "@/lib/api/client";
 import {
   getClientPackageById,
@@ -600,14 +601,14 @@ export function PackageDetailPage() {
                               <div className="space-y-6 mb-8">
                                 {day.blocks.map((block, bi) => (
                                   <div key={bi} className="flex gap-4 items-start">
-                                    <div className="w-10 h-10 rounded-2xl bg-secondary flex items-center justify-center shrink-0">
+                                    <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center shrink-0">
                                       <BlockIcon type={block.type} />
                                     </div>
                                     <div className="flex-1 min-w-0">
                                       <div className="flex flex-wrap items-center gap-2 mb-1 min-w-0">
                                         <h4 className="font-bold text-foreground min-w-0 break-words">{cleanBlockTitle(block.title)}</h4>
                                         {block.badges?.map(b => (
-                                          <span key={b} className="px-2 py-0.5 bg-primary/10 text-primary text-[10px] font-bold rounded-full uppercase tracking-wider">{b}</span>
+                                          <Chip key={b} tone="info" pill className="text-[10px] font-bold uppercase tracking-wider">{b}</Chip>
                                         ))}
                                       </div>
                                       {block.description && (
@@ -629,7 +630,7 @@ export function PackageDetailPage() {
                             {/* Overnight Stay */}
                             {(day.overnight || (day.accommodation && (day.accommodation.hotelName || day.accommodation.note))) && (
                               <div className="mt-8">
-                                <div className="flex items-start sm:items-center gap-4 bg-muted/20 border border-border/50 rounded-2xl p-5">
+                                <div className="flex items-start sm:items-center gap-4 bg-muted/20 border border-border/50 rounded-[var(--radius-card)] p-5">
                                   <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-1 sm:mt-0">
                                     <BedDouble className="w-5 h-5 text-primary" />
                                   </div>
@@ -637,10 +638,10 @@ export function PackageDetailPage() {
                                     <div className="flex flex-wrap items-center gap-2 mb-1">
                                       <p className="text-[10px] font-black text-primary uppercase tracking-widest">Overnight Stay</p>
                                       {activeHotelTier && (
-                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary">
+                                        <Chip tone="info" pill className="text-[10px] font-bold">
                                           <Star className="w-2.5 h-2.5 fill-accent text-accent" />
                                           {activeHotelTier.stars}★ Hotel
-                                        </span>
+                                        </Chip>
                                       )}
                                     </div>
                                     <p className="font-bold text-foreground text-lg mb-1.5 break-words">
@@ -666,7 +667,7 @@ export function PackageDetailPage() {
                             {day.media && day.media.length > 0 && (
                               <div className="mt-8 grid grid-cols-2 sm:grid-cols-3 gap-4">
                                 {day.media.map((m, i) => (
-                                  <div key={i} className="aspect-[4/3] rounded-2xl overflow-hidden bg-muted relative shadow-sm">
+                                  <div key={i} className="aspect-[4/3] rounded-[var(--radius-card)] overflow-hidden bg-muted relative shadow-sm">
                                     <ImageWithFallback
                                       src={m.url}
                                       alt={m.altText || `Day ${day.day} highlight`}
@@ -703,10 +704,9 @@ export function PackageDetailPage() {
                         <div className="px-6 pb-6 pt-2 text-foreground/80 leading-relaxed">
                           <p>{day.description}</p>
                           {day.overnight && (
-                            <div className="mt-4 inline-flex items-center gap-2 text-xs font-bold text-primary bg-primary/10 border border-primary/20 px-3.5 py-1.5 rounded-full">
-                              <BedDouble className="w-3.5 h-3.5" />
-                              <span>Overnight Stay: {day.overnight}</span>
-                            </div>
+                            <Chip tone="info" pill icon={BedDouble} className="mt-4 text-xs font-bold">
+                              Overnight Stay: {day.overnight}
+                            </Chip>
                           )}
                         </div>
                       </Accordion.Content>
@@ -723,7 +723,7 @@ export function PackageDetailPage() {
               <h2 className="text-2xl font-bold text-foreground mb-6">Where You'll Stay</h2>
               <div className="grid sm:grid-cols-2 gap-4">
                 {packageHotels.map((hotel, i) => (
-                  <div key={i} className="flex gap-4 p-5 rounded-2xl border border-border bg-muted/40 hover:border-primary/30 transition-colors">
+                  <div key={i} className="flex gap-4 p-5 rounded-[var(--radius-card)] border border-border bg-muted/40 hover:border-primary/30 transition-colors">
                     <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
                        <BedDouble className="w-5 h-5 text-primary" />
                     </div>
@@ -764,7 +764,7 @@ export function PackageDetailPage() {
               <div id="transport" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border mb-12">
                 <h2 className="text-2xl font-bold text-foreground mb-6">Transport Included</h2>
                 <div className="grid sm:grid-cols-2 gap-4">
-                   <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
+                   <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
                        <Car className="w-5 h-5 text-primary" />
                      </div>
@@ -773,7 +773,7 @@ export function PackageDetailPage() {
                        <div className="text-xs text-muted-foreground font-medium leading-relaxed">Air-conditioned comfort throughout the entire journey.</div>
                      </div>
                    </div>
-                   <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
+                   <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
                        <Users className="w-5 h-5 text-primary" />
                      </div>
@@ -783,7 +783,7 @@ export function PackageDetailPage() {
                      </div>
                    </div>
                    {pkg.quickFacts?.airportTransferIncluded && (
-                     <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
+                     <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
                        <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
                          <Plane className="w-5 h-5 text-primary" />
                        </div>
@@ -793,7 +793,7 @@ export function PackageDetailPage() {
                        </div>
                      </div>
                    )}
-                   <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-2xl border border-border/60">
+                   <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
                        <ShieldCheck className="w-5 h-5 text-primary" />
                      </div>
@@ -903,7 +903,7 @@ export function PackageDetailPage() {
                         ? Math.max(1, Math.min(5, Math.round(rawRating)))
                         : 5;
                       return (
-                        <div key={review.id} className="p-6 rounded-2xl border border-border bg-muted/40 relative overflow-hidden group hover:border-primary/20 transition-all">
+                        <div key={review.id} className="p-6 rounded-[var(--radius-card)] border border-border bg-muted/40 relative overflow-hidden group hover:border-primary/20 transition-all">
                           <div className="flex items-center gap-1 mb-3">
                             {[...Array(5)].map((_, j) => (
                               <Star
@@ -938,7 +938,7 @@ export function PackageDetailPage() {
                 { q: "Are hotels and meals included?", a: "Accommodation is included as per the itinerary. Check the What's Included section for meal plan details, or request meal upgrades via a custom quote." },
                 { q: "How does booking work?", a: "Pick your dates and travellers, then pay online at checkout. Your confirmation arrives by email." }
               ].map((faq, i) => (
-                <Accordion.Item key={i} value={`faq-${i}`} className="bg-card rounded-2xl border border-border overflow-hidden shadow-sm">
+                <Accordion.Item key={i} value={`faq-${i}`} className="bg-card rounded-[var(--radius-card)] border border-border overflow-hidden shadow-sm">
                   <Accordion.Trigger className="w-full flex items-center justify-between gap-2 p-5 text-left font-bold text-foreground hover:text-primary transition-colors group focus:outline-none">
                     <span className="min-w-0 break-words">{faq.q}</span>
                     <ChevronDown className="w-5 h-5 text-muted-foreground/70 group-data-[state=open]:rotate-180 transition-transform shrink-0" />
@@ -1346,7 +1346,7 @@ export function PackageDetailPage() {
                           className={`min-h-[38px] text-[11px] font-semibold px-3 py-2 rounded-lg border flex items-center justify-between gap-2 transition-all duration-300 ease-out ${
                             tourPriceBreakdown.roomsValid
                               ? "bg-[var(--forest-green)]/10 border-[var(--forest-green)]/25 text-[color:var(--forest-green)]"
-                              : "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300"
+                              : "bg-[var(--gold-deep)]/10 border-[var(--gold-deep)]/30 text-[color:var(--gold-deep-text)]"
                           }`}
                         >
                           <span className="flex items-center min-w-0">
@@ -1461,7 +1461,7 @@ export function PackageDetailPage() {
                       }
                       router.push("/booking/contact?type=package");
                     }}
-                    className="w-full min-h-14 h-auto py-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] shadow-xl shadow-primary/20"
+                    className="w-full min-h-14 h-auto py-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em]"
                   >
                     <Navigation className="w-5 h-5" /> Book It Now
                   </Button>

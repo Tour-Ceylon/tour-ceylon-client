@@ -254,9 +254,9 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
           onClick={handleSave}
           className={cn(
             "absolute top-3 right-3 md:top-4 md:right-4 p-2.5 md:p-3 rounded-full transition-all duration-500 backdrop-blur-lg shadow-2xl",
-            isSaved 
-                ? "bg-primary text-primary-foreground scale-110" 
-                : "bg-card/60 text-foreground/80 hover:bg-card hover:text-primary hover:scale-110"
+            isSaved
+                ? "bg-primary text-primary-foreground scale-110"
+                : "bg-card/60 text-foreground/80 hover:bg-card hover:text-primary"
           )}
         >
           <Heart className={cn("w-4 h-4 md:w-5 md:h-5 transition-transform", isSaved && "fill-current")} fill={isSaved ? "currentColor" : "none"} />

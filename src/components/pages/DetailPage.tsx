@@ -11,6 +11,7 @@ import { PolicyChips } from "@/components/PolicyChips";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import MiniMap from "@/components/maps/mini-map";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/Chip";
 import {
   ArrowLeft,
   Check,
@@ -353,7 +354,7 @@ export function DetailPage() {
                       `/sign-in?redirectTo=${encodeURIComponent(window.location.pathname + window.location.search)}`
                     )
                   }
-                  className="h-14 px-10 uppercase tracking-widest shadow-xl shadow-primary/20"
+                  className="h-14 px-10 uppercase tracking-widest"
                 >
                   Sign in again
                 </Button>
@@ -367,7 +368,7 @@ export function DetailPage() {
               actions={
                 <Button
                   onClick={() => router.push("/browse")}
-                  className="h-14 px-10 uppercase tracking-widest shadow-xl shadow-primary/20"
+                  className="h-14 px-10 uppercase tracking-widest"
                 >
                   Back to Browse
                 </Button>
@@ -469,7 +470,7 @@ export function DetailPage() {
               </div>
 
               {normalizedListing.recommendation && (
-                <div className="mt-10 rounded-2xl border border-primary/10 bg-primary/[0.02] p-8 md:p-10 relative overflow-hidden group">
+                <div className="mt-10 rounded-[var(--radius-card)] border border-primary/10 bg-primary/[0.02] p-8 md:p-10 relative overflow-hidden group">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-primary/5 rounded-full -mr-16 -mt-16 blur-3xl group-hover:bg-primary/10 transition-colors" />
                   <div className="relative">
                     <p className="flex flex-wrap items-center gap-3 text-primary font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[11px] mb-4 min-w-0 break-words">
@@ -624,7 +625,7 @@ export function DetailPage() {
                             type="button"
                             onClick={() => setSelectedVariantId(option.id)}
                             className={cn(
-                                "w-full border-2 rounded-2xl p-6 text-left transition-all group overflow-hidden relative",
+                                "w-full border-2 rounded-[var(--radius-card)] p-6 text-left transition-all group overflow-hidden relative",
                                 isSelected
                                   ? "border-primary bg-primary/[0.02] shadow-xl shadow-primary/5"
                                   : "border-border/60 hover:border-primary/40 hover:bg-background"
@@ -637,9 +638,9 @@ export function DetailPage() {
                                 <div className="flex flex-wrap items-center gap-3 mb-2">
                                   <p className="text-xl font-black text-foreground tracking-tight min-w-0 break-words">{option.name}</p>
                                   {option.isRecommended && (
-                                      <span className="bg-primary/10 text-primary font-black uppercase tracking-widest text-[9px] px-2 py-0.5 rounded-full">
+                                      <Chip tone="info" pill className="font-black uppercase tracking-widest text-[9px]">
                                         Best Choice
-                                      </span>
+                                      </Chip>
                                   )}
                                 </div>
                                 <div className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground font-bold uppercase text-[10px] tracking-widest opacity-60 min-w-0 [&>*]:min-w-0 [&>*]:max-w-full [&>*]:break-words">
@@ -660,12 +661,9 @@ export function DetailPage() {
                                 {Array.isArray(option.inclusions) && option.inclusions.length > 0 && (
                                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                                     {(option.inclusions ?? []).map((inc: string) => (
-                                      <span
-                                        key={`inc-${inc}`}
-                                        className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/5 text-primary border border-primary/15"
-                                      >
+                                      <Chip key={`inc-${inc}`} tone="info" pill className="text-[10px] font-semibold">
                                         {inc}
-                                      </span>
+                                      </Chip>
                                     ))}
                                   </div>
                                 )}
@@ -727,7 +725,7 @@ export function DetailPage() {
 
                   <div className="grid sm:grid-cols-2 gap-4 text-sm">
                     {operatingDays.length > 0 && (
-                      <div className="rounded-2xl border border-border/60 p-4">
+                      <div className="rounded-[var(--radius-card)] border border-border/60 p-4">
                         <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
                           Operating Days
                         </p>
@@ -735,7 +733,7 @@ export function DetailPage() {
                       </div>
                     )}
                     {departureTimes.length > 0 && (
-                      <div className="rounded-2xl border border-border/60 p-4">
+                      <div className="rounded-[var(--radius-card)] border border-border/60 p-4">
                         <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
                           Departure Times
                         </p>
@@ -743,7 +741,7 @@ export function DetailPage() {
                       </div>
                     )}
                     {(safety.minWeightKg || safety.maxWeightKg) && (
-                      <div className="rounded-2xl border border-border/60 p-4">
+                      <div className="rounded-[var(--radius-card)] border border-border/60 p-4">
                         <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
                           Weight Limits
                         </p>
@@ -755,7 +753,7 @@ export function DetailPage() {
                       </div>
                     )}
                     {(extra.bookingCutoffHours > 0 || typeof extra.instantConfirmation === "boolean") && (
-                      <div className="rounded-2xl border border-border/60 p-4">
+                      <div className="rounded-[var(--radius-card)] border border-border/60 p-4">
                         <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
                           Booking Rules
                         </p>
@@ -770,19 +768,19 @@ export function DetailPage() {
                   {(safety.swimmingRequired || safety.weatherDependent || safety.safetyGearIncluded) && (
                     <div className="flex flex-wrap gap-2">
                       {safety.safetyGearIncluded && (
-                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-primary/5 text-primary border border-primary/15">
+                        <Chip tone="info" pill className="text-xs font-semibold">
                           Safety gear &amp; instructor included
-                        </span>
+                        </Chip>
                       )}
                       {safety.swimmingRequired && (
-                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-muted text-foreground border border-border">
+                        <Chip tone="neutral" pill className="text-xs font-semibold">
                           Swimming ability required
-                        </span>
+                        </Chip>
                       )}
                       {safety.weatherDependent && (
-                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-muted text-foreground border border-border">
+                        <Chip tone="neutral" pill className="text-xs font-semibold">
                           Weather-dependent (free reschedule/refund)
-                        </span>
+                        </Chip>
                       )}
                     </div>
                   )}
@@ -792,12 +790,9 @@ export function DetailPage() {
                       <p className="text-xs font-bold text-foreground mb-2">Not suitable for:</p>
                       <div className="flex flex-wrap gap-2">
                         {notSuitableFor.map((item) => (
-                          <span
-                            key={item}
-                            className="px-3 py-1 rounded-full text-xs font-medium bg-muted/70 text-muted-foreground border border-border/60"
-                          >
+                          <Chip key={item} tone="neutral" pill className="text-xs font-medium">
                             {item}
-                          </span>
+                          </Chip>
                         ))}
                       </div>
                     </div>
@@ -808,12 +803,12 @@ export function DetailPage() {
                       <h3 className="text-base font-bold text-foreground">What to Expect</h3>
                       <div className="space-y-2.5">
                         {itinerary.map((stop, idx) => (
-                          <div key={stop.id || idx} className="rounded-2xl border border-border/60 p-4">
+                          <div key={stop.id || idx} className="rounded-[var(--radius-card)] border border-border/60 p-4">
                             <div className="flex flex-wrap items-center gap-2">
                               {stop.time && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary">
+                                <Chip tone="info" pill className="text-[10px] font-bold">
                                   {stop.time}
-                                </span>
+                                </Chip>
                               )}
                               <p className="text-sm font-bold text-foreground">
                                 {stop.title || `Step ${idx + 1}`}
@@ -871,7 +866,7 @@ export function DetailPage() {
                       <p className="text-foreground font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[11px] mb-8 break-words">Guest Stories</p>
                       <div className="space-y-4">
                         {reviews.slice(0, 3).map((review) => (
-                          <div key={review.id} className="border border-border/40 rounded-2xl p-5 bg-background/50 group hover:bg-card hover:border-primary/20 transition-all">
+                          <div key={review.id} className="border border-border/40 rounded-[var(--radius-card)] p-5 bg-background/50 group hover:bg-card hover:border-primary/20 transition-all">
                             <p className="text-sm font-medium leading-relaxed italic text-foreground/80 break-words">"{review.quote}"</p>
                             <div className="flex items-center gap-2 mt-4 text-muted-foreground min-w-0">
                                 <div className="h-[1px] w-4 shrink-0 bg-border" />
@@ -920,7 +915,7 @@ export function DetailPage() {
                             }}
                             withFill={!inCart}
                             className={cn(
-                                "w-full min-h-14 h-auto py-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] shadow-xl shadow-primary/20",
+                                "w-full min-h-14 h-auto py-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em]",
                                 inCart &&
                                     "bg-[var(--forest-green)]/10 text-[color:var(--forest-green)] border border-[var(--forest-green)]/30 hover:bg-[var(--forest-green)]/15"
                             )}

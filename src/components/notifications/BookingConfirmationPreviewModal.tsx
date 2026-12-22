@@ -8,6 +8,7 @@ import { getNotificationConfirmationPreview } from "@/lib/api/services";
 import type { ClientNotification, BookingConfirmationPreview } from "@/lib/api/types";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/Chip";
 
 interface BookingConfirmationPreviewModalProps {
   notification: ClientNotification | null;
@@ -58,7 +59,7 @@ export function BookingConfirmationPreviewModal({
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-border">
           <div className="flex items-center gap-3">
-            <CheckCircle className="w-6 h-6 text-green-600" />
+            <CheckCircle className="w-6 h-6 text-[color:var(--forest-green)]" />
             <div>
               <h2 className="text-xl font-bold text-foreground">Booking Confirmation</h2>
               {preview && (
@@ -84,7 +85,7 @@ export function BookingConfirmationPreviewModal({
             </div>
           ) : error ? (
             <div className="p-8 text-center">
-              <p className="text-red-600 mb-4">{error}</p>
+              <p className="text-destructive mb-4">{error}</p>
               <Button variant="secondary" size="sm" onClick={onClose}>
                 Close
               </Button>
@@ -93,11 +94,11 @@ export function BookingConfirmationPreviewModal({
             <div className="p-6 pb-8 space-y-6">
               {/* Status Badge & Booking Date */}
               <div className="text-center space-y-3">
-                <span className="inline-block px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm font-medium">
+                <Chip tone="success" pill className="text-sm font-medium px-3 py-1">
                   {preview.status === "confirmed" ? "Confirmed" : preview.status}
-                </span>
+                </Chip>
                 {preview.confirmedAt && (
-                  <div className="bg-blue-50 rounded-lg p-3 border border-blue-200">
+                  <div className="bg-primary/5 rounded-[var(--radius-card)] p-3 border border-primary/15">
                     <p className="text-sm text-muted-foreground">Booking Date</p>
                     <p className="font-semibold text-foreground">
                       {format(new Date(preview.confirmedAt), "EEEE, MMMM do, yyyy 'at' h:mm a")}
@@ -107,7 +108,7 @@ export function BookingConfirmationPreviewModal({
               </div>
 
               {/* Customer Information */}
-              <div className="bg-muted/50 rounded-lg p-4">
+              <div className="bg-muted/50 rounded-[var(--radius-card)] p-4">
                 <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
                   <Users className="w-4 h-4" />
                   Traveler Details
@@ -140,13 +141,13 @@ export function BookingConfirmationPreviewModal({
                 </h3>
                 <div className="space-y-3">
                   {preview.items.map((item, index) => (
-                    <div key={index} className="border border-border rounded-lg p-4">
+                    <div key={index} className="border border-border rounded-[var(--radius-card)] p-4">
                       <div className="flex justify-between items-start mb-2">
                         <div className="flex-1">
                           <h4 className="font-medium text-foreground">{item.title}</h4>
-                          <span className="inline-block px-2 py-1 bg-primary/10 text-primary text-xs rounded mt-1">
+                          <Chip tone="info" className="text-xs mt-1">
                             {item.type}
-                          </span>
+                          </Chip>
                         </div>
                         <div className="text-right">
                           <p className="font-semibold text-foreground">
@@ -154,7 +155,7 @@ export function BookingConfirmationPreviewModal({
                           </p>
                         </div>
                       </div>
-                      <div className="mt-3 bg-muted/30 rounded-lg p-2 border border-border">
+                      <div className="mt-3 bg-muted/30 rounded-[var(--radius-card)] p-2 border border-border">
                         <div className="flex justify-between items-center">
                           <div>
                             <p className="text-xs text-muted-foreground">Travel Date</p>
@@ -174,7 +175,7 @@ export function BookingConfirmationPreviewModal({
               </div>
 
               {/* Price Summary */}
-              <div className="bg-muted/50 rounded-lg p-4">
+              <div className="bg-muted/50 rounded-[var(--radius-card)] p-4">
                 <h3 className="font-semibold text-foreground mb-3 flex items-center gap-2">
                   <CreditCard className="w-4 h-4" />
                   Price Summary
@@ -195,7 +196,7 @@ export function BookingConfirmationPreviewModal({
               {preview.specialRequests && (
                 <div>
                   <h3 className="font-semibold text-foreground mb-2">Special Requests</h3>
-                  <p className="text-sm text-muted-foreground bg-muted/50 rounded-lg p-3">
+                  <p className="text-sm text-muted-foreground bg-muted/50 rounded-[var(--radius-card)] p-3">
                     {preview.specialRequests}
                   </p>
                 </div>
@@ -207,7 +208,7 @@ export function BookingConfirmationPreviewModal({
                 <ul className="space-y-2">
                   {preview.nextSteps.map((step, index) => (
                     <li key={index} className="flex items-start gap-2 text-sm">
-                      <CheckCircle className="w-4 h-4 text-green-600 mt-0.5 flex-shrink-0" />
+                      <CheckCircle className="w-4 h-4 text-[color:var(--forest-green)] mt-0.5 flex-shrink-0" />
                       <span className="text-muted-foreground">{step}</span>
                     </li>
                   ))}
@@ -230,7 +231,7 @@ export function BookingConfirmationPreviewModal({
               )}
 
               {/* Support Information */}
-              <div className="bg-primary/5 rounded-lg p-4 border border-primary/20">
+              <div className="bg-primary/5 rounded-[var(--radius-card)] p-4 border border-primary/20">
                 <h3 className="font-semibold text-foreground mb-2">Need Help?</h3>
                 <div className="flex flex-col sm:flex-row gap-2 text-sm">
                   <a

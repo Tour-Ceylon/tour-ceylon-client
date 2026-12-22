@@ -22,11 +22,11 @@ import { Button } from "@/components/ui/button";
 
 const PLAYFAIR_FONT = "var(--font-display)";
 
-const EYEBROW_GOLD = "#7a5f22";
-/** Deep gold for small text over cream (the italic word in the heading, the
- *  row numbers) — a touch darker than the brand --gold so it still clears
- *  AA contrast at this size, same reasoning as globals.css's --gold-deep. */
-const DEEP_GOLD = "#8a6d2b";
+const EYEBROW_GOLD = "var(--gold-deep-text)";
+/** Deep gold for large text over cream (the italic word in the heading, the
+ *  row numbers) — see globals.css for the contrast reasoning behind this
+ *  token vs. the brand --gold. */
+const DEEP_GOLD = "var(--gold-deep)";
 
 const CONTACT_ROUTE = "mailto:info@trt.lk";
 
@@ -125,12 +125,12 @@ function CategoryChip({
         "inline-flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-5 text-sm font-bold",
         FOCUS_RING_CREAM,
         active
-          ? "bg-[color:var(--navy-dark)] text-[color:var(--cream)]"
+          ? "bg-[var(--gold)] text-[var(--navy-dark)]"
           : "border border-[rgba(10,22,40,0.25)] text-[color:var(--navy-dark)]"
       )}
     >
       {active && (
-        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[color:var(--gold)]" />
+        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-[color:var(--navy-dark)]" />
       )}
       {label}
     </button>
@@ -159,7 +159,7 @@ function FaqRow({
     <div className="group border-t border-[rgba(10,22,40,0.14)] py-7">
       <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
         <span
-          className="text-[#8a6d2b] group-hover:text-[color:var(--navy-dark)] lg:w-14 lg:shrink-0"
+          className="text-[color:var(--gold-deep)] group-hover:text-[color:var(--navy-dark)] lg:w-14 lg:shrink-0"
           style={{ fontFamily: PLAYFAIR_FONT, fontSize: 18 }}
         >
           {number}
@@ -291,7 +291,7 @@ export function FaqSection() {
                 </p>
 
                 <div
-                  className="relative mt-8 overflow-hidden rounded-[24px] p-7"
+                  className="relative mt-8 overflow-hidden rounded-[var(--radius-card)] p-7"
                   style={{ backgroundColor: "var(--navy-dark)" }}
                 >
                   <span

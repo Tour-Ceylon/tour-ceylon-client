@@ -7,6 +7,7 @@ import { useTrip } from "@/context/TripContext";
 import { CheckCircle, Headphones, FileQuestion, Loader2 } from "lucide-react";
 import { EmptyState, SuccessState } from "@/components/states";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/Chip";
 import { formatCurrency } from "@/lib/mappers/listings";
 import { ApiError } from "@/lib/api/client";
 import { getInquiryByReference, getTransportBookingByReference } from "@/lib/api/services";
@@ -261,18 +262,9 @@ export function ConfirmationPage() {
               {view.statusLabel}
             </span>
             {view.paymentStatus && (
-              <span
-                className="inline-block px-3 py-1 rounded-full text-xs font-semibold"
-                style={
-                  isPaid
-                    ? { background: "rgba(16, 185, 129, 0.14)", color: "#047857" }
-                    : isHeld
-                      ? { background: "rgba(14, 165, 233, 0.14)", color: "#0369a1" }
-                      : { background: "rgba(100, 116, 139, 0.12)", color: "#475569" }
-                }
-              >
+              <Chip tone={isPaid ? "success" : isHeld ? "info" : "neutral"} pill className="text-xs font-semibold">
                 {paymentStatusLabel(view.paymentStatus)}
-              </span>
+              </Chip>
             )}
             {view.paymentMethod && (
               <span className="text-xs text-muted-foreground">

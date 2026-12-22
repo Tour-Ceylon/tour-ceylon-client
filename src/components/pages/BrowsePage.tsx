@@ -368,7 +368,7 @@ export function BrowsePage() {
                         <ChevronDown className="w-3.5 h-3.5 opacity-50" />
                       </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="rounded-2xl p-2 shadow-2xl border-none min-w-[200px]">
+                    <DropdownMenuContent align="end" className="rounded-[var(--radius-card)] p-2 shadow-2xl border-none min-w-[200px]">
                       <DropdownMenuItem onClick={() => setSortBy("recommended")} className="rounded-xl font-bold text-xs p-3">Recommended</DropdownMenuItem>
                       <DropdownMenuItem onClick={() => setSortBy("price-low")} className="rounded-xl font-bold text-xs p-3">Price: Low to High</DropdownMenuItem>
                       <DropdownMenuItem onClick={() => setSortBy("price-high")} className="rounded-xl font-bold text-xs p-3">Price: High to Low</DropdownMenuItem>
@@ -422,7 +422,7 @@ export function BrowsePage() {
                         Sort
                     </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="rounded-[2rem] p-3 shadow-2xl border-none min-w-[240px] mt-2">
+                <DropdownMenuContent align="end" className="rounded-[var(--radius-card)] p-3 shadow-2xl border-none min-w-[240px] mt-2">
                     <DropdownMenuItem onClick={() => setSortBy("recommended")} className="rounded-xl font-bold text-sm p-4">Recommended</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setSortBy("price-low")} className="rounded-xl font-bold text-sm p-4">Price: Low to High</DropdownMenuItem>
                     <DropdownMenuItem onClick={() => setSortBy("price-high")} className="rounded-xl font-bold text-sm p-4">Price: High to Low</DropdownMenuItem>
@@ -450,7 +450,7 @@ export function BrowsePage() {
                 actions={
                   <Button
                     onClick={() => window.location.reload()}
-                    className="h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
+                    className="h-14 px-10 font-black uppercase tracking-widest"
                   >
                     Try again
                   </Button>
@@ -482,7 +482,7 @@ export function BrowsePage() {
                 actions={
                   <Button
                     onClick={handleClearAll}
-                    className="h-14 px-10 font-black uppercase tracking-widest shadow-xl shadow-primary/20"
+                    className="h-14 px-10 font-black uppercase tracking-widest"
                   >
                     Clear all filters
                   </Button>

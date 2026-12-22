@@ -3,6 +3,7 @@
 import { Puzzle, BedDouble } from "lucide-react";
 import type { ListingAddOnResponse } from "@/lib/api/types";
 import { formatCurrency } from "@/lib/mappers/listings";
+import { Chip } from "@/components/ui/Chip";
 
 interface ListingAddOnsSectionProps {
   generalAddOns: ListingAddOnResponse[];
@@ -29,12 +30,9 @@ function AddOnCard({
       <div className="flex items-start justify-between gap-3 min-w-0">
         <div className="min-w-0">
           {label && (
-            <span
-              className="inline-flex rounded-full bg-muted px-2.5 py-1 text-muted-foreground"
-              style={{ fontSize: "0.6875rem", fontWeight: 500 }}
-            >
+            <Chip tone="neutral" pill className="text-[0.6875rem] font-medium">
               {label}
-            </span>
+            </Chip>
           )}
           <p className={label ? "mt-2 break-words" : "break-words"} style={{ fontSize: "0.9375rem", fontWeight: 500 }}>
             {addOn.name}

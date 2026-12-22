@@ -13,6 +13,7 @@ import { ArrowRight, Briefcase } from "lucide-react";
 import { useAuth } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/Chip";
 import {
   DndContext,
   closestCenter,
@@ -79,7 +80,7 @@ export function TripCartPage() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 md:py-10">
       <Stepper current={0} />
 
-      <h1 className="mt-8 mb-2 text-3xl font-black tracking-tight" style={{ color: "#1A1A1A" }}>Trip Planner & Itinerary</h1>
+      <h1 className="mt-8 mb-2 text-3xl font-black tracking-tight text-foreground">Trip Planner & Itinerary</h1>
       <p className="text-muted-foreground mb-8 font-bold uppercase text-[10px] tracking-widest opacity-60">
         {!isHydrated ? "Loading your planned trip..." : `${cart.length} item${cart.length !== 1 ? "s" : ""} in your planned trip`}
       </p>
@@ -87,10 +88,10 @@ export function TripCartPage() {
       {!isHydrated ? (
         <div className="grid lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2 space-y-4">
-            <div className="h-32 bg-slate-100 animate-pulse rounded-2xl w-full border border-slate-200/60" />
-            <div className="h-32 bg-slate-100 animate-pulse rounded-2xl w-full border border-slate-200/60" />
+            <div className="h-32 bg-slate-100 animate-pulse rounded-[var(--radius-card)] w-full border border-slate-200/60" />
+            <div className="h-32 bg-slate-100 animate-pulse rounded-[var(--radius-card)] w-full border border-slate-200/60" />
           </div>
-          <div className="h-64 bg-slate-100 animate-pulse rounded-2xl w-full border border-slate-200/60" />
+          <div className="h-64 bg-slate-100 animate-pulse rounded-[var(--radius-card)] w-full border border-slate-200/60" />
         </div>
       ) : cart.length === 0 ? (
         <EmptyState
@@ -140,9 +141,9 @@ export function TripCartPage() {
             <div className="sticky top-24 bg-white rounded-[var(--radius-card)] border border-border/60 p-8 space-y-6 shadow-sm">
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-black tracking-tight">Booking Summary</h3>
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-primary/10 text-primary">
+                <Chip tone="info" pill className="text-[11px] font-bold px-2.5 py-0.5">
                   {cart.length} {cart.length === 1 ? "Item" : "Items"}
-                </span>
+                </Chip>
               </div>
 
               {/* Itemized Room & Reservation Details List */}
@@ -170,7 +171,7 @@ export function TripCartPage() {
                         )}
                         <button
                           onClick={() => removeFromCart(item.id)}
-                          className="text-[10px] text-rose-500 hover:underline mt-0.5 inline-block"
+                          className="text-[10px] text-destructive hover:underline mt-0.5 inline-block"
                         >
                           Remove
                         </button>
@@ -226,17 +227,13 @@ export function TripCartPage() {
                     return (
                       <div key={item.id} className="flex items-center justify-between gap-2 border-b border-border/40 pb-2 last:border-0" style={{ fontSize: "0.75rem" }}>
                         <span className="text-muted-foreground font-bold truncate max-w-[110px]">{item.title}</span>
-                        <span
+                        <Chip
                           title={rawPolicy}
-                          className={cn(
-                            "px-2.5 py-1 rounded-lg font-bold text-[10px] uppercase tracking-wider truncate max-w-[160px] text-right border",
-                            isFree
-                              ? "text-emerald-700 bg-emerald-50 border-emerald-200/60"
-                              : "text-amber-700 bg-amber-50 border-amber-200/60"
-                          )}
+                          tone={isFree ? "success" : "neutral"}
+                          className="font-bold text-[10px] uppercase tracking-wider truncate max-w-[160px] text-right"
                         >
                           {summarized}
-                        </span>
+                        </Chip>
                       </div>
                     );
                   })}
@@ -253,7 +250,7 @@ export function TripCartPage() {
                 Proceed to Checkout <ArrowRight className="w-5 h-5" />
               </Button>
               {itemsNeedingDates > 0 && (
-                <p className="text-center text-amber-700" style={{ fontSize: "0.75rem" }}>
+                <p className="text-center text-[color:var(--gold-deep-text)]" style={{ fontSize: "0.75rem" }}>
                   Choose dates for {itemsNeedingDates} item{itemsNeedingDates !== 1 ? "s" : ""} above before checking out.
                 </p>
               )}

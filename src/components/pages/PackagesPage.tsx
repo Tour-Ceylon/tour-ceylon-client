@@ -23,7 +23,7 @@ import {
   X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Chip } from "@/components/ui/Chip";
 import { Slider } from "@/components/ui/slider";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
@@ -661,9 +661,9 @@ export function PackagesPage() {
               </p>
               {hasActiveFilters && (
                 <div className="flex items-center gap-2">
-                  <Badge variant="secondary" className="bg-primary/10 text-primary font-bold text-[10px] px-2 py-0.5 rounded-lg border-none">
+                  <Chip tone="info" className="font-bold text-[10px] px-2 py-0.5">
                     Filtered
-                  </Badge>
+                  </Chip>
                   {/* Only when the chips row below is absent — it carries its
                       own Clear all, and the two call the same handler, so
                       showing both put two identical links side by side. */}
@@ -746,7 +746,7 @@ export function PackagesPage() {
                     <ChevronDown className="w-3.5 h-3.5 opacity-50" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="rounded-2xl p-2 shadow-2xl border-none min-w-[200px]">
+                <DropdownMenuContent align="end" className="rounded-[var(--radius-card)] p-2 shadow-2xl border-none min-w-[200px]">
                   <DropdownMenuItem
                     onClick={() => setSortBy("recommended")}
                     className="rounded-xl font-bold text-xs p-3 cursor-pointer"
@@ -848,14 +848,14 @@ export function PackagesPage() {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                       {[1, 2, 3].map((j) => (
-                        <Skeleton key={j} className="h-80 w-full rounded-3xl" />
+                        <Skeleton key={j} className="h-80 w-full rounded-[var(--radius-card)]" />
                       ))}
                     </div>
                   </div>
                 ))}
               </div>
             ) : processedCategories.length === 0 ? (
-              <div className="rounded-[2.5rem] border-2 border-dashed border-border/60 py-20 px-6 flex flex-col items-center justify-center text-center">
+              <div className="rounded-[var(--radius-card)] border-2 border-dashed border-border/60 py-20 px-6 flex flex-col items-center justify-center text-center">
                 <Globe className="w-12 h-12 text-muted-foreground/30 mb-4" />
                 <h3 className="text-xl font-black text-foreground mb-2">
                   {criteria.location.trim()
@@ -880,9 +880,9 @@ export function PackagesPage() {
                       <h2 className="text-2xl md:text-3xl font-black text-foreground tracking-tight">
                         {category.name}
                       </h2>
-                      <Badge className="bg-primary/10 text-primary border-none font-black text-[10px] uppercase tracking-widest px-2.5 py-1 rounded-lg">
+                      <Chip tone="info" className="font-black text-[10px] uppercase tracking-widest px-2.5 py-1">
                         {category.packages.length} {category.packages.length === 1 ? "Package" : "Packages"}
-                      </Badge>
+                      </Chip>
                     </div>
 
                     {/* Category Packages: Grid or List */}

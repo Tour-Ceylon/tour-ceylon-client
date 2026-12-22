@@ -9,6 +9,7 @@ import { CancellationPolicyCard } from "@/components/CancellationPolicyCard";
 import { GroupSizeCard } from "@/components/GroupSizeCard";
 import { PolicyChips } from "@/components/PolicyChips";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/Chip";
 import { cn } from "@/components/ui/utils";
 import {
   formatCurrency,
@@ -468,7 +469,7 @@ export function StayDetailTemplate({
               document.getElementById("rooms")?.scrollIntoView({ behavior: "smooth" });
             }}
             size="lg"
-            className="w-max max-w-full shrink-0 shadow-lg shadow-primary/20"
+            className="w-max max-w-full shrink-0"
           >
             Select Room
           </Button>
@@ -494,9 +495,9 @@ export function StayDetailTemplate({
                     <h3 className="text-sm font-bold uppercase tracking-wider text-foreground mb-4">Property Highlights</h3>
                     <div className="flex flex-wrap gap-2">
                       {highlights.map((item) => (
-                        <span key={item} className="px-3 py-1.5 max-w-full break-words bg-primary/5 text-primary text-xs font-bold uppercase tracking-wider rounded-lg border border-border/60">
+                        <Chip key={item} tone="info" className="max-w-full break-words text-xs font-bold uppercase tracking-wider">
                           {item}
-                        </span>
+                        </Chip>
                       ))}
                     </div>
                   </div>
@@ -730,10 +731,10 @@ export function StayDetailTemplate({
                             {stay.title}
                           </h3>
                           {typeof stay.rating === "number" && (
-                            <div className="flex items-center gap-1 bg-primary text-primary-foreground px-1.5 py-0.5 rounded text-xs font-bold shrink-0">
+                            <Chip tone="gold" className="text-xs font-bold shrink-0">
                               {stay.rating.toFixed(1)}
-                              <Star className="w-2.5 h-2.5 fill-primary-foreground" />
-                            </div>
+                              <Star className="w-2.5 h-2.5 fill-accent text-accent" />
+                            </Chip>
                           )}
                         </div>
                         {stay.location && (
