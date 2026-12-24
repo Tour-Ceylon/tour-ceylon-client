@@ -4,16 +4,25 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { FieldError, FormAlert, INVALID_FIELD } from "@/components/states";
+import { CONTACT_LIMITS, suggestEmail, validateContact } from "@/lib/forms/contactValidation";
 import { Stepper } from "@/components/Stepper";
 import { ArrowRight, ArrowLeft, Info, Sparkles } from "lucide-react";
 import { formatCurrency } from "@/lib/mappers/listings";
+import { CartAddOnsLine } from "@/components/CartAddOnsLine";
 import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal } from "@/lib/pricing/bookingTotals";
 import { format } from "date-fns";
 
 function formatCartDate(value: string | undefined, pattern: string): string {
   const first = (value || "").split(" to ")[0].trim();
+  if (!first) return "TBD";
+  // Parse bare YYYY-MM-DD as local calendar date so UTC midnight never shifts to 5:30 AM (or prior day)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(first)) {
+    const [y, m, d] = first.split("-").map(Number);
+    const localDate = new Date(y, m - 1, d);
+    return !Number.isNaN(localDate.getTime()) ? format(localDate, pattern) : "TBD";
+  }
   const parsed = new Date(first);
-  return first && !Number.isNaN(parsed.getTime()) ? format(parsed, pattern) : "TBD";
+  return !Number.isNaN(parsed.getTime()) ? format(parsed, pattern) : "TBD";
 }
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
@@ -59,8 +68,38 @@ export function ContactDetailsPage() {
     nationality: "",
     emergencyContact: "",
     numberOfTravelers: initialTravelers,
+    pickupLocation: "",
     specialRequests: "",
   }));
+
+  const hasSafariOrExperience = useMemo(
+    () =>
+      typeParam === "safari" ||
+      typeParam === "experience" ||
+      cart.some(
+        (item) =>
+          item.type === "safari" ||
+          item.type === "experience" ||
+          item.type === "activity"
+      ),
+    [cart, typeParam]
+  );
+
+  const buildPersistedContactForm = (current: typeof form) => {
+    const pickup = String(current.pickupLocation || "").trim();
+    const baseNotes = String(current.specialRequests || "").trim();
+    if (!pickup) return current;
+    const pickupLine = `Pickup Location: ${pickup}`;
+    const cleanedNotes = baseNotes
+      .split("\n")
+      .filter((line) => !line.trim().toLowerCase().startsWith("pickup location:"))
+      .join("\n")
+      .trim();
+    return {
+      ...current,
+      specialRequests: cleanedNotes ? `${pickupLine}\n${cleanedNotes}` : pickupLine,
+    };
+  };
 
   // Restore existing draft from sessionStorage on mount
   useEffect(() => {
@@ -127,7 +166,10 @@ export function ContactDetailsPage() {
     if (pendingContinue && isSignedIn) {
       setPendingContinue(false);
       try {
-        sessionStorage.setItem("bookingContactDetails", JSON.stringify(form));
+        sessionStorage.setItem(
+          "bookingContactDetails",
+          JSON.stringify(buildPersistedContactForm(form))
+        );
       } catch {}
       if (typeParam) {
         router.push(`/booking/payment?type=${typeParam}`);
@@ -155,24 +197,10 @@ export function ContactDetailsPage() {
     });
   };
 
-  const REQUIRED_FIELDS: Record<string, string> = {
-    firstName: "First name is required",
-    lastName: "Last name is required",
-    email: "Email is required",
-    phone: "Phone number is required",
-    nationality: "Nationality is required",
-  };
+  const emailSuggestion = suggestEmail(form.email);
 
   const validate = () => {
-    const found: Record<string, string> = {};
-    for (const [field, message] of Object.entries(REQUIRED_FIELDS)) {
-      if (!String(form[field as keyof typeof form] ?? "").trim()) {
-        found[field] = message;
-      }
-    }
-    if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
-      found.email = "Enter a valid email address";
-    }
+    const found = validateContact(form);
     setFieldErrors(found);
     return found;
   };
@@ -188,7 +216,10 @@ export function ContactDetailsPage() {
 
     // Save contact details to session storage so Payment page can use them
     try {
-      sessionStorage.setItem("bookingContactDetails", JSON.stringify(form));
+      sessionStorage.setItem(
+        "bookingContactDetails",
+        JSON.stringify(buildPersistedContactForm(form))
+      );
     } catch {}
 
     if (!isSignedIn) {
@@ -217,7 +248,7 @@ export function ContactDetailsPage() {
   const renderBookingSummary = () => {
     // Base Cart Summary Logic (for generic or mixed cart)
     const renderCartItemDetails = (item: any, type: string) => {
-      const itemGuests = Number(item.travelCount || item.passengers || 0) || travelers || 1;
+      const itemGuests = Number(item.passengers || item.travelCount || 0) || travelers || 1;
       switch (type) {
         case "package":
         case "tour":
@@ -239,12 +270,23 @@ export function ContactDetailsPage() {
             </div>
           );
         case "safari":
-        case "experience":
+        case "experience": {
+          const jeeps = Number(item.jeepCount || 0);
           return (
-            <div className="text-xs text-slate-500 mt-1">
-              {type === "safari" ? "Safari" : "Experience"} • {itemGuests} {itemGuests === 1 ? "Guest" : "Guests"} • Date: {item.travelDate ? formatCartDate(item.travelDate, "MMM d, h:mm a") : "TBD"}
+            <div className="text-xs text-slate-500 mt-1 space-y-0.5">
+              <div>
+                {type === "safari" ? "Safari" : "Experience"} • {itemGuests} {itemGuests === 1 ? "Guest" : "Guests"}
+                {jeeps > 1 ? ` • ${jeeps} Jeeps` : ""}
+                {" • Date: "}
+                {item.travelDate ? formatCartDate(item.travelDate, "MMM d, yyyy") : "TBD"}
+                {item.selectedTimeSlot ? ` • ${item.selectedTimeSlot}` : ""}
+              </div>
+              {item.variantName && (
+                <div className="text-[11px] text-slate-400">{item.variantName}</div>
+              )}
             </div>
           );
+        }
         default:
           return null;
       }
@@ -259,6 +301,7 @@ export function ContactDetailsPage() {
                 <div className="pr-4">
                   <div className="line-clamp-2 font-bold text-slate-800">{item.title}</div>
                   {renderCartItemDetails(item, typeParam || item.type || "unknown")}
+                  <CartAddOnsLine addOns={item.selectedAddOns} currency={item.baseCurrency} />
                 </div>
                 <span className="text-slate-900 font-bold shrink-0">{formatCurrency(cartItemDisplayTotal(item), item.baseCurrency)}</span>
              </div>
@@ -331,6 +374,8 @@ export function ContactDetailsPage() {
                   value={form.firstName}
                   onChange={(e) => handleChange("firstName", e.target.value)}
                   placeholder="As on passport"
+                  autoComplete="given-name"
+                  maxLength={CONTACT_LIMITS.name}
                   className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.firstName ? ` ${INVALID_FIELD}` : ""}`}
                 />
                 <FieldError message={fieldErrors.firstName} />
@@ -344,6 +389,8 @@ export function ContactDetailsPage() {
                   value={form.lastName}
                   onChange={(e) => handleChange("lastName", e.target.value)}
                   placeholder="As on passport"
+                  autoComplete="family-name"
+                  maxLength={CONTACT_LIMITS.name}
                   className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.lastName ? ` ${INVALID_FIELD}` : ""}`}
                 />
                 <FieldError message={fieldErrors.lastName} />
@@ -360,8 +407,19 @@ export function ContactDetailsPage() {
                   value={form.email}
                   onChange={(e) => handleChange("email", e.target.value)}
                   placeholder="you@example.com"
+                  autoComplete="email"
+                  maxLength={CONTACT_LIMITS.email}
                   className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.email ? ` ${INVALID_FIELD}` : ""}`}
                 />
+                {emailSuggestion && (
+                  <button
+                    type="button"
+                    onClick={() => handleChange("email", emailSuggestion)}
+                    className="text-xs text-primary underline underline-offset-2"
+                  >
+                    Did you mean {emailSuggestion}?
+                  </button>
+                )}
                 <FieldError message={fieldErrors.email} />
               </div>
               <div className="space-y-1.5">
@@ -386,7 +444,7 @@ export function ContactDetailsPage() {
             <div className="grid sm:grid-cols-2 gap-5">
               <div className="space-y-1.5">
                 <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider">
-                  Nationality
+                  Nationality <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
@@ -396,6 +454,8 @@ export function ContactDetailsPage() {
                     handleChange("nationality", e.target.value);
                   }}
                   placeholder="e.g., Sri Lanka, United Kingdom"
+                  autoComplete="country-name"
+                  maxLength={CONTACT_LIMITS.nationality}
                   className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.nationality ? ` ${INVALID_FIELD}` : ""}`}
                 />
                 <FieldError message={fieldErrors.nationality} />
@@ -407,7 +467,7 @@ export function ContactDetailsPage() {
                 <input
                   type="number"
                   min="1"
-                  max="20"
+                  max="50"
                   value={form.numberOfTravelers}
                   onChange={(e) => handleChange("numberOfTravelers", parseInt(e.target.value) || 1)}
                   className="w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all"
@@ -424,9 +484,26 @@ export function ContactDetailsPage() {
                 value={form.emergencyContact}
                 onChange={(e) => handleChange("emergencyContact", e.target.value)}
                 placeholder="Name and phone number"
-                className="w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all"
+                maxLength={CONTACT_LIMITS.emergencyContact}
+                className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.emergencyContact ? ` ${INVALID_FIELD}` : ""}`}
               />
+              <FieldError message={fieldErrors.emergencyContact} />
             </div>
+
+            {hasSafariOrExperience && (
+              <div className="space-y-1.5">
+                <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider">
+                  Hotel Name / Pickup Location (Optional)
+                </label>
+                <input
+                  type="text"
+                  value={form.pickupLocation}
+                  onChange={(e) => handleChange("pickupLocation", e.target.value)}
+                  placeholder="e.g., Hotel name or town for safari/experience pickup"
+                  className="w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all"
+                />
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <label className="text-[10px] uppercase font-black text-slate-500 tracking-wider">
@@ -437,6 +514,7 @@ export function ContactDetailsPage() {
                 onChange={(e) => handleChange("specialRequests", e.target.value)}
                 placeholder="Dietary requirements, accessibility needs, etc."
                 rows={4}
+                maxLength={CONTACT_LIMITS.specialRequests}
                 className="w-full bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl p-4 text-xs font-medium text-slate-900 focus:outline-none transition-all resize-none"
               />
             </div>

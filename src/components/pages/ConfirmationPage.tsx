@@ -24,7 +24,14 @@ interface ConfirmationView {
   rawStatus?: InquiryStatus;
   statusLabel: string;
   statusStyle: { background: string; color: string };
-  items: Array<{ title: string; date?: string; amount: number }>;
+  items: Array<{
+    title: string;
+    date?: string;
+    amount: number;
+    variantName?: string;
+    hotelTierName?: string;
+    travelCount?: number;
+  }>;
   subtotal: number;
   taxes: number;
   total: number;
@@ -33,19 +40,41 @@ interface ConfirmationView {
   paymentStatus?: string | null;
 }
 
-/** One cart line's amount, from the same formula the cart used (price x nights, or x travelers). */
+/** One cart line's amount, from the same formula the cart used (price x nights, or x travelers / jeeps + add-ons). */
 function lineAmount(line: BookingInquiryPublicView["cartItems"][number]): number {
   const [start, end] = (line.travelDate || "").split(" to ").map((part) => part.trim());
-  const isStay = Boolean(line.selectedRooms?.length) || Boolean(line.travelDateEnd);
   const inferredBookingUnit =
     line.bookingUnit ||
     line.booking_unit ||
-    (line.roomAllocation || line.type === "package" || line.type === "tour" ? "per_package" : undefined);
+    (line.roomAllocation || line.type === "package" || line.type === "tour"
+      ? "per_package"
+      : line.jeepCount && line.jeepCount > 0
+        ? "per_vehicle"
+        : undefined);
+  const isTourPackage =
+    inferredBookingUnit === "per_package" ||
+    Boolean(line.roomAllocation) ||
+    line.type === "package" ||
+    line.type === "tour";
+  const isStay = !isTourPackage && (Boolean(line.selectedRooms?.length) || Boolean(line.travelDateEnd));
+  const rawAdult = Number(line.adultCount ?? 0);
+  const rawChild = Number(line.childCount ?? 0);
+  const hasPaxSplit = (line.adultCount != null || line.childCount != null) && rawAdult + rawChild > 0;
+  const effectiveTravelCount =
+    !isStay && !isTourPackage && inferredBookingUnit !== "per_vehicle" && hasPaxSplit
+      ? rawAdult + rawChild
+      : line.travelCount;
+
   return cartItemDisplayTotal({
     price: line.price,
-    travelCount: line.travelCount,
+    travelCount: effectiveTravelCount,
     bookingUnit: inferredBookingUnit,
     type: line.type ?? undefined,
+    jeepCount: line.jeepCount ?? undefined,
+    adultCount: line.adultCount ?? undefined,
+    childCount: line.childCount ?? undefined,
+    childPrice: line.childPrice ?? undefined,
+    selectedAddOns: line.selectedAddOns ?? undefined,
     selectedRooms: line.selectedRooms ?? undefined,
     checkInDate: isStay ? start : undefined,
     checkOutDate: isStay ? (line.travelDateEnd || end || "").slice(0, 10) : undefined,
@@ -69,6 +98,9 @@ function fromInquiry(inquiry: BookingInquiryPublicView): ConfirmationView {
       title: line.title,
       date: (line.travelDate || "").split("T")[0],
       amount: lineAmount(line),
+      variantName: line.variantName ?? undefined,
+      hotelTierName: line.hotelTierName ?? undefined,
+      travelCount: line.travelCount,
     })),
     // The server's figures, not a recalculation.
     subtotal: inquiry.subtotal,
@@ -145,6 +177,9 @@ export function ConfirmationPage() {
               title: item.title,
               date: item.travelDate,
               amount: item.totalPriceMinor / 100,
+              variantName: item.variantName,
+              hotelTierName: item.hotelTierName,
+              travelCount: item.travelCount,
             }));
             const total = items.reduce((sum, item) => sum + item.amount, 0);
             setView({
@@ -288,39 +323,58 @@ export function ConfirmationPage() {
           {isConfirmed ? "Booked items" : "Booking summary"}
         </h2>
         <div className="space-y-3">
-          {view.items.map((item, index) => (
-            <div
-              key={index}
-              className="flex items-center justify-between py-2 border-b border-border/40 last:border-0"
-            >
-              <div>
-                <p style={{ fontSize: "0.875rem", fontWeight: 600 }}>{item.title}</p>
-                {item.date && (
-                  <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
-                    {item.date}
-                  </p>
-                )}
+          {view.items.map((item, index) => {
+            const tierOrVariant = item.variantName || item.hotelTierName;
+            const showTravelCount =
+              typeof item.travelCount === "number" &&
+              item.travelCount > 0 &&
+              !(tierOrVariant && /traveler|guest/i.test(tierOrVariant));
+            return (
+              <div
+                key={index}
+                className="flex items-start justify-between gap-4 py-2 border-b border-border/40 last:border-0"
+              >
+                <div className="min-w-0">
+                  <p style={{ fontSize: "0.875rem", fontWeight: 600 }}>{item.title}</p>
+                  {(item.date || showTravelCount) && (
+                    <p className="text-muted-foreground" style={{ fontSize: "0.75rem" }}>
+                      {[
+                        item.date,
+                        showTravelCount
+                          ? `${item.travelCount} ${item.travelCount === 1 ? "Traveler" : "Travelers"}`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" • ")}
+                    </p>
+                  )}
+                  {tierOrVariant && (
+                    <p className="text-muted-foreground/90 mt-0.5" style={{ fontSize: "0.75rem" }}>
+                      {tierOrVariant}
+                    </p>
+                  )}
+                </div>
+                <p className="shrink-0" style={{ fontSize: "0.8125rem", fontWeight: 600 }}>
+                  {formatCurrency(item.amount, view.currency, true)}
+                </p>
               </div>
-              <p style={{ fontSize: "0.8125rem", fontWeight: 600 }}>
-                {formatCurrency(item.amount, view.currency)}
-              </p>
-            </div>
-          ))}
+            );
+          })}
         </div>
         <div className="mt-4 pt-4 border-t border-border space-y-1 text-sm">
           <div className="flex justify-between text-muted-foreground">
             <span>Subtotal</span>
-            <span>{formatCurrency(view.subtotal, view.currency)}</span>
+            <span>{formatCurrency(view.subtotal, view.currency, true)}</span>
           </div>
           {view.taxes > 0 && (
             <div className="flex justify-between text-muted-foreground">
               <span>{TAX_LABEL}</span>
-              <span>{formatCurrency(view.taxes, view.currency)}</span>
+              <span>{formatCurrency(view.taxes, view.currency, true)}</span>
             </div>
           )}
           <div className="flex justify-between font-bold">
             <span>Total</span>
-            <span>{formatCurrency(view.total, view.currency)}</span>
+            <span>{formatCurrency(view.total, view.currency, true)}</span>
           </div>
         </div>
       </div>

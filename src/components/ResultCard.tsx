@@ -16,7 +16,8 @@ import {
   Navigation,
   Mountain,
   Briefcase,
-  Calendar
+  Calendar,
+  Compass
 } from "lucide-react";
 import type { ListingResponse } from "@/lib/api/types";
 import { 
@@ -100,12 +101,38 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
   // Helper to get the type-specific meta facts
   const getMetaItems = (): CardMetaItem[] => {
     const chips: CardMetaItem[] = [];
-    
+    const rawListing = listing as any;
+    const stayProp = rawListing.stay_property || rawListing.stayProperty;
+    const hotelMeta = stayProp?.metadata || (hotel_detail as any)?.metadata || {};
+    const isVerified = Boolean(
+      rawListing.is_verified ||
+      rawListing.verified ||
+      (hotel_detail as any)?.is_verified ||
+      (hotel_detail as any)?.verified ||
+      (hotel_detail as any)?.sltda_registration_number ||
+      hotelMeta.sltdaRegistrationNumber ||
+      hotelMeta.sltdaLicense ||
+      stayProp?.isVerified
+    );
+
+    const stayPolicies = stayProp?.policies || (hotel_detail as any)?.policies || {};
+    const extraDetails =
+      (activity_detail as any)?.extra_details ||
+      (safari_detail as any)?.extra_details ||
+      {};
+    const instantConfirmation =
+      rawListing.instant_confirmation ??
+      rawListing.instantConfirmation ??
+      stayPolicies.instantConfirmation ??
+      stayPolicies.instant_confirmation ??
+      extraDetails.instantConfirmation ??
+      extraDetails.instant_confirmation;
+
     // Trust facts first
-    if (listing_type === "hotel") {
+    if (listing_type === "hotel" && isVerified) {
       chips.push({ icon: CheckCircle2, text: "Verified", tone: "trust" });
     }
-    if (from_price?.amount && from_price.amount > 0) {
+    if (from_price?.amount && from_price.amount > 0 && instantConfirmation !== false) {
       chips.push({ icon: Zap, text: "Instant Book", tone: "accent" });
     }
 
@@ -124,6 +151,13 @@ export function ResultCard({ listing, onClick, isAdmin, viewMode = "grid" }: Res
       if (detail) {
          if ("duration_days" in detail && detail.duration_days) {
             chips.push({ icon: Clock, text: `${detail.duration_days} day${detail.duration_days > 1 ? 's' : ''}` });
+         }
+         if (listing_type === "experience" && activity_detail) {
+            const expDuration = formatDurationMinutes(activity_detail.duration_minutes);
+            if (expDuration) chips.push({ icon: Clock, text: expDuration });
+            if (activity_detail.activity_type) {
+              chips.push({ icon: Compass, text: toTitleCase(activity_detail.activity_type.replace(/_/g, " ")) });
+            }
          }
          if (detail.difficulty_level) chips.push({ icon: Zap, text: toTitleCase(detail.difficulty_level) });
       }

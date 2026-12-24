@@ -1,4 +1,5 @@
 import type { CurrencyCode } from "@/lib/api/types";
+import { LKR_TO_USD_RATE } from "@/lib/mappers/listings";
 
 /**
  * ONE PLACE WHERE A DISPLAYED BOOKING TOTAL IS CALCULATED.
@@ -108,18 +109,81 @@ export function cartItemQuantity(item: unknown): number {
 }
 
 /**
+ * Sum of selected add-ons on a cart line (`price * quantity`).
+ */
+export function cartItemAddOnsTotal(item: unknown): number {
+  const line = item as {
+    selectedAddOns?: Array<{ price?: number; quantity?: number }> | null;
+  } | null;
+  if (!Array.isArray(line?.selectedAddOns) || line.selectedAddOns.length === 0) {
+    return 0;
+  }
+  const sum = line.selectedAddOns.reduce((acc, addOn) => {
+    const unitPrice = Number(addOn?.price || 0);
+    const qty = Math.max(1, Number(addOn?.quantity || 1));
+    if (!Number.isFinite(unitPrice) || unitPrice <= 0) return acc;
+    return acc + unitPrice * qty;
+  }, 0);
+  return roundMoney(sum);
+}
+
+/**
  * What one cart line costs before tax: its stored price times its nights
- * times, for tours, safaris and experiences, the number of travelers.
+ * times, for tours, safaris and experiences, the number of travelers (with
+ * optional adult + child split when `childCount > 0 && childPrice != null`),
+ * plus any selected add-ons.
  *
  * `price` on a stay line is the per-night room subtotal — `unit price x rooms`,
  * summed over the rooms the guest chose. It is NOT multiplied by `travelCount`:
  * that field holds the room count and is already baked into `price`.
  */
 export function cartItemDisplayTotal(item: unknown): number {
-  const line = item as { price?: number } | null;
+  const line = item as {
+    price?: number;
+    bookingUnit?: string | null;
+    booking_unit?: string | null;
+    jeepCount?: number | null;
+    jeep_count?: number | null;
+    adultCount?: number | null;
+    childCount?: number | null;
+    childPrice?: number | null;
+    checkInDate?: string | null;
+    checkOutDate?: string | null;
+    selectedRooms?: unknown[] | null;
+    selectedAddOns?: Array<{ price?: number; quantity?: number }> | null;
+  } | null;
   const price = Number(line?.price);
   if (!Number.isFinite(price)) return 0;
-  return roundMoney(price * cartItemNights(item) * cartItemQuantity(item));
+
+  const addonsTotal = cartItemAddOnsTotal(line);
+  const unit = String(line?.bookingUnit || line?.booking_unit || "").toLowerCase();
+
+  let baseTotal = 0;
+  if (unit === "per_vehicle") {
+    const rawJeeps = Number(line?.jeepCount ?? line?.jeep_count ?? 1);
+    const jeeps = Number.isFinite(rawJeeps) && rawJeeps >= 1 ? Math.floor(rawJeeps) : 1;
+    baseTotal = price * jeeps;
+  } else {
+    const isStay = Boolean(
+      line?.checkInDate || line?.checkOutDate || (line?.selectedRooms?.length ?? 0) > 0
+    );
+    const childCount = Math.max(0, Math.floor(Number(line?.childCount ?? 0)));
+    const childPriceRaw = line?.childPrice;
+    const hasChildPrice =
+      childPriceRaw !== null &&
+      childPriceRaw !== undefined &&
+      Number.isFinite(Number(childPriceRaw));
+    const isPerPerson = !isStay && (unit === "per_person" || unit === "per_seat");
+
+    if (isPerPerson && childCount > 0 && hasChildPrice) {
+      const adultCount = Math.max(0, Math.floor(Number(line?.adultCount ?? 0)));
+      baseTotal = (adultCount * price + childCount * Number(childPriceRaw)) * cartItemNights(item);
+    } else {
+      baseTotal = price * cartItemNights(item) * cartItemQuantity(item);
+    }
+  }
+
+  return roundMoney(baseTotal + addonsTotal);
 }
 
 export interface BookingDisplayTotals {
@@ -162,4 +226,18 @@ export function cartDisplayTotals(cart: unknown[]): BookingDisplayTotals {
     total,
     hasMultiNightStay: items.some((item) => cartItemNights(item) > 1),
   };
+}
+
+/**
+ * The amount the payment server will charge for a cart whose totals are in `currency`.
+ * Mirrors the server's conversion (PAYMENT_CHARGE_CURRENCY / PAYMENT_LKR_PER_USD): an LKR cart is
+ * charged in USD at the site's fixed rate, rounded once to cents. Pass this as `expected_amount`
+ * so the server's price check compares like with like.
+ */
+export function toChargeAmount(total: number, currency: string | null | undefined): number {
+  const chargeCurrency = (process.env.NEXT_PUBLIC_PAYMENT_CHARGE_CURRENCY || "USD").toUpperCase();
+  if (chargeCurrency === "USD" && String(currency || "").toUpperCase() === "LKR") {
+    return roundMoney(total / LKR_TO_USD_RATE);
+  }
+  return total;
 }

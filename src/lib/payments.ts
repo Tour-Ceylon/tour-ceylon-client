@@ -1,6 +1,7 @@
 export const ONLINE_PAYMENTS_ENABLED = process.env.NEXT_PUBLIC_ONLINE_PAYMENTS_ENABLED !== "false";
 
 const PENDING_PAYMENT_KEY = "pendingPayment";
+const CREATED_INQUIRY_KEY = "checkoutCreatedInquiry";
 
 export interface PendingPayment {
   paymentId: string;
@@ -10,6 +11,40 @@ export interface PendingPayment {
   currency: string;
   /** "pay-link" when the guest paid from the emailed link for an approved stay. */
   kind?: "pay-link";
+  /** Originating checkout route so cancel / retry returns the guest to the right flow. */
+  returnPath?: string;
+}
+
+export interface CreatedInquiryCache {
+  id: string;
+  reference: string;
+  createdAt?: string;
+  cartSig: string;
+}
+
+export function saveCreatedInquiry(cache: CreatedInquiryCache) {
+  try {
+    sessionStorage.setItem(CREATED_INQUIRY_KEY, JSON.stringify(cache));
+  } catch {
+    /* ignore storage failures */
+  }
+}
+
+export function readCreatedInquiry(): CreatedInquiryCache | null {
+  try {
+    const stored = sessionStorage.getItem(CREATED_INQUIRY_KEY);
+    return stored ? (JSON.parse(stored) as CreatedInquiryCache) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearCreatedInquiry() {
+  try {
+    sessionStorage.removeItem(CREATED_INQUIRY_KEY);
+  } catch {
+    /* nothing to clear */
+  }
 }
 
 export function savePendingPayment(pending: PendingPayment) {

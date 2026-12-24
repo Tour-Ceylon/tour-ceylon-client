@@ -78,6 +78,12 @@ const TOUR_PACES = [
   { id: "active", label: "Active & Challenging" },
 ];
 
+const PACE_MATCHERS: Record<string, RegExp> = {
+  leisurely: /couple\s*friendly|easy|relaxed|leisurely|gentle|slow/i,
+  moderate: /moderate|balanced/i,
+  active: /challenging|active\s*adventure|active|strenuous|hard/i,
+};
+
 const KEY_INCLUSIONS = [
   { id: "guide", label: "Private Chauffeur & Guide" },
   { id: "safari", label: "Safari Included" },
@@ -85,6 +91,35 @@ const KEY_INCLUSIONS = [
   { id: "hotel", label: "Luxury Stays" },
   { id: "meals", label: "All Meals" },
 ];
+
+const INCLUSION_MATCHERS: Record<string, RegExp> = {
+  guide: /guide|chauffeur|driver/i,
+  safari: /safari|jeep|national\s*park|wildlife/i,
+  train: /train|rail/i,
+  hotel: /hotel|accommodation|stay|resort|boutique/i,
+  meals: /meal|breakfast|lunch|dinner|half\s*board|full\s*board/i,
+};
+
+function extractTextItem(item: any): string {
+  if (typeof item === "string") return item;
+  if (item && typeof item === "object") {
+    return `${item.title || ""} ${item.name || ""} ${item.text || ""} ${item.description || ""}`;
+  }
+  return "";
+}
+
+function packageMatchesCategory(pkg: any, catId: string): boolean {
+  const target = String(catId || "").trim().toLowerCase();
+  if (!target) return false;
+  const primary = String(pkg.categoryId || pkg.tour_detail?.category_id || "").trim().toLowerCase();
+  if (primary === target) return true;
+  const additional: unknown[] = Array.isArray(pkg.additionalCategories)
+    ? pkg.additionalCategories
+    : Array.isArray(pkg.tour_detail?.additional_categories)
+    ? pkg.tour_detail.additional_categories
+    : [];
+  return additional.some((c) => String(c || "").trim().toLowerCase() === target);
+}
 
 /**
  * One active search criterion, removable.
@@ -272,18 +307,22 @@ export function PackagesPage() {
     }
   };
 
+  const hasTravelersFilter = criteria.adults !== null || criteria.children !== null;
+  const totalRequestedGuests = (criteria.adults ?? 0) + (criteria.children ?? 0);
+
   // Evaluation for individual package
   const matchesPackage = (pkg: any) => {
-    /* 1. Location. One shared predicate with the hero's contract rather than a
-          second copy of the same includes() chain — see matchesLocation for why
-          it reads `route`/`signatureDestinations` instead of `destination`.
-
-          NOTE what is absent: dates and party size are NOT applied. The
-          catalogue has no availability or group-size data to filter on, so
-          they are carried in the URL and shown as informational chips. The
-          reasoning and the measurements are in lib/search/packageSearch. */
+    // 1. Location filter
     if (!matchesLocation(pkg, searchLocation)) {
       return false;
+    }
+
+    // 1b. Travelers / group size filter
+    if (hasTravelersFilter && totalRequestedGuests > 0) {
+      const groupSizeMin = Number(pkg.groupSizeMin ?? pkg.tour_detail?.group_size_min ?? 0);
+      const groupSizeMax = Number(pkg.groupSizeMax ?? pkg.tour_detail?.group_size_max ?? 0);
+      if (groupSizeMin > 0 && totalRequestedGuests < groupSizeMin) return false;
+      if (groupSizeMax > 0 && totalRequestedGuests > groupSizeMax) return false;
     }
 
     // 2. Price filter (compared in USD; only constrains when the user actively adjusted the slider)
@@ -309,24 +348,56 @@ export function PackagesPage() {
       if (!matchesDuration) return false;
     }
 
-    // 4. Pace filter
+    // 4. Pace filter (aligned with Portal V2 difficultyLevel values)
     if (selectedPaces.length > 0) {
-      const paceString = `${pkg.tripStyle || ""} ${pkg.audienceTag || ""}`.toLowerCase();
-      const matchesPace = selectedPaces.some((p) => paceString.includes(p));
+      const paceString = `${pkg.tripStyle || ""} ${pkg.tour_detail?.difficulty_level || ""} ${pkg.audienceTag || ""}`;
+      const matchesPace = selectedPaces.some((p) => {
+        const matcher = PACE_MATCHERS[p];
+        return matcher ? matcher.test(paceString) : paceString.toLowerCase().includes(p);
+      });
       if (!matchesPace) return false;
     }
 
     // 5. Inclusions filter
     if (selectedInclusions.length > 0) {
-      const incl = (pkg.includes || []).map((i: string) => i.toLowerCase());
-      const high = (pkg.highlights || []).map((h: string) => h.toLowerCase());
-      const allText = [...incl, ...high].join(" ");
-      const matchesInc = selectedInclusions.some((inc) => allText.includes(inc));
+      const incl = (pkg.includes || []).map(extractTextItem);
+      const high = (pkg.highlights || []).map(extractTextItem);
+      const dayMeals = (pkg.itinerary || []).flatMap((d: any) =>
+        Array.isArray(d?.meals) ? d.meals.map(extractTextItem) : []
+      );
+      const allText = [...incl, ...high, ...dayMeals].join(" ");
+      const matchesInc = selectedInclusions.some((inc) => {
+        const matcher = INCLUSION_MATCHERS[inc];
+        return matcher ? matcher.test(allText) : allText.toLowerCase().includes(inc);
+      });
       if (!matchesInc) return false;
     }
 
     return true;
   };
+
+  // Deduplicated full catalog for cross-category matching (primary + additionalCategories)
+  const allUniquePackages = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const cat of categories) {
+      for (const pkg of cat.packages || []) {
+        if (pkg?.id && !map.has(pkg.id)) {
+          map.set(pkg.id, pkg);
+        }
+      }
+    }
+    return Array.from(map.values());
+  }, [categories]);
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const cat of categories) {
+      counts[cat.id] = allUniquePackages.filter((pkg) =>
+        packageMatchesCategory(pkg, cat.id)
+      ).length;
+    }
+    return counts;
+  }, [categories, allUniquePackages]);
 
   // Sorting function
   const sortPackages = (pkgs: any[]) => {
@@ -352,15 +423,36 @@ export function PackagesPage() {
 
   // Process categories and their packages
   const processedCategories = useMemo(() => {
-    return categories
-      .filter((category) => {
-        if (selectedCategories.length > 0) {
-          return selectedCategories.includes(category.id);
-        }
-        return true;
-      })
+    if (selectedCategories.length === 0) {
+      return categories
+        .map((category) => {
+          const matchingPkgs = (category.packages || []).filter(matchesPackage);
+          return {
+            ...category,
+            packages: sortPackages(matchingPkgs),
+          };
+        })
+        .filter((category) => category.packages.length > 0);
+    }
+
+    const assignedIds = new Set<string>();
+    const selectedCategorySet = new Set(selectedCategories);
+    const selectedCatObjects = categories.filter((c) => selectedCategorySet.has(c.id));
+
+    return selectedCatObjects
       .map((category) => {
-        const matchingPkgs = (category.packages || []).filter(matchesPackage);
+        const matchingPkgs = allUniquePackages.filter((pkg) => {
+          if (assignedIds.has(pkg.id)) return false;
+          if (!packageMatchesCategory(pkg, category.id)) return false;
+          // If the package's primary category is also selected, prefer placing it there
+          const primaryId = String(pkg.categoryId || pkg.tour_detail?.category_id || "");
+          if (primaryId && primaryId !== category.id && selectedCategorySet.has(primaryId)) {
+            return false;
+          }
+          if (!matchesPackage(pkg)) return false;
+          assignedIds.add(pkg.id);
+          return true;
+        });
         return {
           ...category,
           packages: sortPackages(matchingPkgs),
@@ -369,8 +461,11 @@ export function PackagesPage() {
       .filter((category) => category.packages.length > 0);
   }, [
     categories,
+    allUniquePackages,
     selectedCategories,
     searchLocation,
+    hasTravelersFilter,
+    totalRequestedGuests,
     priceRange,
     selectedDurations,
     selectedPaces,
@@ -490,7 +585,7 @@ export function PackagesPage() {
                       </Label>
                     </div>
                     <span className="text-[10px] font-bold text-muted-foreground bg-muted/60 px-2 py-0.5 rounded-lg shrink-0">
-                      {cat.packages?.length || 0}
+                      {categoryCounts[cat.id] ?? cat.packages?.length ?? 0}
                     </span>
                   </div>
                 );
@@ -812,7 +907,6 @@ export function PackagesPage() {
 
             {travelersChipLabel && (
               <CriteriaChip
-                informational
                 label={travelersChipLabel}
                 onRemove={() =>
                   applyCriteria({ ...criteria, adults: null, children: null })

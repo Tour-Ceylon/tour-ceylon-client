@@ -5,11 +5,19 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { FormAlert } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
-import { ArrowLeft, ShieldCheck, Loader2, CheckCircle, CreditCard, Building2, Lock, Sparkles } from "lucide-react";
-import { createBookingInquiry, createPaymentCheckout, getListingAvailability } from "@/lib/api/services";
-import { ONLINE_PAYMENTS_ENABLED, savePendingPayment, startOnsitePayment } from "@/lib/payments";
-import { formatCurrency } from "@/lib/mappers/listings";
-import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal, cartItemQuantity } from "@/lib/pricing/bookingTotals";
+import { ArrowLeft, ShieldCheck, Loader2, CheckCircle, CreditCard, Building2, Lock, Sparkles, AlertTriangle } from "lucide-react";
+import { checkStayAvailability, createBookingInquiry, createPaymentCheckout, getListingAvailability } from "@/lib/api/services";
+import {
+  ONLINE_PAYMENTS_ENABLED,
+  clearCreatedInquiry,
+  readCreatedInquiry,
+  saveCreatedInquiry,
+  savePendingPayment,
+  startOnsitePayment,
+} from "@/lib/payments";
+import { cleanRoomTypeName, formatCurrency } from "@/lib/mappers/listings";
+import { CartAddOnsLine } from "@/components/CartAddOnsLine";
+import { TAX_LABEL, toChargeAmount, cartDisplayTotals, cartItemDisplayTotal, cartItemQuantity } from "@/lib/pricing/bookingTotals";
 import { format } from "date-fns";
 import { useAuth } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
@@ -21,8 +29,15 @@ import { cn } from "@/components/ui/utils";
    the first date, or TBD if it cannot be read. */
 function formatCartDate(value: string | undefined, pattern: string): string {
   const first = (value || "").split(" to ")[0].trim();
+  if (!first) return "TBD";
+  // Parse bare YYYY-MM-DD as local calendar date so UTC midnight never shifts to 5:30 AM (or prior day)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(first)) {
+    const [y, m, d] = first.split("-").map(Number);
+    const localDate = new Date(y, m - 1, d);
+    return !Number.isNaN(localDate.getTime()) ? format(localDate, pattern) : "TBD";
+  }
   const parsed = new Date(first);
-  return first && !Number.isNaN(parsed.getTime()) ? format(parsed, pattern) : "TBD";
+  return !Number.isNaN(parsed.getTime()) ? format(parsed, pattern) : "TBD";
 }
 
 export function PaymentDetailsPage() {
@@ -45,6 +60,7 @@ export function PaymentDetailsPage() {
         String(item.paymentPolicy || "").toLowerCase()
       )
   );
+  const hasNonStayItems = cart.some((item) => item.type !== "stay");
   const [paymentMethod, setPaymentMethod] = useState<"pay_at_property" | "online">(
     ONLINE_PAYMENTS_ENABLED ? "online" : "pay_at_property"
   );
@@ -79,7 +95,7 @@ export function PaymentDetailsPage() {
     cartDisplayTotals(cart);
 
   const inquiryFingerprint = JSON.stringify({
-    cartIds: cart.map((c) => `${c.id}:${c.price}:${c.travelDate}:${c.travelCount}`),
+    cartIds: cart.map((c) => `${c.id}:${c.price}:${c.travelDate}:${c.travelCount}:${c.jeepCount || ""}:${c.selectedTimeSlot || ""}:${(c as any).ratePlan || ""}`),
     paymentMethod,
     contact: contactDetails
       ? {
@@ -94,9 +110,20 @@ export function PaymentDetailsPage() {
       : null,
   });
   useEffect(() => {
-    createdInquiry.current = null;
+    if (!isHydrated || !isLoaded) return;
+    const cached = readCreatedInquiry();
+    if (cached && cached.cartSig === inquiryFingerprint) {
+      createdInquiry.current = {
+        id: cached.id,
+        reference: cached.reference,
+        createdAt: cached.createdAt,
+      };
+    } else {
+      createdInquiry.current = null;
+      if (cached) clearCreatedInquiry();
+    }
     idempotencyKeyRef.current = null;
-  }, [inquiryFingerprint]);
+  }, [inquiryFingerprint, isHydrated, isLoaded]);
 
   // Removing the last item leaves nothing to book, so go back to the cart.
   useEffect(() => {
@@ -112,6 +139,11 @@ export function PaymentDetailsPage() {
 
   const handleSubmit = async () => {
     if (!contactDetails) return;
+
+    if (hasMixedCurrencies) {
+      setSubmitError("Your cart contains items priced in different currencies. Please book different-currency items separately.");
+      return;
+    }
 
     if (!isSignedIn) {
       setPendingSubmit(true);
@@ -154,6 +186,13 @@ export function PaymentDetailsPage() {
               : cartItemQuantity(item),
           price: item.price,
           baseCurrency: item.baseCurrency,
+          ratePlan: (item as any).ratePlan,
+          passengers: item.passengers,
+          jeepCount: item.jeepCount,
+          adultCount: item.adultCount,
+          childCount: item.childCount,
+          childPrice: item.childPrice,
+          selectedAddOns: item.selectedAddOns,
           selectedRooms: (item as any).selectedRooms,
           roomAllocation: (item as any).roomAllocation,
           hotelTierId: (item as any).hotelTierId,
@@ -161,7 +200,7 @@ export function PaymentDetailsPage() {
           variantId: item.variantId,
           variantName: item.variantName,
           bookingUnit: item.bookingUnit,
-          selectedTimeSlot: (item as any).selectedTimeSlot,
+          selectedTimeSlot: item.selectedTimeSlot,
         };
       });
 
@@ -181,9 +220,52 @@ export function PaymentDetailsPage() {
               endDateStr = parts[1]?.trim() || parts[0].trim();
             }
             if (/^\d{4}-\d{2}-\d{2}$/.test(startDateStr) && /^\d{4}-\d{2}-\d{2}$/.test(endDateStr)) {
-              const avail = await getListingAvailability(item.listingId, startDateStr, endDateStr);
-              if (avail?.nights?.some((n) => n.available_units <= 0 || n.status === "blocked")) {
-                throw new Error(`"${item.title}" is no longer available for ${startDateStr}. Please choose alternative dates.`);
+              if (Array.isArray(item.selectedRooms) && item.selectedRooms.length > 0) {
+                let effectiveEnd = endDateStr;
+                if (effectiveEnd <= startDateStr) {
+                  const nextDay = new Date(`${startDateStr}T00:00:00Z`);
+                  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+                  effectiveEnd = nextDay.toISOString().slice(0, 10);
+                }
+                const totalSelectedRoomQty = item.selectedRooms.reduce(
+                  (sum: number, sr: any) => sum + Math.max(1, Number(sr?.qty) || 1),
+                  0
+                );
+                const rawGuests = Number(item.passengers || contactDetails?.numberOfTravelers || travelers || 1);
+                const perRoomGuests = Math.max(1, Math.ceil((Number.isFinite(rawGuests) ? rawGuests : 1) / Math.max(1, totalSelectedRoomQty)));
+                const stayAvail = await checkStayAvailability(
+                  item.listingId,
+                  startDateStr,
+                  effectiveEnd,
+                  perRoomGuests
+                );
+                if (stayAvail && Array.isArray(stayAvail.roomTypes)) {
+                  for (const sr of item.selectedRooms) {
+                    const requestedQty = Math.max(1, Number(sr?.qty) || 1);
+                    const srRoomTypeId = sr?.roomTypeId || sr?.roomId;
+                    const srNameRaw = String(sr?.roomName || "").toLowerCase().trim();
+                    const srNameClean = cleanRoomTypeName(String(sr?.roomName || "")).toLowerCase().trim();
+                    const matchedRoom = stayAvail.roomTypes.find((rt) => {
+                      if (srRoomTypeId && rt.roomTypeId === srRoomTypeId) return true;
+                      const rtRaw = rt.roomTypeName.toLowerCase().trim();
+                      const rtClean = cleanRoomTypeName(rt.roomTypeName).toLowerCase().trim();
+                      return Boolean(srNameRaw) && (rtRaw === srNameRaw || rtClean === srNameClean);
+                    });
+                    if (!matchedRoom || matchedRoom.availableCount < requestedQty) {
+                      throw new Error(
+                        `"${sr?.roomName || item.title}" is no longer available in the requested quantity (${requestedQty}) for ${startDateStr} to ${effectiveEnd}. Please choose alternative dates or rooms.`
+                      );
+                    }
+                  }
+                }
+              } else {
+                const avail = await getListingAvailability(item.listingId, startDateStr, endDateStr, {
+                  variantId: item.variantId,
+                  timeSlot: item.selectedTimeSlot,
+                });
+                if (avail?.nights?.some((n) => n.available_units <= 0 || n.status === "blocked")) {
+                  throw new Error(`"${item.title}" is no longer available for ${startDateStr}. Please choose alternative dates.`);
+                }
               }
             }
           } catch (availErr: any) {
@@ -218,6 +300,12 @@ export function PaymentDetailsPage() {
         reference: inquiryResponse.reference,
         createdAt: inquiryResponse.createdAt,
       };
+      saveCreatedInquiry({
+        id: inquiryResponse.id,
+        reference: inquiryResponse.reference,
+        createdAt: inquiryResponse.createdAt,
+        cartSig: inquiryFingerprint,
+      });
 
       setBookingConfirmation({
         reference: inquiryResponse.reference || `TRT-${Math.floor(100000 + Math.random() * 900000)}`,
@@ -235,6 +323,9 @@ export function PaymentDetailsPage() {
           totalPriceMinor: Math.round(cartItemDisplayTotal(item) * 100),
           currency: item.baseCurrency,
           travelDate: item.travelDate,
+          variantName: item.variantName,
+          hotelTierName: item.hotelTierName,
+          travelCount: item.travelCount,
         })),
       });
 
@@ -249,7 +340,7 @@ export function PaymentDetailsPage() {
               target_id: inquiryResponse.id,
               booking_reference: inquiryResponse.reference,
               customer_email: contactDetails.email,
-              expected_amount: hasMixedCurrencies ? undefined : total,
+              expected_amount: hasMixedCurrencies ? undefined : toChargeAmount(total, summaryCurrency),
             },
             idempotencyKeyRef.current
           );
@@ -259,20 +350,25 @@ export function PaymentDetailsPage() {
             email: contactDetails.email,
             amount: Number(checkout.amount),
             currency: checkout.currency,
+            returnPath: "/booking/payment",
           });
           // Keep cart & contact details intact until /payment/return confirms the hold/charge.
           await startOnsitePayment(checkout.url, checkout.method, checkout.fields, {
             onDismissed: () => {
+              idempotencyKeyRef.current = null;
               setIsSubmitting(false);
               setSubmitError("Payment window was closed. Your booking details are still saved — you can retry anytime.");
             },
             onError: (msg) => {
+              idempotencyKeyRef.current = null;
               setIsSubmitting(false);
               setSubmitError(msg);
             },
           });
           return;
         } catch (paymentError) {
+          // Rotate idempotency key so a declined/failed attempt can be retried cleanly without 409.
+          idempotencyKeyRef.current = null;
           // The request is saved already; keep the cart so the customer can retry the payment.
           console.error("Could not start online payment", paymentError);
           const reason =
@@ -285,6 +381,7 @@ export function PaymentDetailsPage() {
         }
       }
 
+      clearCreatedInquiry();
       clearCart();
       sessionStorage.removeItem("bookingContactDetails");
       router.push(`/confirmation?ref=${encodeURIComponent(inquiryResponse.reference)}`);
@@ -306,29 +403,62 @@ export function PaymentDetailsPage() {
   const renderBookingSummary = () => {
     // Base Cart Summary Logic (for generic or mixed cart)
     const renderCartItemDetails = (item: any, type: string) => {
+      const itemGuests = Number(item.passengers || item.travelCount || 0) || travelers || 1;
       switch (type) {
         case "package":
         case "tour":
           return (
-            <div className="text-xs text-slate-500 mt-1">
-              Package • {travelers || 1} Travelers
+            <div className="text-xs text-slate-500 mt-1 space-y-0.5">
+              <div>
+                Package • {itemGuests} {itemGuests === 1 ? "Traveler" : "Travelers"}
+                {item.travelDate ? ` • ${formatCartDate(item.travelDate, "MMM d, yyyy")}` : ""}
+              </div>
+              {item.variantName && (
+                <div className="text-[11px] text-slate-400">{item.variantName}</div>
+              )}
             </div>
           );
         case "stay":
           return (
-            <div className="text-xs text-slate-500 mt-1">
-              Stay • {travelers || 1} Guests • Check-in: {item.travelDate ? formatCartDate(item.travelDate, "MMM d") : "TBD"}
+            <div className="text-xs text-slate-500 mt-1 space-y-0.5">
+              <div>
+                Stay • {itemGuests} {itemGuests === 1 ? "Guest" : "Guests"} • Check-in: {item.travelDate ? formatCartDate(item.travelDate, "MMM d") : "TBD"}
+              </div>
+              {item.variantName && (
+                <div className="text-[11px] text-slate-400">{item.variantName}</div>
+              )}
             </div>
           );
         case "safari":
-        case "experience":
+        case "experience": {
+          const jeeps = Number(item.jeepCount || 0);
           return (
-            <div className="text-xs text-slate-500 mt-1">
-              {type === "safari" ? "Safari" : "Experience"} • {travelers || 1} Guests • Date: {item.travelDate ? formatCartDate(item.travelDate, "MMM d, h:mm a") : "TBD"}
+            <div className="text-xs text-slate-500 mt-1 space-y-0.5">
+              <div>
+                {type === "safari" ? "Safari" : "Experience"} • {itemGuests} {itemGuests === 1 ? "Guest" : "Guests"}
+                {jeeps > 1 ? ` • ${jeeps} Jeeps` : ""}
+                {" • Date: "}
+                {item.travelDate ? formatCartDate(item.travelDate, "MMM d, yyyy") : "TBD"}
+                {item.selectedTimeSlot ? ` • ${item.selectedTimeSlot}` : ""}
+              </div>
+              {item.variantName && (
+                <div className="text-[11px] text-slate-400">{item.variantName}</div>
+              )}
             </div>
           );
+        }
         default:
-          return null;
+          return item.variantName || item.travelDate || item.travelCount ? (
+            <div className="text-xs text-slate-500 mt-1 space-y-0.5">
+              <div>
+                {itemGuests} {itemGuests === 1 ? "Traveler" : "Travelers"}
+                {item.travelDate ? ` • ${formatCartDate(item.travelDate, "MMM d, yyyy")}` : ""}
+              </div>
+              {item.variantName && (
+                <div className="text-[11px] text-slate-400">{item.variantName}</div>
+              )}
+            </div>
+          ) : null;
       }
     };
 
@@ -338,19 +468,26 @@ export function PaymentDetailsPage() {
         <div className="space-y-4 text-sm font-medium text-slate-600">
           {cart.map((item) => {
             const quantity = cartItemQuantity(item);
+            const isPerVehicle = String(item.bookingUnit || "").toLowerCase() === "per_vehicle";
+            const jeeps = isPerVehicle ? Math.max(1, Math.floor(Number(item.jeepCount || 1)) || 1) : 0;
             return (
               <div key={item.id} className="flex justify-between gap-3 border-b border-border/50 pb-3 last:border-0 last:pb-0">
                 <div className="pr-2 min-w-0">
                   <div className="line-clamp-2 font-bold text-slate-800">{item.title}</div>
-                  {renderCartItemDetails(item, typeParam || item.type || "unknown")}
-                  {quantity > 1 && (
+                  {renderCartItemDetails(item, item.type || typeParam || "unknown")}
+                  <CartAddOnsLine addOns={item.selectedAddOns} currency={item.baseCurrency} />
+                  {isPerVehicle && jeeps > 1 ? (
+                    <div className="text-xs text-slate-500 mt-1">
+                      {formatCurrency(item.price, item.baseCurrency)} x {jeeps} jeeps
+                    </div>
+                  ) : quantity > 1 ? (
                     <div className="text-xs text-slate-500 mt-1">
                       {formatCurrency(item.price, item.baseCurrency)} x {quantity} travelers
                     </div>
-                  )}
+                  ) : null}
                 </div>
                 <div className="flex flex-col items-end gap-1 shrink-0">
-                  <span className="text-slate-900 font-bold">{formatCurrency(cartItemDisplayTotal(item), item.baseCurrency)}</span>
+                  <span className="text-slate-900 font-bold">{formatCurrency(cartItemDisplayTotal(item), item.baseCurrency, true)}</span>
                   <button
                     type="button"
                     onClick={() => removeFromCart(item.id)}
@@ -368,17 +505,17 @@ export function PaymentDetailsPage() {
           <div className="border-t border-border pt-4 space-y-2">
             <div className="flex justify-between">
               <span>Subtotal</span>
-              <span>{summaryCurrency && !hasMixedCurrencies ? formatCurrency(subtotal, summaryCurrency) : "Mixed"}</span>
+              <span>{summaryCurrency && !hasMixedCurrencies ? formatCurrency(subtotal, summaryCurrency, true) : "Mixed"}</span>
             </div>
             <div className="flex justify-between">
               <span>{TAX_LABEL}</span>
-              <span>{summaryCurrency && !hasMixedCurrencies ? formatCurrency(taxes, summaryCurrency) : "Calculated later"}</span>
+              <span>{summaryCurrency && !hasMixedCurrencies ? formatCurrency(taxes, summaryCurrency, true) : "Calculated later"}</span>
             </div>
           </div>
           <div className="border-t border-border pt-4 flex justify-between items-center">
             <span className="font-black text-base text-slate-900">Total</span>
             <span className="font-black text-xl text-[#051f36]">
-              {summaryCurrency && !hasMixedCurrencies ? formatCurrency(total, summaryCurrency) : "Mixed"}
+              {summaryCurrency && !hasMixedCurrencies ? formatCurrency(total, summaryCurrency, true) : "Mixed"}
             </span>
           </div>
         </div>
@@ -503,7 +640,7 @@ export function PaymentDetailsPage() {
                         </div>
                       </div>
                       <p className="text-xs text-slate-500 font-medium leading-relaxed">
-                        Pay securely by card. Your card is only held until your booking is confirmed — no charge if declined, and free 100% refund if cancelled 24+ hours before start.
+                        Secure card payment via PayHere · Refunds follow each listing&apos;s cancellation policy.
                       </p>
                       <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-2">
                         <Lock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -534,7 +671,9 @@ export function PaymentDetailsPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="font-bold text-slate-900 text-sm">Pay at Property</span>
+                      <span className="font-bold text-slate-900 text-sm">
+                        {hasNonStayItems ? "Pay on Arrival" : "Pay at Property"}
+                      </span>
                       <span
                         className={`w-4 h-4 rounded-full border-2 shrink-0 ${
                           paymentMethod === "pay_at_property" ? "border-[#051f36] bg-[#051f36]" : "border-slate-300"
@@ -542,13 +681,30 @@ export function PaymentDetailsPage() {
                       />
                     </div>
                     <p className="text-xs text-slate-500 font-medium leading-relaxed">
-                      Pay directly at the property upon check-in or arrival. Availability will be verified and confirmed by the host.
+                      {hasNonStayItems
+                        ? "Pay directly upon arrival or at pickup. Availability will be verified and confirmed by the operator."
+                        : "Pay directly at the property upon check-in or arrival. Availability will be verified and confirmed by the host."}
                     </p>
                   </div>
                 </button>
                 )}
               </div>
             </div>
+
+            {hasMixedCurrencies && (
+              <div
+                role="alert"
+                className="flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+                <div>
+                  <p className="font-bold">Mixed currencies in your cart</p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-amber-800">
+                    Your cart contains items priced in different currencies. Please remove items so all items share one currency and book different-currency items separately.
+                  </p>
+                </div>
+              </div>
+            )}
 
             <FormAlert message={submitError} />
 
@@ -559,8 +715,8 @@ export function PaymentDetailsPage() {
               <Button
                 size="lg"
                 onClick={handleSubmit}
-                disabled={isSubmitting}
-                className={cn("flex-1 group", isSubmitting && "bg-slate-300 text-slate-500")}
+                disabled={isSubmitting || hasMixedCurrencies}
+                className={cn("flex-1 group", (isSubmitting || hasMixedCurrencies) && "bg-slate-300 text-slate-500")}
               >
                 {isSubmitting ? (
                   <><Loader2 className="w-4 h-4 animate-spin" /> {payingOnline ? "Redirecting to secure payment..." : "Processing..."}</>

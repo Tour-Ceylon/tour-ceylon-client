@@ -53,6 +53,13 @@ const DEFAULT_FILTERS: FiltersState = {
   difficulty: [],
 };
 
+function formatLocalDateParam(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export function BrowsePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -250,7 +257,13 @@ export function BrowsePage() {
         return bUsd - aUsd;
       }
       if (sortBy === "rating") {
-        return (b.hotel_detail?.star_rating || 0) - (a.hotel_detail?.star_rating || 0);
+        const ratingOf = (item: ListingResponse) => {
+          const raw = item as unknown as Record<string, unknown>;
+          const reviewRating = Number(raw.average_rating ?? raw.rating ?? 0);
+          if (Number.isFinite(reviewRating) && reviewRating > 0) return reviewRating;
+          return item.hotel_detail?.star_rating || 0;
+        };
+        return ratingOf(b) - ratingOf(a);
       }
       return 0;
     });
@@ -284,6 +297,21 @@ export function BrowsePage() {
     newParams.set("rooms", params.rooms.toString());
     
     router.push(`/browse?${newParams.toString()}`, { scroll: false });
+  };
+
+  const buildDetailUrl = (listingId: string): string => {
+    const params = new URLSearchParams();
+    if (searchDateRange?.from && !Number.isNaN(searchDateRange.from.getTime())) {
+      params.set("from", formatLocalDateParam(searchDateRange.from));
+    }
+    if (searchDateRange?.to && !Number.isNaN(searchDateRange.to.getTime())) {
+      params.set("to", formatLocalDateParam(searchDateRange.to));
+    }
+    if (searchAdults > 0) params.set("adults", String(searchAdults));
+    if (searchChildren > 0) params.set("children", String(searchChildren));
+    if (searchRooms > 0) params.set("rooms", String(searchRooms));
+    const qs = params.toString();
+    return qs ? `/detail/${listingId}?${qs}` : `/detail/${listingId}`;
   };
 
   if (!isMounted) {
@@ -470,7 +498,7 @@ export function BrowsePage() {
                     key={listing.id}
                     listing={listing}
                     viewMode={viewMode}
-                    onClick={() => router.push(`/detail/${listing.id}`)}
+                    onClick={() => router.push(buildDetailUrl(listing.id))}
                   />
                 ))}
               </div>

@@ -28,6 +28,27 @@ import { TAX_LABEL, applyTax } from "@/lib/pricing/bookingTotals";
  * claim taxes were "Included", while the checkout then added 12% on top — so
  * the guest was quoted one number here and charged another two screens later.
  */
+function getTodayLocalIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function getNextDayIso(isoDate: string): string {
+  const parsed = Date.parse(`${isoDate}T00:00:00Z`);
+  if (!Number.isFinite(parsed)) {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const y = tomorrow.getFullYear();
+    const m = String(tomorrow.getMonth() + 1).padStart(2, "0");
+    const d = String(tomorrow.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+  return new Date(parsed + 86_400_000).toISOString().slice(0, 10);
+}
+
 export function BookingSidebar({
   selection,
   checkInDate,
@@ -40,6 +61,7 @@ export function BookingSidebar({
   allRoomsSoldOut,
   inCart,
   onReserve,
+  addOnsTotal = 0,
 }: {
   selection: RoomSelection;
   checkInDate: string;
@@ -53,7 +75,11 @@ export function BookingSidebar({
   allRoomsSoldOut: boolean;
   inCart: boolean;
   onReserve: () => void;
+  /** Selected optional add-ons, in the room currency; added to the subtotal before tax. */
+  addOnsTotal?: number;
 }) {
+  const todayIso = getTodayLocalIso();
+  const nextDayAfterCheckIn = getNextDayIso(checkInDate >= todayIso ? checkInDate : todayIso);
   const nights = countNights(checkInDate, checkOutDate);
   const { summary, currencySubtotals, hasSelection } = selection;
 
@@ -113,6 +139,7 @@ export function BookingSidebar({
               <input
                 type="date"
                 value={checkInDate}
+                min={todayIso}
                 onChange={(event) => onCheckInChange(event.target.value)}
                 className="w-full min-w-0 max-w-full bg-transparent border-0 font-bold text-xs text-foreground p-0 focus:outline-none cursor-pointer"
               />
@@ -127,7 +154,7 @@ export function BookingSidebar({
               <input
                 type="date"
                 value={checkOutDate}
-                min={checkInDate}
+                min={nextDayAfterCheckIn}
                 onChange={(event) => onCheckOutChange(event.target.value)}
                 className="w-full min-w-0 max-w-full bg-transparent border-0 font-bold text-xs text-foreground p-0 focus:outline-none cursor-pointer"
               />
@@ -170,7 +197,8 @@ export function BookingSidebar({
                         {entry.qty}x {entry.option.name}
                       </div>
                       <div className="text-[11px] font-medium text-muted-foreground break-words">
-                        {formatCurrency(Number(entry.option.price), entry.currency)} per night each
+                        {formatCurrency(entry.effectivePrice, entry.currency)} per night each
+                        {entry.ratePlan === "non_refundable" ? " · Non-refundable" : ""}
                       </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
@@ -298,6 +326,14 @@ export function BookingSidebar({
                 {nights} night{nights !== 1 ? "s" : ""}
               </span>
             </div>
+            {addOnsTotal > 0 && currencySubtotals.length === 1 && (
+              <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground min-w-0">
+                <span className="shrink-0">Add-ons</span>
+                <span className="font-semibold min-w-0 text-right break-words">
+                  +{formatCurrency(addOnsTotal, currencySubtotals[0].currency)}
+                </span>
+              </div>
+            )}
             {currencySubtotals.map((subtotal) => (
               <div
                 key={`subtotal-${subtotal.currency}`}
@@ -307,7 +343,7 @@ export function BookingSidebar({
                   Subtotal{currencySubtotals.length > 1 ? ` (${subtotal.currency})` : ""}
                 </span>
                 <span className="font-semibold min-w-0 text-right break-words">
-                  {formatCurrency(applyTax(subtotal.perNight * nights).subtotal, subtotal.currency)}
+                  {formatCurrency(applyTax(subtotal.perNight * nights + (currencySubtotals.length === 1 ? addOnsTotal : 0)).subtotal, subtotal.currency)}
                 </span>
               </div>
             ))}
@@ -324,7 +360,7 @@ export function BookingSidebar({
                   {currencySubtotals.length > 1 ? ` (${subtotal.currency})` : ""}
                 </span>
                 <span className="font-semibold min-w-0 text-right break-words">
-                  {formatCurrency(applyTax(subtotal.perNight * nights).taxes, subtotal.currency)}
+                  {formatCurrency(applyTax(subtotal.perNight * nights + (currencySubtotals.length === 1 ? addOnsTotal : 0)).taxes, subtotal.currency)}
                 </span>
               </div>
             ))}
@@ -337,7 +373,7 @@ export function BookingSidebar({
                   Total{currencySubtotals.length > 1 ? ` (${subtotal.currency})` : ""}
                 </span>
                 <span className="min-w-0 text-right break-words">
-                  {formatCurrency(applyTax(subtotal.perNight * nights).total, subtotal.currency)}
+                  {formatCurrency(applyTax(subtotal.perNight * nights + (currencySubtotals.length === 1 ? addOnsTotal : 0)).total, subtotal.currency)}
                 </span>
               </div>
             ))}

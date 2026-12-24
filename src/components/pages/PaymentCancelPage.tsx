@@ -3,11 +3,19 @@
 import * as React from "react";
 import Link from "next/link";
 import { XCircle } from "lucide-react";
-import { clearPendingPayment } from "@/lib/payments";
+import { clearPendingPayment, readPendingPayment } from "@/lib/payments";
 import { Button } from "@/components/ui/button";
 
 export function PaymentCancelPage() {
-  React.useEffect(() => clearPendingPayment(), []);
+  const [returnPath, setReturnPath] = React.useState("/checkout");
+
+  React.useEffect(() => {
+    const pending = readPendingPayment();
+    if (pending?.returnPath && pending.returnPath.startsWith("/") && !pending.returnPath.startsWith("//")) {
+      setReturnPath(pending.returnPath);
+    }
+    clearPendingPayment();
+  }, []);
 
   return (
     <div className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-4 py-16 text-center">
@@ -18,7 +26,7 @@ export function PaymentCancelPage() {
       </p>
       <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
         <Button asChild>
-          <Link href="/checkout">Return to Checkout</Link>
+          <Link href={returnPath}>Return to Checkout</Link>
         </Button>
         <Button asChild variant="secondary">
           <Link href="/">Back to Home</Link>

@@ -81,14 +81,45 @@ export interface UiListing {
   longitude: number | null;
 }
 
+export type StayRatePlan = "standard" | "non_refundable";
+
+export interface RoomDiscount {
+  label?: string;
+  type?: string;
+  discountType?: string;
+  value?: number | string;
+  isActive?: boolean;
+  is_active?: boolean;
+  active?: boolean;
+}
+
+export interface EffectiveRoomPriceResult {
+  effectivePrice: number;
+  originalBasePrice: number;
+  discountTotal: number;
+  discountPercent: number;
+  ratePlan: StayRatePlan;
+  nonRefundableDiscountPercent: number;
+  appliedDiscounts: Array<{
+    label: string;
+    type: "percentage" | "flat" | "non_refundable";
+    value: number;
+    reduction: number;
+  }>;
+}
+
 export interface UiHotelRoomOption {
   id: string;
+  roomTypeId?: string;
   name: string;
+  description?: string | null;
   occupancyLabel: string | null;
   bookingLabel: string;
   price: number;
   currency: CurrencyCode;
   isRecommended: boolean;
+  discounts?: RoomDiscount[];
+  smoking?: boolean | null;
   bedConfiguration?: Record<string, any>;
   bathroom?: Record<string, any>;
   size?: string | null;
@@ -128,6 +159,8 @@ export interface UiExperienceOption {
   occupancyLabel: string | null;
   bookingLabel: string;
   booking_unit?: string;
+  capacityMin?: number | null;
+  capacityMax?: number | null;
   price: number;
   currency: CurrencyCode;
   isRecommended: boolean;
@@ -1206,20 +1239,39 @@ export function formatCurrencyUSD(amount: number) {
   }).format(amount / LKR_TO_USD_RATE);
 }
 
-export function formatCurrency(value: number, currency: CurrencyCode | string = "USD"): string {
+export function formatCurrency(
+  value: number,
+  currency: CurrencyCode | string = "USD",
+  exact = false
+): string {
   const code = String(currency || "USD").toUpperCase();
   if (code === "LKR" || code === "USD") {
     const usd = toUsdAmount(value, code);
-    const small = Math.abs(usd) > 0 && Math.abs(usd) < 10;
+    const showCents = exact || (Math.abs(usd) > 0 && Math.abs(usd) < 10);
     return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency: "USD",
-      minimumFractionDigits: small ? 2 : 0,
-      maximumFractionDigits: small ? 2 : 0,
+      minimumFractionDigits: showCents ? 2 : 0,
+      maximumFractionDigits: showCents ? 2 : 0,
     }).format(usd);
   }
-  const normalized = Number.isInteger(value) ? value.toLocaleString("en-US") : value.toFixed(2);
+  const num = Number(value);
+  if (!Number.isFinite(num)) return `${code} 0${exact ? ".00" : ""}`;
+  if (exact) {
+    return `${code} ${num.toLocaleString("en-US", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  }
+  const normalized = Number.isInteger(num) ? num.toLocaleString("en-US") : num.toFixed(2);
   return `${code} ${normalized}`;
+}
+
+export function formatExactCurrency(
+  value: number,
+  currency: CurrencyCode | string = "USD"
+): string {
+  return formatCurrency(value, currency, true);
 }
 
 export function listingToTripType(listing: ListingResponse): TripItem["type"] {
@@ -1326,9 +1378,204 @@ function roomImageUrls(roomType: StayPropertyResponse["roomTypes"][number] | und
     .map((image) => image.url);
 }
 
+const MIN_ROOM_PRICE = 1;
+const MAX_NON_REFUNDABLE_DISCOUNT = 50;
+const NR_DISCOUNT_REGEX = /(\d+(?:\.\d+)?)\s*%\s*(?:early-bird\s*)?discount/i;
+
+function roundHalfUpCents(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.round((value + Number.EPSILON) * 100) / 100;
+}
+
+function toFiniteNumber(value: unknown): number | null {
+  if (value === null || value === undefined || typeof value === "boolean") return null;
+  const trimmed = typeof value === "string" ? value.trim() : value;
+  if (trimmed === "") return null;
+  const parsed = Number(trimmed);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
+ * Extract the non-refundable discount percentage (0..50) from StayProperty.policies,
+ * matching server `app/services/stay_pricing.py:parse_non_refundable_discount_percent`.
+ */
+export function parseNonRefundableDiscountPercent(
+  policies?: Record<string, any> | null
+): number {
+  if (!policies || typeof policies !== "object") return 0;
+
+  const ratePlans = policies.ratePlans ?? policies.rate_plans;
+  const sources: Record<string, any>[] =
+    ratePlans && typeof ratePlans === "object" ? [ratePlans, policies] : [policies];
+
+  for (const src of sources) {
+    for (const key of ["nonRefundableDiscountPercent", "non_refundable_discount_percent"]) {
+      const parsed = toFiniteNumber(src[key]);
+      if (parsed !== null) {
+        return Math.min(Math.max(parsed, 0), MAX_NON_REFUNDABLE_DISCOUNT);
+      }
+    }
+  }
+
+  for (const src of sources) {
+    for (const key of [
+      "nonRefundablePolicy",
+      "non_refundable_policy",
+      "nonRefundablePriceNote",
+      "non_refundable_price_note",
+    ]) {
+      const text = src[key];
+      if (typeof text === "string" && text.trim()) {
+        const match = NR_DISCOUNT_REGEX.exec(text);
+        if (match) {
+          const parsed = toFiniteNumber(match[1]);
+          if (parsed !== null) {
+            return Math.min(Math.max(parsed, 0), MAX_NON_REFUNDABLE_DISCOUNT);
+          }
+        }
+      }
+    }
+  }
+
+  return 0;
+}
+
+export function isNonRefundableRatePlanAvailable(
+  policies?: Record<string, any> | null
+): boolean {
+  if (!policies || typeof policies !== "object") return false;
+  const ratePlans = (policies.ratePlans ?? policies.rate_plans) as Record<string, any> | undefined;
+  if (
+    ratePlans?.nonRefundableEnabled === false ||
+    ratePlans?.non_refundable_enabled === false ||
+    policies.nonRefundableEnabled === false ||
+    policies.non_refundable_enabled === false
+  ) {
+    return false;
+  }
+  if (parseNonRefundableDiscountPercent(policies) > 0) return true;
+  if (
+    ratePlans?.nonRefundableEnabled === true ||
+    ratePlans?.non_refundable_enabled === true ||
+    policies.nonRefundableEnabled === true ||
+    policies.non_refundable_enabled === true
+  ) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Pure helper computing effective nightly room price after active room discounts
+ * and optional non-refundable rate plan, matching server `stay_pricing.py`.
+ */
+export function computeEffectiveRoomPrice(
+  basePrice: unknown,
+  discounts?: RoomDiscount[] | null,
+  ratePlan: StayRatePlan | string | null = "standard",
+  policies?: Record<string, any> | null
+): EffectiveRoomPriceResult {
+  const rawBase = toFiniteNumber(basePrice);
+  const originalBase = rawBase !== null && rawBase > 0 ? roundHalfUpCents(rawBase) : 0;
+  const normalizedPlan: StayRatePlan =
+    String(ratePlan || "standard").trim().toLowerCase() === "non_refundable"
+      ? "non_refundable"
+      : "standard";
+
+  if (originalBase <= 0) {
+    return {
+      effectivePrice: 0,
+      originalBasePrice: 0,
+      discountTotal: 0,
+      discountPercent: 0,
+      ratePlan: normalizedPlan,
+      nonRefundableDiscountPercent: 0,
+      appliedDiscounts: [],
+    };
+  }
+
+  let current = originalBase;
+  const appliedDiscounts: EffectiveRoomPriceResult["appliedDiscounts"] = [];
+
+  for (const disc of discounts ?? []) {
+    if (!disc || typeof disc !== "object") continue;
+    if (disc.isActive === false || disc.is_active === false || disc.active === false) continue;
+
+    const val = toFiniteNumber(disc.value);
+    if (val === null || val <= 0) continue;
+
+    const dType = String(disc.type || disc.discountType || "percentage").trim().toLowerCase();
+    const label = String(disc.label || "").trim();
+
+    if (dType === "percentage" || dType === "percent" || dType === "pct") {
+      const pct = Math.min(Math.max(val, 0), 100);
+      const reduction = current * (pct / 100);
+      const nextPrice = Math.max(MIN_ROOM_PRICE, current - reduction);
+      const actualReduction = current - nextPrice;
+      current = nextPrice;
+      appliedDiscounts.push({
+        label: label || `${pct}% off`,
+        type: "percentage",
+        value: pct,
+        reduction: roundHalfUpCents(actualReduction),
+      });
+    } else if (dType === "flat" || dType === "fixed" || dType === "amount") {
+      const nextPrice = Math.max(MIN_ROOM_PRICE, current - val);
+      const actualReduction = current - nextPrice;
+      current = nextPrice;
+      appliedDiscounts.push({
+        label: label || "Flat discount",
+        type: "flat",
+        value: val,
+        reduction: roundHalfUpCents(actualReduction),
+      });
+    }
+  }
+
+  let nrPct = 0;
+  if (normalizedPlan === "non_refundable") {
+    nrPct = parseNonRefundableDiscountPercent(policies);
+    if (nrPct > 0) {
+      const nrReduction = current * (nrPct / 100);
+      const nextPrice = Math.max(MIN_ROOM_PRICE, current - nrReduction);
+      const actualReduction = current - nextPrice;
+      current = nextPrice;
+      appliedDiscounts.push({
+        label: `Non-refundable (${nrPct}%)`,
+        type: "non_refundable",
+        value: nrPct,
+        reduction: roundHalfUpCents(actualReduction),
+      });
+    }
+  }
+
+  const effectivePrice = roundHalfUpCents(current);
+  const discountTotal = roundHalfUpCents(Math.max(0, originalBase - effectivePrice));
+  const discountPercent =
+    originalBase > 0 ? Math.round((discountTotal / originalBase) * 100) : 0;
+
+  return {
+    effectivePrice,
+    originalBasePrice: originalBase,
+    discountTotal,
+    discountPercent,
+    ratePlan: normalizedPlan,
+    nonRefundableDiscountPercent: nrPct,
+    appliedDiscounts,
+  };
+}
+
 export function cleanRoomTypeName(name: string): string {
   if (!name || name === "BedRoom" || name === "Bedroom") return "Standard Room";
   return name.trim();
+}
+
+function resolveRoomSmoking(roomType: StayPropertyResponse["roomTypes"][number] | undefined): boolean | null {
+  if (!roomType) return null;
+  if (typeof roomType.smoking === "boolean") return roomType.smoking;
+  const metaSmoking = (roomType as any)?.metadata?.smoking;
+  if (typeof metaSmoking === "boolean") return metaSmoking;
+  return null;
 }
 
 export function getHotelRoomOptions(
@@ -1337,6 +1584,7 @@ export function getHotelRoomOptions(
 ): UiHotelRoomOption[] {
   const rawOptions: UiHotelRoomOption[] = [];
   const variants = Array.isArray(listing.variants) ? listing.variants : [];
+  const roomTypesList = Array.isArray(stayProperty?.roomTypes) ? stayProperty.roomTypes : [];
 
   if (variants.length > 0) {
     const sortedVariants = variants
@@ -1347,18 +1595,32 @@ export function getHotelRoomOptions(
       });
 
     sortedVariants.forEach((variant) => {
-      const roomType = stayProperty?.roomTypes?.find((rt) => rt.name === variant.name);
+      const normalizedVariantName = variant.name.trim().toLowerCase();
+      const cleanedVariantName = cleanRoomTypeName(variant.name).toLowerCase();
+      const roomType =
+        roomTypesList.find((rt) => (rt as any)?.metadata?.sourceVariantId === variant.id) ??
+        roomTypesList.find((rt) => rt.name === variant.name) ??
+        roomTypesList.find((rt) => rt.name.trim().toLowerCase() === normalizedVariantName) ??
+        roomTypesList.find((rt) => cleanRoomTypeName(rt.name).toLowerCase() === cleanedVariantName);
       const displayName = cleanRoomTypeName(variant.name);
       const unitCount = (roomType as any)?.count ?? (roomType as any)?.total_units ?? (roomType as any)?.roomUnits?.length ?? 1;
+      const roomBasePrice =
+        roomType?.basePrice !== null && roomType?.basePrice !== undefined && Number(roomType.basePrice) > 0
+          ? Number(roomType.basePrice)
+          : (variant.pricing?.amount ?? 0);
 
       rawOptions.push({
         id: variant.id,
+        roomTypeId: roomType?.id,
         name: displayName,
+        description: normalizeText(roomType?.description),
         occupancyLabel: formatRangeLabel(variant.capacity_min, variant.capacity_max),
         bookingLabel: formatBookingUnitLabel(variant.booking_unit),
-        price: variant.pricing?.amount ?? 0,
-        currency: variant.pricing?.currency ?? listing.base_currency,
+        price: roomBasePrice,
+        currency: ((roomType?.currency as CurrencyCode | undefined) ?? variant.pricing?.currency ?? listing.base_currency),
         isRecommended: variant.is_default,
+        discounts: Array.isArray(roomType?.discounts) ? roomType.discounts : [],
+        smoking: resolveRoomSmoking(roomType),
         bedConfiguration: roomType?.bedConfiguration,
         bathroom: roomType?.bathroom,
         size: roomType?.size,
@@ -1376,19 +1638,22 @@ export function getHotelRoomOptions(
       });
     });
   } else {
-    const roomTypes = Array.isArray(stayProperty?.roomTypes) ? stayProperty.roomTypes : [];
-    roomTypes.forEach((rt, index) => {
+    roomTypesList.forEach((rt, index) => {
       const displayName = cleanRoomTypeName(rt.name);
       const unitCount = (rt as any).count ?? (rt as any).total_units ?? (rt as any).roomUnits?.length ?? 1;
 
       rawOptions.push({
         id: rt.id || `rt_${index}`,
+        roomTypeId: rt.id,
         name: displayName,
+        description: normalizeText(rt.description),
         occupancyLabel: rt.maxGuests ? `Up to ${rt.maxGuests} Guests` : "Per room",
         bookingLabel: "Per Night",
         price: typeof rt.basePrice === "number" ? rt.basePrice : Number(rt.basePrice) || 0,
         currency: (rt.currency || listing.base_currency || "USD") as CurrencyCode,
         isRecommended: index === 0,
+        discounts: Array.isArray(rt.discounts) ? rt.discounts : [],
+        smoking: resolveRoomSmoking(rt),
         bedConfiguration: rt.bedConfiguration,
         bathroom: rt.bathroom,
         size: rt.size,
@@ -1496,6 +1761,8 @@ export function getExperienceOptions(listing: ListingResponse): UiExperienceOpti
         occupancyLabel: formatRangeLabel(variant.capacity_min, variant.capacity_max),
         bookingLabel: formatBookingUnitLabel(variant.booking_unit),
         booking_unit: variant.booking_unit,
+        capacityMin: variant.capacity_min,
+        capacityMax: variant.capacity_max,
         price: variant.pricing?.amount ?? 0,
         currency: variant.pricing?.currency ?? listing.base_currency,
         isRecommended: variant.is_default,

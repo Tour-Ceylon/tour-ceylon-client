@@ -28,12 +28,13 @@ export interface RequestRow {
   cancellable: boolean;
   cancelled: boolean;
   createdAt?: string;
+  email?: string;
 }
 
 type InquiryLike = Pick<
   MyBookingInquiry,
   "reference" | "status" | "cartItems" | "total" | "currency" | "paymentMethod" | "payment_status"
-> & { created_at?: string };
+> & { created_at?: string; email?: string };
 
 export function inquiryRow(inquiry: InquiryLike | BookingInquiryPublicView): RequestRow {
   const status = inquiry.status as InquiryStatus;
@@ -61,6 +62,7 @@ export function inquiryRow(inquiry: InquiryLike | BookingInquiryPublicView): Req
     cancellable: !isCompleted && canCustomerCancel(status),
     cancelled: status === "cancelled",
     createdAt: inquiry.created_at,
+    email: "email" in inquiry && typeof inquiry.email === "string" ? inquiry.email : undefined,
   };
 }
 
@@ -87,5 +89,6 @@ export function transferRow(transfer: MyTransportBooking): RequestRow {
     statusStyle: INQUIRY_STATUS_STYLES[styleKey],
     cancellable: canCancelTransfer(status, transfer.assignment_status),
     cancelled: status === "cancelled",
+    email: transfer.customer_email,
   };
 }

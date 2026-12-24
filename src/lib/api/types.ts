@@ -84,7 +84,10 @@ export interface TourDetailResponse {
   duration_days: number | null;
   route_summary: string | null;
   meeting_point: string | null;
+  category_id?: string | null;
+  additional_categories?: string[] | null;
   itinerary_highlights: string[] | null;
+  itinerary?: any[] | null;
   included_items: string[] | null;
   excluded_items: string[] | null;
   languages: string[] | null;
@@ -102,6 +105,8 @@ export interface TourDetailResponse {
   what_to_bring: string[] | null;
   child_policy: string | null;
   accessibility_info: string | null;
+  pricing_config?: Record<string, any> | null;
+  extra_details?: Record<string, any> | null;
   created_at?: string;
   updated_at?: string;
 }
@@ -456,6 +461,8 @@ export interface PackageItineraryDay {
   title: string;
   description: string;
   overnight?: string;
+  meals?: string[] | null;
+  activities?: string[] | null;
 }
 
 export interface PackageAddOnDetail {
@@ -518,6 +525,8 @@ export interface StructuredPackageDay {
   overview?: string | null;
   description?: string | null;
   overnight?: string | null;
+  meals?: string[] | null;
+  activities?: string[] | null;
   accommodation?: PackageDayAccommodation | null;
   blocks?: PackageDayBlock[];
   media?: PackageDayMedia[];
@@ -543,6 +552,24 @@ export interface PackageResponse {
   basePrice: number;
   image?: string | null;
   category: string;
+  categoryId?: string;
+  categoryName?: string;
+  additionalCategories?: string[];
+  tourType?: string;
+  guideType?: string;
+  languages?: string[];
+  meetingPoint?: string | null;
+  pickupAvailable?: boolean;
+  dropoffAvailable?: boolean;
+  pickupNotes?: string | null;
+  dropoffNotes?: string | null;
+  groupSizeMin?: number | null;
+  groupSizeMax?: number | null;
+  whatToBring?: string[];
+  childPolicy?: string | null;
+  accessibilityInfo?: string | null;
+  cancellationPolicy?: string | null;
+  extraDetails?: Record<string, any>;
   includes: string[];
   exclusions: string[];
   highlights: string[];
@@ -592,14 +619,34 @@ export interface BookingInquiryRequest {
     listingId: string;
     title: string;
     travelDate?: string;
+    travelDateEnd?: string;
+    travelDateRaw?: string;
     travelCount: number;
+    adultCount?: number;
+    childCount?: number;
+    childPrice?: number;
+    selectedAddOns?: Array<{
+      id: string;
+      name: string;
+      price: number;
+      quantity: number;
+    }>;
     price: number;
     baseCurrency: string;
+    ratePlan?: "standard" | "non_refundable";
+    passengers?: number;
+    jeepCount?: number;
+    selectedTimeSlot?: string;
+    variantId?: string;
+    variantName?: string;
+    bookingUnit?: BookingUnit;
     selectedRooms?: Array<{
       roomId: string;
+      roomTypeId?: string;
       roomName: string;
       qty: number;
       price: number;
+      ratePlan?: "standard" | "non_refundable";
     }>;
   }>;
   /** How the guest intends to pay (FLOW-1): a real field, no longer text inside specialRequests. */
@@ -618,6 +665,18 @@ export type InquiryStatus =
   | "quoted"
   | "converted_to_booking"
   | "cancelled";
+
+export interface BookingCancelPreview {
+  has_online_payment: boolean;
+  payment_status: string | null;
+  paid_amount: number;
+  currency: string;
+  refund_amount: number;
+  refund_percent: number;
+  policy_tag: string;
+  is_non_refundable: boolean;
+  summary: string;
+}
 
 export interface BookingInquiryResponse {
   id: string;
@@ -647,10 +706,20 @@ export interface BookingInquiryPublicView {
     travelDate?: string | null;
     travelDateEnd?: string | null;
     travelCount: number;
+    childPrice?: number;
     price: number;
     baseCurrency: string;
     bookingUnit?: string | null;
     booking_unit?: string | null;
+    variantName?: string | null;
+    selectedTimeSlot?: string | null;
+    jeepCount?: number | null;
+    passengers?: number | null;
+    adultCount?: number | null;
+    childCount?: number | null;
+    selectedAddOns?: Array<{ id?: string; name?: string; price?: number; quantity?: number }> | null;
+    hotelTierId?: string | null;
+    hotelTierName?: string | null;
     roomAllocation?: Record<string, number> | null;
     selectedRooms?: Array<{ roomName?: string; qty?: number }> | null;
   }>;
@@ -940,10 +1009,13 @@ export interface StayRoomTypeResponse {
   maxGuests: string | null;
   basePrice: number | null;
   currency: string;
+  smoking?: boolean | null;
+  guestAccess?: boolean | null;
   bedConfiguration: Record<string, any>;
   bathroom: Record<string, any>;
   discounts: any[];
   images?: Array<{ url: string; alt?: string; sortOrder?: number; isPrimary?: boolean }>;
+  metadata?: Record<string, any>;
   roomUnits: StayRoomUnitResponse[];
 }
 

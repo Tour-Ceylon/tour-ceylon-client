@@ -5,6 +5,13 @@ import { useAuth } from "@clerk/nextjs";
 import type { BookingStatus, BookingUnit, CurrencyCode, WishlistItemType } from "@/lib/api/types";
 import { getWishlist, toggleWishlistItem } from "@/lib/api/services";
 
+export interface SelectedAddOnItem {
+  id: string;
+  name: string;
+  price: number;
+  quantity: number;
+}
+
 export interface TripItem {
   id: string;
   listingId?: string;
@@ -33,10 +40,29 @@ export interface TripItem {
   day?: number;
   cancellation?: string;
   travelDate?: string;
+  travelDateEnd?: string;
+  travelDateConfirmed?: boolean;
   travelCount?: number;
+  adultCount?: number;
+  childCount?: number;
+  childPrice?: number;
+  selectedAddOns?: SelectedAddOnItem[];
   unitPriceMinor?: number;
   allowPayAtProperty?: boolean;
   paymentPolicy?: string;
+  ratePlan?: "standard" | "non_refundable";
+  checkInDate?: string;
+  checkOutDate?: string;
+  passengers?: number;
+  jeepCount?: number;
+  selectedRooms?: Array<{
+    roomId: string;
+    roomTypeId?: string;
+    roomName: string;
+    qty: number;
+    price: number;
+    ratePlan?: "standard" | "non_refundable";
+  }>;
 }
 
 /**
@@ -69,8 +95,12 @@ export interface TripItem {
 export function isTravelDatePlaceholder(item: TripItem): boolean {
   const date = item.travelDate;
   if (!date) return true;
+  if (item.travelDateConfirmed === true) return false;
   if (date.includes(" to ")) return false;
   if (date.includes("T")) return false;
+  // Safari items added via SafariDetailTemplate always carry an explicit date along with
+  // a session slot or variant, so a bare YYYY-MM-DD (including today) is user-selected.
+  if (item.type === "safari" && (item.selectedTimeSlot || item.variantId)) return false;
   return date === todayDateStr();
 }
 
@@ -84,6 +114,9 @@ export interface BookingConfirmationItem {
       hardcoded a "$" over LKR and USD alike. */
   currency?: string;
   travelDate: string;
+  variantName?: string;
+  hotelTierName?: string;
+  travelCount?: number;
 }
 
 export interface BookingConfirmationState {
@@ -241,11 +274,13 @@ export function TripProvider({ children }: { children: ReactNode }) {
 
   const addToCart = (item: TripItem) => {
     const todayStr = todayDateStr();
+    const hasExplicitDate = Boolean(item.travelDate);
     const normalized: TripItem = {
       ...item,
       listingId: item.listingId || item.id,
       unitPriceMinor: item.unitPriceMinor ?? toMinor(item.price),
       travelDate: item.travelDate || todayStr,
+      travelDateConfirmed: item.travelDateConfirmed ?? hasExplicitDate,
       travelCount: item.travelCount ?? travelers,
     };
 
@@ -264,7 +299,7 @@ export function TripProvider({ children }: { children: ReactNode }) {
     setCart((prev) =>
       prev.map((item) =>
         item.id === id
-          ? { ...item, travelDate: date.toISOString() }
+          ? { ...item, travelDate: date.toISOString(), travelDateConfirmed: true }
           : item
       )
     );

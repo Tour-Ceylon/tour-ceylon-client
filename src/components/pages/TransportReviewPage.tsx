@@ -123,6 +123,7 @@ export function TransportReviewPage() {
   const [payOnline, setPayOnline] = React.useState(ONLINE_PAYMENTS_ENABLED);
   // Set once the booking exists, so a payment retry never creates a second booking.
   const createdBooking = React.useRef<{ id: string; reference: string } | null>(null);
+  const attemptRef = React.useRef(1);
   const countryManuallyEditedRef = React.useRef(false);
 
   // Auto-fill from signed-in user if empty
@@ -329,7 +330,7 @@ export function TransportReviewPage() {
               booking_reference: response.booking_reference,
               customer_email: form.email.trim(),
             },
-            `tr-${response.id}`
+            `tr-${response.id}-${attemptRef.current}`
           );
           savePendingPayment({
             paymentId: checkout.payment_id,
@@ -337,22 +338,26 @@ export function TransportReviewPage() {
             email: form.email.trim(),
             amount: total,
             currency: draft.vehicle.currency || "USD",
+            returnPath: "/booking/transport",
           });
           await startOnsitePayment(checkout.url, checkout.method, checkout.fields, {
             onCompleted: () => {
               clearDraft();
             },
             onDismissed: () => {
+              attemptRef.current += 1;
               setIsSubmitting(false);
               setSubmitError("Payment window was closed. Your transfer request is still saved — click Pay to retry.");
             },
             onError: (msg) => {
+              attemptRef.current += 1;
               setIsSubmitting(false);
               setSubmitError(msg);
             },
           });
           return;
         } catch (paymentError) {
+          attemptRef.current += 1;
           // The booking already exists, so keep the form and let the customer retry the payment.
           console.error("Could not start online payment", paymentError);
           const reason =

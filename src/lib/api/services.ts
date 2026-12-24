@@ -1,6 +1,7 @@
 import { ApiError, apiRequest } from "@/lib/api/client";
 import type {
   AuthResponse,
+  BookingCancelPreview,
   BookingCreateRequest,
   BookingInquiryRequest,
   BookingInquiryResponse,
@@ -185,13 +186,20 @@ export async function toggleWishlistItem(
 export async function getListingAvailability(
   listingId: string,
   startDate: string,
-  endDate: string
+  endDate: string,
+  options?: { variantId?: string | null; timeSlot?: string | null }
 ): Promise<ListingAvailabilityResponse> {
   const params = new URLSearchParams({
     listingId,
     startDate,
     endDate,
   });
+  if (options?.variantId && UUID_REGEX.test(options.variantId)) {
+    params.set("variantId", options.variantId);
+  }
+  if (options?.timeSlot) {
+    params.set("timeSlot", options.timeSlot);
+  }
   return apiRequest<ListingAvailabilityResponse>(
     `/bookings/availability?${params.toString()}`,
     {
@@ -262,6 +270,18 @@ export async function getInquiryByReference(reference: string): Promise<BookingI
 /** FLOW-2: the signed-in customer's own requests. */
 export async function listMyInquiries(): Promise<MyBookingInquiry[]> {
   return apiRequest<MyBookingInquiry[]>("/booking-inquiries/me", { requiresAuth: true });
+}
+
+/** Preview the exact cancellation refund policy (0%, 50%, 100%) before a guest confirms cancellation. */
+export async function getBookingCancelPreview(
+  reference: string,
+  email: string
+): Promise<BookingCancelPreview> {
+  const params = new URLSearchParams({ email });
+  return apiRequest<BookingCancelPreview>(
+    `/booking-inquiries/reference/${encodeURIComponent(reference)}/cancel-preview?${params.toString()}`,
+    { requiresAuth: false }
+  );
 }
 
 /** FLOW-6: cancel a request. The email used to book proves ownership, so guests can cancel too. */
@@ -358,7 +378,7 @@ export async function getPaymentStatus(
 
   return apiRequest<PaymentStatusResponse>(
     `/payments/${encodeURIComponent(paymentId)}/status${query ? `?${query}` : ""}`,
-    { requiresAuth: false }
+    { requiresAuth: false, optionalAuth: true }
   );
 }
 
@@ -463,15 +483,47 @@ function shimListingToPackage(listing: any) {
           const text = typeof item === "string" ? item : String(item?.title || item?.name || item?.text || "");
           return /airport/i.test(text);
         });
-  const isPrivateTour =
-    typeof tourDetail.private_tour === "boolean"
-      ? tourDetail.private_tour
-      : typeof tourDetail.is_private === "boolean"
-      ? tourDetail.is_private
-      : !/group|shared/i.test(String(tourDetail.tour_type || ""));
+  const isPrivateTour = tourDetail.private_available !== false;
+  const tourType = tourDetail.private_available === false ? "Small Group Tour" : "Private Tour";
+
+  const languages: string[] = Array.isArray(tourDetail.languages)
+    ? tourDetail.languages.map((l: any) => String(l || "").trim()).filter(Boolean)
+    : [];
+  const guideType =
+    languages.length > 0
+      ? `${languages.join(", ")}-speaking guide`
+      : "English-speaking chauffeur guide";
 
   const cid = tourDetail.category_id || "adventure";
   const catMeta = TOUR_CATEGORIES_METADATA[cid];
+  const formattedCid = String(cid)
+    .split(/[-_ ]+/)
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+  const categoryName = catMeta?.name || formattedCid;
+
+  const additionalCategories: string[] = Array.isArray(tourDetail.additional_categories)
+    ? tourDetail.additional_categories
+    : Array.isArray(tourDetail.additionalCategories)
+    ? tourDetail.additionalCategories
+    : [];
+
+  const whatToBring: string[] = Array.isArray(tourDetail.what_to_bring)
+    ? tourDetail.what_to_bring
+    : Array.isArray(tourDetail.whatToBring)
+    ? tourDetail.whatToBring
+    : [];
+
+  const startLocation =
+    listing.startLocation ||
+    tourDetail.start_location ||
+    (destinationNames.length > 0 ? destinationNames[0] : null);
+  const endLocation =
+    listing.endLocation ||
+    tourDetail.end_location ||
+    (destinationNames.length > 0 ? destinationNames[destinationNames.length - 1] : null);
+
   const pricingConfig = tourDetail.pricing_config || tourDetail.pricingConfig || null;
   const enabledHotelTiers: any[] = Array.isArray(pricingConfig?.hotelTiers || pricingConfig?.hotel_tiers)
     ? (pricingConfig.hotelTiers || pricingConfig.hotel_tiers).filter((ht: any) => ht && ht.enabled !== false)
@@ -495,9 +547,9 @@ function shimListingToPackage(listing: any) {
   const computedBasePrice =
     Number(twoPaxTier?.pricePerPerson ?? twoPaxTier?.price_per_person) ||
     (tierPrices.length > 0 ? Math.min(...tierPrices) : 0) ||
-    listing.from_price?.amount ||
-    listing.variants?.[0]?.pricing?.amount ||
-    days * 120;
+    Number(listing.from_price?.amount || 0) ||
+    Number(listing.variants?.[0]?.pricing?.amount || 0) ||
+    0;
 
   return {
     ...listing,
@@ -523,6 +575,8 @@ function shimListingToPackage(listing: any) {
     },
     durationLabel,
     route: tourDetail.route_summary || listing.destination?.name || "",
+    startLocation,
+    endLocation,
     destinations: destinationObjects,
     signatureDestinations: destinationNames,
     quickFacts: {
@@ -531,13 +585,27 @@ function shimListingToPackage(listing: any) {
     },
     pickupLocation: tourDetail.pickup_location || null,
     dropoffLocation: tourDetail.dropoff_location || null,
+    meetingPoint: tourDetail.meeting_point ?? tourDetail.meetingPoint ?? null,
+    pickupAvailable: Boolean(tourDetail.pickup_available ?? tourDetail.pickupAvailable),
+    dropoffAvailable: Boolean(tourDetail.dropoff_available ?? tourDetail.dropoffAvailable),
+    pickupNotes: tourDetail.pickup_notes ?? tourDetail.pickupNotes ?? null,
+    dropoffNotes: tourDetail.dropoff_notes ?? tourDetail.dropoffNotes ?? null,
+    groupSizeMin: tourDetail.group_size_min ?? tourDetail.groupSizeMin ?? null,
+    groupSizeMax: tourDetail.group_size_max ?? tourDetail.groupSizeMax ?? null,
+    whatToBring,
+    childPolicy: tourDetail.child_policy ?? tourDetail.childPolicy ?? null,
+    accessibilityInfo: tourDetail.accessibility_info ?? tourDetail.accessibilityInfo ?? null,
+    cancellationPolicy: tourDetail.cancellation_policy ?? tourDetail.cancellationPolicy ?? null,
+    extraDetails: tourDetail.extra_details ?? tourDetail.extraDetails ?? {},
+    languages,
     tripStyle: tourDetail.difficulty_level || "Private Tour",
-    audienceTag: tourDetail.difficulty_level || catMeta?.name || "Private Tour",
-    tourType: "Private Tour",
-    guideType: "English-speaking chauffeur guide",
-    category: listing.listing_type || "tour",
+    audienceTag: tourDetail.difficulty_level || categoryName || "Private Tour",
+    tourType,
+    guideType,
+    category: categoryName,
     categoryId: cid,
-    categoryName: catMeta?.name || cid,
+    categoryName,
+    additionalCategories,
     basePrice: computedBasePrice,
     base_price: computedBasePrice,
     pricingConfig,

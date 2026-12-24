@@ -5,15 +5,24 @@ import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { FormAlert } from "@/components/states";
 import { Stepper } from "@/components/Stepper";
-import { ArrowRight, ArrowLeft, ShieldCheck, Sparkles, CreditCard, Building2, Lock } from "lucide-react";
-import { createBookingInquiry, createPaymentCheckout, getListingAvailability } from "@/lib/api/services";
-import { ONLINE_PAYMENTS_ENABLED, savePendingPayment, startOnsitePayment } from "@/lib/payments";
-import { formatCurrency } from "@/lib/mappers/listings";
-import { TAX_LABEL, cartDisplayTotals, cartItemDisplayTotal, cartItemQuantity } from "@/lib/pricing/bookingTotals";
+import { ArrowRight, ArrowLeft, ShieldCheck, Sparkles, CreditCard, Building2, Lock, AlertTriangle } from "lucide-react";
+import { checkStayAvailability, createBookingInquiry, createPaymentCheckout, getListingAvailability } from "@/lib/api/services";
+import {
+  ONLINE_PAYMENTS_ENABLED,
+  clearCreatedInquiry,
+  readCreatedInquiry,
+  saveCreatedInquiry,
+  savePendingPayment,
+  startOnsitePayment,
+} from "@/lib/payments";
+import { cleanRoomTypeName, formatCurrency } from "@/lib/mappers/listings";
+import { TAX_LABEL, toChargeAmount, cartDisplayTotals, cartItemDisplayTotal, cartItemQuantity } from "@/lib/pricing/bookingTotals";
 import type { BookingInquiryResponse } from "@/lib/api/types";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { PhoneInput } from "@/components/ui/PhoneInput";
+import { FieldError, INVALID_FIELD } from "@/components/states";
+import { CONTACT_LIMITS, suggestEmail, validateContact } from "@/lib/forms/contactValidation";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/ui/utils";
 
@@ -24,6 +33,7 @@ export function CheckoutPage() {
     clearCart,
     dates,
     travelers,
+    isHydrated,
     setBookingConfirmation,
   } = useTrip();
   const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
@@ -41,6 +51,7 @@ export function CheckoutPage() {
         String(item.paymentPolicy || "").toLowerCase()
       )
   );
+  const hasNonStayItems = cart.some((item) => item.type !== "stay");
   const [paymentPreference, setPaymentPreference] = useState<"online" | "pay_at_property">(
     ONLINE_PAYMENTS_ENABLED ? "online" : "pay_at_property"
   );
@@ -50,6 +61,7 @@ export function CheckoutPage() {
   const payingOnline = ONLINE_PAYMENTS_ENABLED && effectivePreference === "online";
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [contactLoaded, setContactLoaded] = useState(false);
 
   /* These are what this screen DISPLAYS: every line at `price x nights`, plus 12% tax.
      The server works out the real totals itself from the cart lines (FLOW-3) and the
@@ -92,6 +104,7 @@ export function CheckoutPage() {
         setForm((prev) => ({ ...prev, ...parsed }));
       }
     } catch {}
+    setContactLoaded(true);
   }, []);
 
   // Auto-fill from signed-in user if empty
@@ -136,12 +149,21 @@ export function CheckoutPage() {
     }
   }, [initialTravelers]);
 
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+
   const handleChange = (field: string, value: string | number) => {
     setForm((prev) => {
       const next = { ...prev, [field]: value };
       try {
         sessionStorage.setItem("bookingContactDetails", JSON.stringify(next));
       } catch {}
+      return next;
+    });
+    // Stop scolding a field as soon as the guest starts fixing it.
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
       return next;
     });
   };
@@ -162,7 +184,7 @@ export function CheckoutPage() {
 
   // Reset cached inquiry if cart, payment preference, or contact details change before retry
   const inquiryFingerprint = JSON.stringify({
-    cartIds: cart.map((c) => `${c.id}:${c.price}:${c.travelDate}:${c.travelCount}`),
+    cartIds: cart.map((c) => `${c.id}:${c.price}:${c.travelDate}:${c.travelCount}:${c.jeepCount || ""}:${c.selectedTimeSlot || ""}:${(c as any).ratePlan || ""}`),
     effectivePreference,
     firstName: form.firstName,
     lastName: form.lastName,
@@ -173,13 +195,28 @@ export function CheckoutPage() {
     specialRequests: form.specialRequests,
   });
   useEffect(() => {
-    createdInquiry.current = null;
+    if (!isHydrated || !contactLoaded) return;
+    const cached = readCreatedInquiry();
+    if (cached && cached.cartSig === inquiryFingerprint) {
+      createdInquiry.current = {
+        id: cached.id,
+        reference: cached.reference,
+        createdAt: cached.createdAt,
+      };
+    } else {
+      createdInquiry.current = null;
+      if (cached) clearCreatedInquiry();
+    }
     idempotencyKeyRef.current = null;
-  }, [inquiryFingerprint]);
+  }, [inquiryFingerprint, isHydrated, contactLoaded]);
+
+  const emailSuggestion = suggestEmail(form.email);
 
   const handleNextToPayment = () => {
-    if (!form.firstName || !form.lastName || !form.email || !form.phone || !form.nationality) {
-      setSubmitError("Please fill in all required fields including nationality.");
+    const found = validateContact(form);
+    setFieldErrors(found);
+    if (Object.keys(found).length > 0) {
+      setSubmitError("Please correct the highlighted fields before continuing.");
       return;
     }
     setSubmitError(null);
@@ -202,8 +239,15 @@ export function CheckoutPage() {
       return;
     }
 
-    if (!form.firstName || !form.lastName || !form.email || !form.phone || !form.nationality) {
-      setSubmitError("Please fill in all required fields including nationality.");
+    if (hasMixedCurrencies) {
+      setSubmitError("Your cart contains items priced in different currencies. Please book different-currency items separately.");
+      return;
+    }
+
+    const contactErrors = validateContact(form);
+    if (Object.keys(contactErrors).length > 0) {
+      setFieldErrors(contactErrors);
+      setSubmitError("Please correct the highlighted fields before continuing.");
       setStep(1);
       return;
     }
@@ -242,6 +286,13 @@ export function CheckoutPage() {
               : cartItemQuantity(item),
           price: item.price,
           baseCurrency: item.baseCurrency,
+          ratePlan: (item as any).ratePlan,
+          passengers: item.passengers,
+          jeepCount: item.jeepCount,
+          adultCount: item.adultCount,
+          childCount: item.childCount,
+          childPrice: item.childPrice,
+          selectedAddOns: item.selectedAddOns,
           selectedRooms: (item as any).selectedRooms,
           roomAllocation: (item as any).roomAllocation,
           hotelTierId: (item as any).hotelTierId,
@@ -249,12 +300,12 @@ export function CheckoutPage() {
           variantId: item.variantId,
           variantName: item.variantName,
           bookingUnit: item.bookingUnit,
-          selectedTimeSlot: (item as any).selectedTimeSlot,
+          selectedTimeSlot: item.selectedTimeSlot,
         };
       });
 
       // Pre-submit availability verification
-      for (const item of cartItems) {
+      for (const item of createdInquiry.current ? [] : cartItems) {
         if (item.listingId && item.travelDate) {
           try {
             let startDateStr = item.travelDate.split("T")[0];
@@ -269,9 +320,52 @@ export function CheckoutPage() {
               endDateStr = parts[1]?.trim() || parts[0].trim();
             }
             if (/^\d{4}-\d{2}-\d{2}$/.test(startDateStr) && /^\d{4}-\d{2}-\d{2}$/.test(endDateStr)) {
-              const avail = await getListingAvailability(item.listingId, startDateStr, endDateStr);
-              if (avail?.nights?.some((n) => n.available_units <= 0 || n.status === "blocked")) {
-                throw new Error(`"${item.title}" is no longer available for ${startDateStr}. Please choose alternative dates.`);
+              if (Array.isArray(item.selectedRooms) && item.selectedRooms.length > 0) {
+                let effectiveEnd = endDateStr;
+                if (effectiveEnd <= startDateStr) {
+                  const nextDay = new Date(`${startDateStr}T00:00:00Z`);
+                  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+                  effectiveEnd = nextDay.toISOString().slice(0, 10);
+                }
+                const totalSelectedRoomQty = item.selectedRooms.reduce(
+                  (sum: number, sr: any) => sum + Math.max(1, Number(sr?.qty) || 1),
+                  0
+                );
+                const rawGuests = Number(item.passengers || form.numberOfTravelers || travelers || 1);
+                const perRoomGuests = Math.max(1, Math.ceil((Number.isFinite(rawGuests) ? rawGuests : 1) / Math.max(1, totalSelectedRoomQty)));
+                const stayAvail = await checkStayAvailability(
+                  item.listingId,
+                  startDateStr,
+                  effectiveEnd,
+                  perRoomGuests
+                );
+                if (stayAvail && Array.isArray(stayAvail.roomTypes)) {
+                  for (const sr of item.selectedRooms) {
+                    const requestedQty = Math.max(1, Number(sr?.qty) || 1);
+                    const srRoomTypeId = sr?.roomTypeId || sr?.roomId;
+                    const srNameRaw = String(sr?.roomName || "").toLowerCase().trim();
+                    const srNameClean = cleanRoomTypeName(String(sr?.roomName || "")).toLowerCase().trim();
+                    const matchedRoom = stayAvail.roomTypes.find((rt) => {
+                      if (srRoomTypeId && rt.roomTypeId === srRoomTypeId) return true;
+                      const rtRaw = rt.roomTypeName.toLowerCase().trim();
+                      const rtClean = cleanRoomTypeName(rt.roomTypeName).toLowerCase().trim();
+                      return Boolean(srNameRaw) && (rtRaw === srNameRaw || rtClean === srNameClean);
+                    });
+                    if (!matchedRoom || matchedRoom.availableCount < requestedQty) {
+                      throw new Error(
+                        `"${sr?.roomName || item.title}" is no longer available in the requested quantity (${requestedQty}) for ${startDateStr} to ${effectiveEnd}. Please choose alternative dates or rooms.`
+                      );
+                    }
+                  }
+                }
+              } else {
+                const avail = await getListingAvailability(item.listingId, startDateStr, endDateStr, {
+                  variantId: item.variantId,
+                  timeSlot: item.selectedTimeSlot,
+                });
+                if (avail?.nights?.some((n) => n.available_units <= 0 || n.status === "blocked")) {
+                  throw new Error(`"${item.title}" is no longer available for ${startDateStr}. Please choose alternative dates.`);
+                }
               }
             }
           } catch (availErr: any) {
@@ -308,6 +402,12 @@ export function CheckoutPage() {
         reference: inquiryResponse.reference,
         createdAt: inquiryResponse.createdAt,
       };
+      saveCreatedInquiry({
+        id: inquiryResponse.id,
+        reference: inquiryResponse.reference,
+        createdAt: inquiryResponse.createdAt,
+        cartSig: inquiryFingerprint,
+      });
 
       setBookingConfirmation({
         reference: inquiryResponse.reference,
@@ -320,6 +420,9 @@ export function CheckoutPage() {
           totalPriceMinor: Math.round(cartItemDisplayTotal(item) * 100),
           currency: item.baseCurrency,
           travelDate: item.travelDate,
+          variantName: item.variantName,
+          hotelTierName: item.hotelTierName,
+          travelCount: item.travelCount,
         })),
       });
 
@@ -333,7 +436,7 @@ export function CheckoutPage() {
             target_id: inquiryResponse.id,
             booking_reference: inquiryResponse.reference,
             customer_email: form.email,
-            expected_amount: hasMixedCurrencies ? undefined : total,
+            expected_amount: hasMixedCurrencies ? undefined : toChargeAmount(total, summaryCurrency),
           },
           idempotencyKeyRef.current
         );
@@ -343,15 +446,18 @@ export function CheckoutPage() {
           email: form.email,
           amount: Number(checkout.amount),
           currency: checkout.currency,
+          returnPath: "/checkout",
         });
         // Keep the cart & contact details intact until /payment/return confirms the hold/charge,
         // so dismissing the PayHere popup never drops the guest into an empty cart.
         await startOnsitePayment(checkout.url, checkout.method, checkout.fields, {
           onDismissed: () => {
+            idempotencyKeyRef.current = null;
             setIsSubmitting(false);
             setSubmitError("Payment window was closed. Your details are still saved — click Pay again whenever you're ready.");
           },
           onError: (msg) => {
+            idempotencyKeyRef.current = null;
             setIsSubmitting(false);
             setSubmitError(msg);
           },
@@ -359,12 +465,14 @@ export function CheckoutPage() {
         return;
       }
 
+      clearCreatedInquiry();
       clearCart();
       try {
         sessionStorage.removeItem("bookingContactDetails");
       } catch {}
       router.push(`/confirmation?ref=${encodeURIComponent(inquiryResponse.reference)}`);
     } catch (err) {
+      idempotencyKeyRef.current = null;
       setSubmitError(err instanceof Error ? err.message : "Failed to submit booking inquiry");
     } finally {
       setIsSubmitting(false);
@@ -419,8 +527,11 @@ export function CheckoutPage() {
                     value={form.firstName}
                     onChange={(e) => handleChange("firstName", e.target.value)}
                     placeholder="As on passport"
-                    className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+                    autoComplete="given-name"
+                    maxLength={CONTACT_LIMITS.name}
+                    className={`w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary${fieldErrors.firstName ? ` ${INVALID_FIELD}` : ""}`}
                   />
+                  <FieldError message={fieldErrors.firstName} />
                 </div>
                 <div>
                   <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
@@ -431,8 +542,11 @@ export function CheckoutPage() {
                     value={form.lastName}
                     onChange={(e) => handleChange("lastName", e.target.value)}
                     placeholder="As on passport"
-                    className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+                    autoComplete="family-name"
+                    maxLength={CONTACT_LIMITS.name}
+                    className={`w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary${fieldErrors.lastName ? ` ${INVALID_FIELD}` : ""}`}
                   />
+                  <FieldError message={fieldErrors.lastName} />
                 </div>
               </div>
 
@@ -446,8 +560,20 @@ export function CheckoutPage() {
                     value={form.email}
                     onChange={(e) => handleChange("email", e.target.value)}
                     placeholder="you@example.com"
-                    className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+                    autoComplete="email"
+                    maxLength={CONTACT_LIMITS.email}
+                    className={`w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary${fieldErrors.email ? ` ${INVALID_FIELD}` : ""}`}
                   />
+                  {emailSuggestion && (
+                    <button
+                      type="button"
+                      onClick={() => handleChange("email", emailSuggestion)}
+                      className="mt-1.5 text-xs text-primary underline underline-offset-2"
+                    >
+                      Did you mean {emailSuggestion}?
+                    </button>
+                  )}
+                  <FieldError message={fieldErrors.email} />
                 </div>
                 <div>
                   <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
@@ -462,9 +588,11 @@ export function CheckoutPage() {
                       }
                     }}
                     placeholder="77 123 4567"
+                    invalid={Boolean(fieldErrors.phone)}
                     inputClassName="!h-[50px] !bg-input-background !border-border !font-normal !text-sm"
                     buttonClassName="!h-[50px] !border-border"
                   />
+                  <FieldError message={fieldErrors.phone} />
                 </div>
               </div>
 
@@ -481,8 +609,11 @@ export function CheckoutPage() {
                       handleChange("nationality", e.target.value);
                     }}
                     placeholder="e.g., Sri Lanka, United Kingdom"
-                    className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+                    autoComplete="country-name"
+                    maxLength={CONTACT_LIMITS.nationality}
+                    className={`w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary${fieldErrors.nationality ? ` ${INVALID_FIELD}` : ""}`}
                   />
+                  <FieldError message={fieldErrors.nationality} />
                 </div>
                 <div>
                   <label className="block mb-1.5" style={{ fontSize: "0.875rem" }}>
@@ -491,11 +622,13 @@ export function CheckoutPage() {
                   <input
                     type="number"
                     min="1"
-                    max="20"
+                    max="50"
                     value={form.numberOfTravelers}
                     onChange={(e) => handleChange("numberOfTravelers", parseInt(e.target.value) || 1)}
-                    className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+                    inputMode="numeric"
+                    className={`w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary${fieldErrors.numberOfTravelers ? ` ${INVALID_FIELD}` : ""}`}
                   />
+                  <FieldError message={fieldErrors.numberOfTravelers} />
                 </div>
               </div>
 
@@ -508,8 +641,10 @@ export function CheckoutPage() {
                   value={form.emergencyContact}
                   onChange={(e) => handleChange("emergencyContact", e.target.value)}
                   placeholder="Name and phone number"
-                  className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary"
+                  maxLength={CONTACT_LIMITS.emergencyContact}
+                  className={`w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary${fieldErrors.emergencyContact ? ` ${INVALID_FIELD}` : ""}`}
                 />
+                <FieldError message={fieldErrors.emergencyContact} />
               </div>
 
               <div>
@@ -521,8 +656,12 @@ export function CheckoutPage() {
                   onChange={(e) => handleChange("specialRequests", e.target.value)}
                   placeholder="Dietary requirements, accessibility needs, etc."
                   rows={3}
+                  maxLength={CONTACT_LIMITS.specialRequests}
                   className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary resize-none"
                 />
+                <p className="mt-1 text-right text-xs text-muted-foreground">
+                  {form.specialRequests.length} / {CONTACT_LIMITS.specialRequests}
+                </p>
               </div>
             </div>
           </>
@@ -574,7 +713,7 @@ export function CheckoutPage() {
                       </span>
                     </div>
                     <p className="text-muted-foreground text-xs mt-1.5 leading-relaxed">
-                      Pay securely by card for instant confirmation on Stays, Safaris, and Experiences — with free 100% refund if cancelled 24+ hours before start.
+                      Secure card payment via PayHere · Refunds follow each listing&apos;s cancellation policy.
                     </p>
                     <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-2">
                       <Lock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
@@ -611,16 +750,33 @@ export function CheckoutPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-foreground flex items-center gap-2" style={{ fontSize: "0.9375rem" }}>
-                      <span>Pay at Property</span>
+                      <span>{hasNonStayItems ? "Pay on Arrival" : "Pay at Property"}</span>
                     </div>
                     <p className="text-muted-foreground text-xs mt-1.5 leading-relaxed">
-                      Instant confirmation — reserve your room now and pay directly at the property upon check-in.
+                      {hasNonStayItems
+                        ? "Reserve now and pay directly upon arrival or at pickup. Availability will be confirmed by the operator."
+                        : "Instant confirmation — reserve your room now and pay directly at the property upon check-in."}
                     </p>
                   </div>
                 </label>
               )}
             </div>
           </>
+        )}
+
+        {hasMixedCurrencies && (
+          <div
+            role="alert"
+            className="mt-6 flex items-start gap-3 rounded-[var(--radius-card)] border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" aria-hidden />
+            <div>
+              <p className="font-semibold">Mixed currencies in your cart</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-amber-800">
+                Your cart includes items priced in different currencies. Please return to your cart and book different-currency items separately.
+              </p>
+            </div>
+          </div>
         )}
 
         {/* Pricing Summary */}
@@ -639,7 +795,7 @@ export function CheckoutPage() {
             <span>Subtotal</span>
             <span>
               {summaryCurrency && !hasMixedCurrencies
-                ? formatCurrency(subtotal, summaryCurrency)
+                ? formatCurrency(subtotal, summaryCurrency, true)
                 : "Mixed currencies"}
             </span>
           </div>
@@ -647,7 +803,7 @@ export function CheckoutPage() {
             <span>{TAX_LABEL}</span>
             <span>
               {summaryCurrency && !hasMixedCurrencies
-                ? formatCurrency(taxes, summaryCurrency)
+                ? formatCurrency(taxes, summaryCurrency, true)
                 : "Calculated later"}
             </span>
           </div>
@@ -655,7 +811,7 @@ export function CheckoutPage() {
             <span>Total</span>
             <span className="text-primary">
               {summaryCurrency && !hasMixedCurrencies
-                ? formatCurrency(total, summaryCurrency)
+                ? formatCurrency(total, summaryCurrency, true)
                 : "Mixed currencies"}
             </span>
           </div>
@@ -691,10 +847,10 @@ export function CheckoutPage() {
               </Button>
               <Button
                 onClick={submitBookingInquiry}
-                disabled={isSubmitting}
+                disabled={isSubmitting || hasMixedCurrencies}
                 className={cn(
                   "flex-1",
-                  isSubmitting && "bg-muted text-muted-foreground"
+                  (isSubmitting || hasMixedCurrencies) && "bg-muted text-muted-foreground"
                 )}
               >
                 <ShieldCheck className="w-4 h-4" />

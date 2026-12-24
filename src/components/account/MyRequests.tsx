@@ -74,7 +74,12 @@ export function MyRequests({ email }: { email: string }) {
       {rows !== null && rows.length > 0 && (
         <div className="space-y-3">
           {rows.map((row) => (
-            <RequestCard key={`${row.kind}-${row.reference}`} row={row} onCancel={handleCancel} />
+            <RequestCard
+              key={`${row.kind}-${row.reference}`}
+              row={row}
+              email={row.email || email}
+              onCancel={handleCancel}
+            />
           ))}
         </div>
       )}

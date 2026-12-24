@@ -21,8 +21,10 @@ export function setApiAuthTokenProvider(provider: ApiTokenProvider | null) {
   apiTokenProvider = provider;
 }
 
+export const API_BASE_URL = "/api/v1";
+
 function getApiBaseUrl() {
-  return "/api/v1";
+  return API_BASE_URL;
 }
 
 function normalizeDetail(payload: unknown): ApiErrorDetail {

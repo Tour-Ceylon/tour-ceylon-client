@@ -71,6 +71,7 @@ import {
 import { PhotoGallery, type PhotoGalleryImage } from "@/components/detail/PhotoGallery";
 import { StayDetailTemplate } from "./StayDetailTemplate";
 import { SafariDetailTemplate } from "./SafariDetailTemplate";
+import { ExperienceDetailTemplate } from "./ExperienceDetailTemplate";
 export function DetailPage() {
   const params = useParams();
   const id = params?.id as string;
@@ -397,6 +398,22 @@ export function DetailPage() {
     );
   }
 
+  if (listing.listing_type === "experience") {
+    return (
+      <ExperienceDetailTemplate
+        listing={listing}
+        normalizedListing={normalizedListing}
+        reviews={reviews}
+        metrics={metrics}
+        addOns={addOns}
+        selectedVariantId={selectedVariantId}
+        setSelectedVariantId={setSelectedVariantId}
+        selectedMediaId={selectedMediaId}
+        setSelectedMediaId={setSelectedMediaId}
+      />
+    );
+  }
+
   if (listing.listing_type === "safari") {
     return (
       <SafariDetailTemplate
@@ -698,140 +715,6 @@ export function DetailPage() {
                 </div>
             </div>
 
-            {listing.listing_type === "experience" && (() => {
-              const extra = ((listing.activity_detail as any)?.extra_details ?? {}) as Record<string, any>;
-              const safety = (extra.safetyRequirements ?? {}) as Record<string, any>;
-              const operatingDays: string[] = Array.isArray(extra.operatingDays) ? extra.operatingDays : [];
-              const departureTimes: string[] = Array.isArray(extra.departureTimes) ? extra.departureTimes : [];
-              const notSuitableFor: string[] = Array.isArray(safety.notSuitableFor) ? safety.notSuitableFor : [];
-              const itinerary: any[] = Array.isArray(extra.itinerary) ? extra.itinerary : [];
-              const hasContent =
-                operatingDays.length > 0 ||
-                departureTimes.length > 0 ||
-                safety.minWeightKg ||
-                safety.maxWeightKg ||
-                safety.swimmingRequired ||
-                safety.weatherDependent ||
-                notSuitableFor.length > 0 ||
-                itinerary.length > 0;
-              if (!hasContent) return null;
-
-              return (
-                <div className="bg-card rounded-[var(--radius-card)] border border-border p-6 md:p-8 shadow-sm space-y-6">
-                  <div>
-                    <span className="text-primary font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[10px] mb-2 block">
-                      Know before you go
-                    </span>
-                    <h2 className="text-2xl font-bold text-foreground">Schedule &amp; Safety Requirements</h2>
-                  </div>
-
-                  <div className="grid sm:grid-cols-2 gap-4 text-sm">
-                    {operatingDays.length > 0 && (
-                      <div className="rounded-2xl border border-border/60 p-4">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
-                          Operating Days
-                        </p>
-                        <p className="font-semibold text-foreground">{operatingDays.join(", ")}</p>
-                      </div>
-                    )}
-                    {departureTimes.length > 0 && (
-                      <div className="rounded-2xl border border-border/60 p-4">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
-                          Departure Times
-                        </p>
-                        <p className="font-semibold text-foreground">{departureTimes.join(" · ")}</p>
-                      </div>
-                    )}
-                    {(safety.minWeightKg || safety.maxWeightKg) && (
-                      <div className="rounded-2xl border border-border/60 p-4">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
-                          Weight Limits
-                        </p>
-                        <p className="font-semibold text-foreground">
-                          {safety.minWeightKg ? `Min ${safety.minWeightKg} kg` : ""}
-                          {safety.minWeightKg && safety.maxWeightKg ? " · " : ""}
-                          {safety.maxWeightKg ? `Max ${safety.maxWeightKg} kg` : ""}
-                        </p>
-                      </div>
-                    )}
-                    {(extra.bookingCutoffHours > 0 || typeof extra.instantConfirmation === "boolean") && (
-                      <div className="rounded-2xl border border-border/60 p-4">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1">
-                          Booking Rules
-                        </p>
-                        <p className="font-semibold text-foreground">
-                          {extra.instantConfirmation !== false ? "Instant confirmation" : "Vendor confirmation"}
-                          {Number(extra.bookingCutoffHours) > 0 ? ` · Book ${extra.bookingCutoffHours}h+ ahead` : ""}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  {(safety.swimmingRequired || safety.weatherDependent || safety.safetyGearIncluded) && (
-                    <div className="flex flex-wrap gap-2">
-                      {safety.safetyGearIncluded && (
-                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-primary/5 text-primary border border-primary/15">
-                          Safety gear &amp; instructor included
-                        </span>
-                      )}
-                      {safety.swimmingRequired && (
-                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-muted text-foreground border border-border">
-                          Swimming ability required
-                        </span>
-                      )}
-                      {safety.weatherDependent && (
-                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-muted text-foreground border border-border">
-                          Weather-dependent (free reschedule/refund)
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  {notSuitableFor.length > 0 && (
-                    <div>
-                      <p className="text-xs font-bold text-foreground mb-2">Not suitable for:</p>
-                      <div className="flex flex-wrap gap-2">
-                        {notSuitableFor.map((item) => (
-                          <span
-                            key={item}
-                            className="px-3 py-1 rounded-full text-xs font-medium bg-muted/70 text-muted-foreground border border-border/60"
-                          >
-                            {item}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {itinerary.length > 0 && (
-                    <div className="pt-4 border-t border-border/60 space-y-3">
-                      <h3 className="text-base font-bold text-foreground">What to Expect</h3>
-                      <div className="space-y-2.5">
-                        {itinerary.map((stop, idx) => (
-                          <div key={stop.id || idx} className="rounded-2xl border border-border/60 p-4">
-                            <div className="flex flex-wrap items-center gap-2">
-                              {stop.time && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary/10 text-primary">
-                                  {stop.time}
-                                </span>
-                              )}
-                              <p className="text-sm font-bold text-foreground">
-                                {stop.title || `Step ${idx + 1}`}
-                              </p>
-                            </div>
-                            {stop.description && (
-                              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                                {stop.description}
-                              </p>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })()}
 
             {(generalAddOns.length > 0 || roomAddOnGroups.length > 0) && (
               <ListingAddOnsSection
