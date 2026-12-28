@@ -231,7 +231,7 @@ export function AccountWishlist() {
           {removeError && (
             <p
               role="alert"
-              className="mb-5 rounded-2xl border border-destructive/30 bg-destructive/8 px-4 py-3 text-sm font-medium text-destructive"
+              className="mb-5 rounded-[var(--radius-card)] border border-destructive/30 bg-destructive/8 px-4 py-3 text-sm font-medium text-destructive"
             >
               {removeError}
             </p>
@@ -245,7 +245,7 @@ export function AccountWishlist() {
                 <li
                   key={`${item.itemType}-${item.id}`}
                   className={cn(
-                    "group bg-card rounded-2xl border border-border overflow-hidden",
+                    "group bg-card rounded-[var(--radius-card)] border border-border overflow-hidden",
                     // Mirrors the package/stay card hover: lift, deepen the
                     // shadow, warm the border.
                     "transition-[transform,box-shadow,border-color] duration-300 ease-out",

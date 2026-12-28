@@ -116,7 +116,7 @@ export function QuoteRequestPage() {
     );
   }
 
-  const field = "h-11 w-full rounded-xl border border-border bg-background px-4 text-sm";
+  const field = "h-11 w-full rounded-[var(--radius-control)] border border-border bg-background px-4 text-sm";
   return (
     <main className="max-w-2xl mx-auto px-4 sm:px-6 py-10 md:py-14">
       <div className="flex items-center gap-2 text-primary mb-2">
@@ -190,7 +190,7 @@ export function QuoteRequestPage() {
         <label className="text-sm font-semibold sm:col-span-2">
           What would you like to change? (optional)
           <textarea
-            className="mt-1 w-full rounded-xl border border-border bg-background px-4 py-3 text-sm min-h-28"
+            className="mt-1 w-full rounded-[var(--radius-control)] border border-border bg-background px-4 py-3 text-sm min-h-28"
             value={value.message}
             onChange={set("message")}
             maxLength={900}

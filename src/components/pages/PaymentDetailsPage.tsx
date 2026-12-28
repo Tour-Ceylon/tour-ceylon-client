@@ -14,7 +14,7 @@ import { format } from "date-fns";
 import { useAuth } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/components/ui/utils";
+import { Chip } from "@/components/ui/Chip";
 
 /* Stay lines store their date as "check-in to check-out"; new Date() on that is
    Invalid Date and date-fns throws, which used to blank this whole page. Show
@@ -351,16 +351,17 @@ export function PaymentDetailsPage() {
                 </div>
                 <div className="flex flex-col items-end gap-1 shrink-0">
                   <span className="text-slate-900 font-bold">{formatCurrency(cartItemDisplayTotal(item), item.baseCurrency)}</span>
-                  <button
+                  <Button
                     type="button"
+                    variant="link"
                     onClick={() => removeFromCart(item.id)}
                     disabled={isSubmitting || Boolean(createdInquiry.current)}
                     aria-label={`Remove ${item.title} from your booking`}
                     title={createdInquiry.current ? "Your request has been sent, so items can no longer be removed" : "Remove this item"}
-                    className="text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-slate-400"
+                    className="h-auto p-0 text-[10px] font-black uppercase tracking-widest text-slate-400 hover:text-destructive disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:text-slate-400"
                   >
                     Remove
-                  </button>
+                  </Button>
                 </div>
               </div>
             );
@@ -377,7 +378,7 @@ export function PaymentDetailsPage() {
           </div>
           <div className="border-t border-border pt-4 flex justify-between items-center">
             <span className="font-black text-base text-slate-900">Total</span>
-            <span className="font-black text-xl text-[#051f36]">
+            <span className="font-black text-xl text-primary">
               {summaryCurrency && !hasMixedCurrencies ? formatCurrency(total, summaryCurrency) : "Mixed"}
             </span>
           </div>
@@ -403,9 +404,9 @@ export function PaymentDetailsPage() {
 
           <div className="bg-white rounded-[var(--radius-card)] border border-slate-200/80 shadow-sm p-6 md:p-8 space-y-8">
             {isAuthLoaded && !isSignedIn && (
-              <div className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 border border-blue-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="bg-primary/5 border border-primary/15 rounded-[var(--radius-card)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
                     <Sparkles className="w-4 h-4" />
                   </div>
                   <div>
@@ -437,7 +438,7 @@ export function PaymentDetailsPage() {
                   Edit
                 </Button>
               </div>
-              <div className="grid sm:grid-cols-2 gap-4 text-sm font-medium text-slate-600 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+              <div className="grid sm:grid-cols-2 gap-4 text-sm font-medium text-slate-600 bg-slate-50 p-4 rounded-[var(--radius-card)] border border-slate-100">
                 <div>
                   <span className="block text-[10px] uppercase font-black text-slate-400 tracking-wider mb-1">Name</span>
                   <span className="text-slate-900">{contactDetails.firstName} {contactDetails.lastName}</span>
@@ -466,16 +467,16 @@ export function PaymentDetailsPage() {
                   <button
                     type="button"
                     onClick={() => setPaymentMethod("online")}
-                    className={`w-full flex items-start gap-4 p-4 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                    className={`w-full flex items-start gap-4 p-4 rounded-[var(--radius-card)] border-2 text-left transition-all cursor-pointer ${
                       paymentMethod === "online"
-                        ? "border-[#051f36] bg-[#051f36]/[0.03] shadow-xs"
+                        ? "border-primary bg-primary/[0.03] shadow-xs"
                         : "border-slate-200 hover:border-slate-300"
                     }`}
                   >
                     <div
                       className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                         paymentMethod === "online"
-                          ? "bg-[#051f36] text-white"
+                          ? "bg-primary text-white"
                           : "bg-slate-100 text-slate-600"
                       }`}
                     >
@@ -485,9 +486,9 @@ export function PaymentDetailsPage() {
                       <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-bold text-slate-900 text-sm">Card Payment</span>
-                          <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700">
+                          <Chip tone="success" className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5">
                             Recommended
-                          </span>
+                          </Chip>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className="hidden sm:flex items-center gap-1 text-[10px] font-semibold text-slate-500">
@@ -497,7 +498,7 @@ export function PaymentDetailsPage() {
                           </span>
                           <span
                             className={`w-4 h-4 rounded-full border-2 shrink-0 ${
-                              paymentMethod === "online" ? "border-[#051f36] bg-[#051f36]" : "border-slate-300"
+                              paymentMethod === "online" ? "border-primary bg-primary" : "border-slate-300"
                             }`}
                           />
                         </div>
@@ -506,7 +507,7 @@ export function PaymentDetailsPage() {
                         Pay securely by card. Your card is only held until your booking is confirmed — no charge if declined, and free 100% refund if cancelled 24+ hours before start.
                       </p>
                       <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-2">
-                        <Lock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <Lock className="w-3.5 h-3.5 text-[color:var(--forest-green)] shrink-0" />
                         <span>256-bit encrypted checkout</span>
                       </div>
                     </div>
@@ -517,16 +518,16 @@ export function PaymentDetailsPage() {
                 <button
                   type="button"
                   onClick={() => setPaymentMethod("pay_at_property")}
-                  className={`w-full flex items-start gap-4 p-4 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                  className={`w-full flex items-start gap-4 p-4 rounded-[var(--radius-card)] border-2 text-left transition-all cursor-pointer ${
                     paymentMethod === "pay_at_property"
-                      ? "border-[#051f36] bg-[#051f36]/[0.03] shadow-xs"
+                      ? "border-primary bg-primary/[0.03] shadow-xs"
                       : "border-slate-200 hover:border-slate-300"
                   }`}
                 >
                   <div
                     className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-colors ${
                       paymentMethod === "pay_at_property"
-                        ? "bg-[#051f36] text-white"
+                        ? "bg-primary text-white"
                         : "bg-slate-100 text-slate-600"
                     }`}
                   >
@@ -537,7 +538,7 @@ export function PaymentDetailsPage() {
                       <span className="font-bold text-slate-900 text-sm">Pay at Property</span>
                       <span
                         className={`w-4 h-4 rounded-full border-2 shrink-0 ${
-                          paymentMethod === "pay_at_property" ? "border-[#051f36] bg-[#051f36]" : "border-slate-300"
+                          paymentMethod === "pay_at_property" ? "border-primary bg-primary" : "border-slate-300"
                         }`}
                       />
                     </div>
@@ -560,12 +561,12 @@ export function PaymentDetailsPage() {
                 size="lg"
                 onClick={handleSubmit}
                 disabled={isSubmitting}
-                className={cn("flex-1 group", isSubmitting && "bg-slate-300 text-slate-500")}
+                className="flex-1"
               >
                 {isSubmitting ? (
                   <><Loader2 className="w-4 h-4 animate-spin" /> {payingOnline ? "Redirecting to secure payment..." : "Processing..."}</>
                 ) : (
-                  <><CheckCircle className="w-4 h-4 group-hover:scale-110 transition-transform" /> {payingOnline ? "Continue to Card Payment" : "Confirm Booking Request"}</>
+                  <><CheckCircle className="w-4 h-4" /> {payingOnline ? "Continue to Card Payment" : "Confirm Booking Request"}</>
                 )}
               </Button>
             </div>

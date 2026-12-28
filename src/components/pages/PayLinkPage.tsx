@@ -124,7 +124,7 @@ export function PayLinkPage({ token }: { token: string }) {
   if (summary.state === "held") {
     return (
       <Notice
-        icon={<Clock className="h-12 w-12 text-amber-500" aria-hidden />}
+        icon={<Clock className="h-12 w-12 text-[color:var(--gold-deep)]" aria-hidden />}
         title="Your card is on a 48-hour hold"
         body={summary.message || `Booking ${summary.reference} already has a card hold in place. You will only be charged once it is confirmed.`}
         action={
@@ -139,7 +139,7 @@ export function PayLinkPage({ token }: { token: string }) {
   if (summary.state === "paid") {
     return (
       <Notice
-        icon={<CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />}
+        icon={<CheckCircle2 className="h-12 w-12 text-[color:var(--forest-green)]" aria-hidden />}
         title="This stay is already paid"
         body={summary.message || `Thank you. Booking ${summary.reference} is paid and confirmed.`}
         action={
@@ -230,7 +230,7 @@ export function PayLinkPage({ token }: { token: string }) {
 
       <div aria-live="polite">
         {payError && (
-          <p role="alert" className="mt-4 rounded-xl border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm font-semibold text-destructive">
+          <p role="alert" className="mt-4 rounded-[var(--radius-card)] border border-destructive/25 bg-destructive/5 px-4 py-3 text-sm font-semibold text-destructive">
             {payError}
           </p>
         )}

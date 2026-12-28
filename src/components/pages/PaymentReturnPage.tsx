@@ -93,7 +93,7 @@ export function PaymentReturnPage() {
 
       {view === "held" && (
         <>
-          <CheckCircle2 className="h-12 w-12 text-amber-500" aria-hidden />
+          <CheckCircle2 className="h-12 w-12 text-[color:var(--gold-deep)]" aria-hidden />
           <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Card hold placed — not charged yet</h1>
           <p className="mt-2 text-muted-foreground">
             Your card has been authorised for {reference ? <strong>{reference}</strong> : "your booking"} under our <strong>48-hour free hold</strong>. You will only be charged once our partner confirms availability. If declined or unanswered within 48 hours, the hold is released automatically.
@@ -121,7 +121,7 @@ export function PaymentReturnPage() {
 
       {view === "refunded" && (
         <>
-          <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
+          <CheckCircle2 className="h-12 w-12 text-[color:var(--forest-green)]" aria-hidden />
           <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Refund initiated</h1>
           <p className="mt-2 text-muted-foreground">
             A refund for {reference ? <strong>{reference}</strong> : "your booking"} has been initiated to your card per our cancellation policy.
@@ -134,7 +134,7 @@ export function PaymentReturnPage() {
 
       {view === "paid" && (
         <>
-          <CheckCircle2 className="h-12 w-12 text-green-600" aria-hidden />
+          <CheckCircle2 className="h-12 w-12 text-[color:var(--forest-green)]" aria-hidden />
           <h1 className="mt-6 text-2xl font-black tracking-tight text-foreground">Booking confirmed!</h1>
           <p className="mt-2 text-muted-foreground">
             {pending?.kind === "pay-link" ? (

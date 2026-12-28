@@ -13,6 +13,7 @@ import {
 import { motion } from "framer-motion";
 
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/Chip";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/components/ui/utils";
 import { EmptyState, ErrorState } from "@/components/states";
@@ -71,10 +72,9 @@ function BookingCard({ booking }: { booking: BookingResponse }) {
           <div className="flex flex-wrap items-center gap-2.5 mb-3">
             <BookingStatusPill status={String(booking.status)} />
             {booking.booking_reference && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-muted/70 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-muted-foreground leading-none">
-                <Hash className="size-3" />
+              <Chip tone="neutral" pill icon={Hash} className="text-[10px] font-bold uppercase tracking-widest leading-none">
                 {booking.booking_reference}
-              </span>
+              </Chip>
             )}
           </div>
 

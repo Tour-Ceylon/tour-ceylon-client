@@ -31,6 +31,7 @@ import {
 import { getListingAvailability } from "@/lib/api/services";
 import { cn } from "@/components/ui/utils";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/Chip";
 import {
   DetailInPageNav,
   type InPageNavItem,
@@ -402,9 +403,9 @@ export function SafariDetailTemplate({
               {formatCurrency(selectedOption.price, selectedOption.currency as any)}
             </div>
           </div>
-          <span className="text-[11px] text-[color:var(--forest-green)] font-bold bg-[var(--forest-green)]/10 px-2 py-0.5 rounded border border-[var(--forest-green)]/30 w-max max-w-full break-words">
+          <Chip tone="success" className="text-[11px] font-bold w-max max-w-full break-words">
             ✓ Includes Naturalist &amp; Vehicle
-          </span>
+          </Chip>
         </div>
 
         {/* Section tabs — the same sticky sub-nav Package and Stays use, now
@@ -427,13 +428,14 @@ export function SafariDetailTemplate({
                 </p>
                 <div className="flex flex-wrap gap-2">
                   {wildlifeHighlights.map((animal: string) => (
-                    <span
+                    <Chip
                       key={animal}
-                      className="px-3 py-1.5 max-w-full bg-accent/10 text-accent-foreground border border-accent/30 rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-sm break-words"
+                      tone="gold"
+                      className="max-w-full text-xs font-bold shadow-sm break-words"
                     >
                       <Sparkles className="w-3.5 h-3.5 shrink-0 text-accent" />
                       {animal}
-                    </span>
+                    </Chip>
                   ))}
                 </div>
               </div>
@@ -487,9 +489,9 @@ export function SafariDetailTemplate({
                     Showing available vehicles for {activeTimeSlotObj?.title || "selected"} slot
                   </p>
                 </div>
-                <span className="text-xs font-bold px-2.5 py-1 bg-muted text-primary rounded-md border border-border shrink-0 whitespace-nowrap">
+                <Chip tone="info" className="text-xs font-bold shrink-0 whitespace-nowrap">
                   {filteredOptions.length} Option{filteredOptions.length === 1 ? "" : "s"} Available
-                </span>
+                </Chip>
               </div>
               <div className="space-y-4">
                 {filteredOptions.map((opt) => {
@@ -512,9 +514,9 @@ export function SafariDetailTemplate({
                           <div className="flex flex-wrap items-center gap-2 mb-1 min-w-0">
                             <h3 className="font-extrabold text-foreground text-base min-w-0 break-words">{opt.name}</h3>
                             {isSelected && (
-                              <span className="bg-primary text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded">
+                              <Chip tone="info" className="text-[10px] font-bold">
                                 Selected Package
-                              </span>
+                              </Chip>
                             )}
                           </div>
                           <p className="text-xs text-muted-foreground leading-relaxed max-w-full sm:max-w-xl break-words">{opt.description}</p>
@@ -678,7 +680,7 @@ export function SafariDetailTemplate({
                   }}
                   withFill={isDateAvailable && !inCart}
                   className={cn(
-                    "w-full min-h-14 h-auto py-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em] shadow-xl shadow-primary/20",
+                    "w-full min-h-14 h-auto py-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center text-[11px] sm:text-xs tracking-[0.12em] sm:tracking-[0.2em]",
                     !isDateAvailable
                       ? "bg-muted text-muted-foreground cursor-not-allowed border border-border"
                       : inCart &&

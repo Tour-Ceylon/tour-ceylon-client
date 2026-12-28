@@ -113,7 +113,7 @@ export function SortableCartItem({ item, index, onRemove, onDateChange }: Sortab
                 </PopoverTrigger>
                 <PopoverContent
                   align="start"
-                  className="w-auto overflow-hidden rounded-[2rem] border-none p-0 shadow-2xl"
+                  className="w-auto overflow-hidden rounded-[var(--radius-card)] border-none p-0 shadow-2xl"
                 >
                   <CalendarPicker
                     mode="single"
