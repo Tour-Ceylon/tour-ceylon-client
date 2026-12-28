@@ -62,6 +62,11 @@ export interface ListingCardProps {
 
 const CARD_RADIUS = "rounded-[var(--radius-card)]";
 
+/** Same CTA look on every card, everywhere — overrides Button's own
+ *  text-sm/font-bold/px-5 defaults via twMerge, so "View details" on
+ *  /packages reads identically to "Select dates" on /browse. */
+const CTA_TEXT_CLASS = "min-h-11 px-4 text-xs font-extrabold uppercase tracking-[0.07em]";
+
 const SURFACE_CARD_CLASS: Record<ListingCardSurface, string> = {
   light:
     "bg-card border-[color:var(--navy-dark)]/[0.12] hover:border-[color:var(--navy-dark)]/[0.18] text-foreground",
@@ -188,11 +193,27 @@ function BadgeRow({ badge, secondaryBadge }: { badge: string; secondaryBadge?: s
   );
 }
 
-function MetaRow({ items, surface }: { items: ListingCardMeta[]; surface: ListingCardSurface }) {
+function MetaRow({
+  items,
+  surface,
+  className,
+}: {
+  items: ListingCardMeta[];
+  surface: ListingCardSurface;
+  className?: string;
+}) {
   const shown = items.slice(0, 3);
   if (!shown.length) return null;
   return (
-    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs font-bold uppercase tracking-wider">
+    <div
+      className={cn(
+        // max-h-9 (2.25rem) = two text-xs (1rem) lines + the gap-y-1 (0.25rem)
+        // between them — a hard clamp so a long label or a third chip never
+        // grows past 2 lines and pushes the footer out of a fixed-height card.
+        "flex max-h-9 flex-wrap items-center gap-x-3.5 gap-y-1 overflow-hidden text-xs font-bold uppercase tracking-wider",
+        className
+      )}
+    >
       {shown.map((item, index) => (
         <span
           key={`${item.label}-${index}`}
@@ -359,7 +380,7 @@ export function ListingCard({
             <p className={cn("mb-3 line-clamp-2 text-[13px] leading-relaxed", SURFACE_MUTED_CLASS[surface])}>{description}</p>
           )}
 
-          <MetaRow items={metas} surface={surface} />
+          <MetaRow items={metas} surface={surface} className="mb-3" />
 
           <div className="mt-auto flex items-end justify-between gap-3 pt-4">
             <PriceBlock price={price} surface={surface} />
@@ -367,7 +388,7 @@ export function ListingCard({
               asChild
               surface={surface}
               variant={price === "on-request" ? "secondary" : "default"}
-              className="relative z-10 shrink-0"
+              className={cn("relative z-10 shrink-0", CTA_TEXT_CLASS)}
             >
               <Link href={href} onClick={handleTitleLinkClick}>
                 {cta}
@@ -408,7 +429,7 @@ export function ListingCard({
           <p className={cn("mb-4 line-clamp-2 flex-1 text-[13px] leading-relaxed", SURFACE_MUTED_CLASS[surface])}>{description}</p>
         )}
 
-        <MetaRow items={metas} surface={surface} />
+        <MetaRow items={metas} surface={surface} className="mb-3" />
 
         <div
           className={cn(
@@ -421,7 +442,7 @@ export function ListingCard({
             asChild
             surface={surface}
             variant={price === "on-request" ? "secondary" : "default"}
-            className="relative z-10 shrink-0"
+            className={cn("relative z-10 shrink-0", CTA_TEXT_CLASS)}
           >
             <Link href={href} onClick={handleTitleLinkClick}>
               {cta}
