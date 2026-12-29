@@ -339,7 +339,7 @@ export function ContactDetailsPage() {
           </div>
           <div className="border-t border-border pt-4 flex justify-between items-center">
             <span className="font-black text-base text-slate-900">Total</span>
-            <span className="font-black text-xl text-[#051f36]">
+            <span className="font-black text-xl text-primary">
               {summaryCurrency && !hasMixedCurrencies ? formatCurrency(total, summaryCurrency) : "Mixed"}
             </span>
           </div>
@@ -363,9 +363,9 @@ export function ContactDetailsPage() {
 
           <div className="bg-white rounded-[var(--radius-card)] border border-slate-200/80 shadow-sm p-6 md:p-8 space-y-6">
             {isAuthLoaded && !isSignedIn && (
-              <div className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 border border-blue-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+              <div className="bg-primary/5 border border-primary/15 rounded-[var(--radius-card)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
                     <Sparkles className="w-4 h-4" />
                   </div>
                   <div>
@@ -397,7 +397,7 @@ export function ContactDetailsPage() {
                   placeholder="As on passport"
                   autoComplete="given-name"
                   maxLength={CONTACT_LIMITS.name}
-                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.firstName ? ` ${INVALID_FIELD}` : ""}`}
+                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-primary/40 focus:bg-white rounded-[var(--radius-control)] px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.firstName ? ` ${INVALID_FIELD}` : ""}`}
                 />
                 <FieldError message={fieldErrors.firstName} />
               </div>
@@ -412,7 +412,7 @@ export function ContactDetailsPage() {
                   placeholder="As on passport"
                   autoComplete="family-name"
                   maxLength={CONTACT_LIMITS.name}
-                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.lastName ? ` ${INVALID_FIELD}` : ""}`}
+                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-primary/40 focus:bg-white rounded-[var(--radius-control)] px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.lastName ? ` ${INVALID_FIELD}` : ""}`}
                 />
                 <FieldError message={fieldErrors.lastName} />
               </div>
@@ -430,7 +430,7 @@ export function ContactDetailsPage() {
                   placeholder="you@example.com"
                   autoComplete="email"
                   maxLength={CONTACT_LIMITS.email}
-                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.email ? ` ${INVALID_FIELD}` : ""}`}
+                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-primary/40 focus:bg-white rounded-[var(--radius-control)] px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.email ? ` ${INVALID_FIELD}` : ""}`}
                 />
                 {emailSuggestion && (
                   <button
@@ -477,7 +477,7 @@ export function ContactDetailsPage() {
                   placeholder="e.g., Sri Lanka, United Kingdom"
                   autoComplete="country-name"
                   maxLength={CONTACT_LIMITS.nationality}
-                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.nationality ? ` ${INVALID_FIELD}` : ""}`}
+                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-primary/40 focus:bg-white rounded-[var(--radius-control)] px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.nationality ? ` ${INVALID_FIELD}` : ""}`}
                 />
                 <FieldError message={fieldErrors.nationality} />
               </div>
@@ -496,7 +496,7 @@ export function ContactDetailsPage() {
                     const maxAllowed = stayMaxGuestLimit > 0 ? stayMaxGuestLimit : 50;
                     handleChange("numberOfTravelers", Math.min(maxAllowed, Math.max(1, parsed)));
                   }}
-                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.numberOfTravelers ? ` ${INVALID_FIELD}` : ""}`}
+                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-primary/40 focus:bg-white rounded-[var(--radius-control)] px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.numberOfTravelers ? ` ${INVALID_FIELD}` : ""}`}
                 />
                 {stayMaxGuestLimit > 0 && !fieldErrors.numberOfTravelers && (
                   <p className="text-[11px] text-slate-500">
@@ -517,7 +517,7 @@ export function ContactDetailsPage() {
                 onChange={(e) => handleChange("emergencyContact", e.target.value)}
                 placeholder="Name and phone number"
                 maxLength={CONTACT_LIMITS.emergencyContact}
-                className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.emergencyContact ? ` ${INVALID_FIELD}` : ""}`}
+                className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-primary/40 focus:bg-white rounded-[var(--radius-control)] px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.emergencyContact ? ` ${INVALID_FIELD}` : ""}`}
               />
               <FieldError message={fieldErrors.emergencyContact} />
             </div>
@@ -547,7 +547,7 @@ export function ContactDetailsPage() {
                 placeholder="Dietary requirements, accessibility needs, etc."
                 rows={4}
                 maxLength={CONTACT_LIMITS.specialRequests}
-                className="w-full bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl p-4 text-xs font-medium text-slate-900 focus:outline-none transition-all resize-none"
+                className="w-full bg-slate-50 border border-slate-200 focus:border-primary/40 focus:bg-white rounded-[var(--radius-control)] p-4 text-xs font-medium text-slate-900 focus:outline-none transition-all resize-none"
               />
             </div>
             

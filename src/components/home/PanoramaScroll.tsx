@@ -41,9 +41,9 @@ import { Button } from "@/components/ui/button";
 
 const DESKTOP_BREAKPOINT = 1024;
 
-const NAVY = "#0a1628";
-const GOLD = "#c9a961";
-const CREAM = "#f5f1e8";
+const NAVY = "var(--navy-dark)";
+const GOLD = "var(--gold)";
+const CREAM = "var(--cream)";
 
 const PANORAMA_SRC = "/images/panorama.webp";
 const PANORAMA_WIDTH = 3864;

@@ -6,52 +6,55 @@ import { DateRange } from "react-day-picker";
 import { format, isValid, parse } from "date-fns";
 import { PageHero } from "@/components/PageHero";
 import { SearchHeader } from "@/components/SearchHeader";
-import { 
-  Globe, 
-  ArrowRight, 
-  LayoutGrid, 
-  List, 
-  ArrowUpDown, 
-  ChevronDown, 
-  SlidersHorizontal, 
-  FilterX, 
-  Clock, 
-  MapPin, 
-  Check, 
+import {
+  Globe,
+  LayoutGrid,
+  List,
+  ArrowUpDown,
+  ChevronDown,
+  SlidersHorizontal,
+  FilterX,
+  Clock,
+  MapPin,
+  Check,
   Compass,
   Sparkles,
   X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Chip } from "@/components/ui/Chip";
 import { Slider } from "@/components/ui/slider";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { 
-  Accordion, 
-  AccordionContent, 
-  AccordionItem, 
-  AccordionTrigger 
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger
 } from "@/components/ui/accordion";
-import { 
-  DropdownMenu, 
-  DropdownMenuContent, 
-  DropdownMenuItem, 
-  DropdownMenuTrigger 
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu";
-import { 
-  Sheet, 
-  SheetContent, 
-  SheetHeader, 
-  SheetTitle, 
-  SheetTrigger 
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/components/ui/utils";
 import { getClientTourCategories } from "@/lib/api/services";
 import { formatCurrency, toUsdAmount } from "@/lib/mappers/listings";
 import type { CurrencyCode } from "@/lib/api/types";
-import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
+import {
+  ListingCard,
+  type ListingCardMeta,
+  type ListingCardPrice,
+} from "@/components/ui/ListingCard";
 import {
   EMPTY_PACKAGE_SEARCH,
   SEARCH_DATE_FORMAT,
@@ -167,6 +170,57 @@ function CriteriaChip({
       </button>
     </span>
   );
+}
+
+/**
+ * Adapts a catalogue package (still `any` — not refactored here) onto
+ * ListingCard's slot shape. Pure presentation: every value read below is
+ * exactly what the old grid/list markup already read, just routed into
+ * different slots. No pricing or routing decision is made here that the old
+ * cards didn't already make.
+ */
+function packageToCardProps(pkg: any) {
+  const metas: ListingCardMeta[] = [];
+
+  const durationLabel = pkg.durationLabel || `${pkg.days} Days / ${pkg.nights} Nights`;
+  if (durationLabel) metas.push({ label: durationLabel, tone: "neutral" });
+
+  if (pkg.audienceTag) metas.push({ label: pkg.audienceTag, tone: "gold" });
+
+  /* tripStyle shares audienceTag's source field (difficulty_level) and falls
+     back to the same literal "Private Tour" filler tourType always does —
+     only worth a second chip when it actually says something audienceTag
+     didn't already. */
+  if (pkg.tripStyle && pkg.tripStyle !== "Private Tour" && pkg.tripStyle !== pkg.audienceTag) {
+    metas.push({ label: pkg.tripStyle, tone: "neutral" });
+  }
+
+  const stops: string[] = Array.isArray(pkg.signatureDestinations) ? pkg.signatureDestinations : [];
+  const location = stops.length >= 2 ? `${stops[0]} to ${stops[stops.length - 1]}` : undefined;
+
+  const hasPrice = Boolean(pkg.basePrice);
+  const price: ListingCardPrice = hasPrice
+    ? {
+        amount: formatCurrency(
+          Number(pkg.basePrice),
+          (pkg.base_currency || pkg.baseCurrency || "LKR") as CurrencyCode
+        ),
+        unit: "/ PER PERSON",
+      }
+    : "on-request";
+
+  return {
+    href: `/packages/${pkg.id}`,
+    image: pkg.card_image || pkg.hero_image || null,
+    imageAlt: pkg.title,
+    badge: "Package",
+    title: pkg.title,
+    location,
+    description: pkg.subtitle || undefined,
+    metas,
+    price,
+    cta: hasPrice ? "View details" : "Get a quote",
+  };
 }
 
 export function PackagesPage() {
@@ -756,9 +810,9 @@ export function PackagesPage() {
               </p>
               {hasActiveFilters && (
                 <div className="flex items-center gap-2">
-                  <Badge variant="secondary" className="bg-primary/10 text-primary font-bold text-[10px] px-2 py-0.5 rounded-lg border-none">
+                  <Chip tone="info" className="font-bold text-[10px] px-2 py-0.5">
                     Filtered
-                  </Badge>
+                  </Chip>
                   {/* Only when the chips row below is absent — it carries its
                       own Clear all, and the two call the same handler, so
                       showing both put two identical links side by side. */}
@@ -841,7 +895,7 @@ export function PackagesPage() {
                     <ChevronDown className="w-3.5 h-3.5 opacity-50" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="rounded-2xl p-2 shadow-2xl border-none min-w-[200px]">
+                <DropdownMenuContent align="end" className="rounded-[var(--radius-card)] p-2 shadow-2xl border-none min-w-[200px]">
                   <DropdownMenuItem
                     onClick={() => setSortBy("recommended")}
                     className="rounded-xl font-bold text-xs p-3 cursor-pointer"
@@ -942,14 +996,14 @@ export function PackagesPage() {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                       {[1, 2, 3].map((j) => (
-                        <Skeleton key={j} className="h-80 w-full rounded-3xl" />
+                        <Skeleton key={j} className="h-80 w-full rounded-[var(--radius-card)]" />
                       ))}
                     </div>
                   </div>
                 ))}
               </div>
             ) : processedCategories.length === 0 ? (
-              <div className="rounded-[2.5rem] border-2 border-dashed border-border/60 py-20 px-6 flex flex-col items-center justify-center text-center">
+              <div className="rounded-[var(--radius-card)] border-2 border-dashed border-border/60 py-20 px-6 flex flex-col items-center justify-center text-center">
                 <Globe className="w-12 h-12 text-muted-foreground/30 mb-4" />
                 <h3 className="text-xl font-black text-foreground mb-2">
                   {criteria.location.trim()
@@ -974,187 +1028,32 @@ export function PackagesPage() {
                       <h2 className="text-2xl md:text-3xl font-black text-foreground tracking-tight">
                         {category.name}
                       </h2>
-                      <Badge className="bg-primary/10 text-primary border-none font-black text-[10px] uppercase tracking-widest px-2.5 py-1 rounded-lg">
+                      <Chip tone="info" className="font-black text-[10px] uppercase tracking-widest px-2.5 py-1">
                         {category.packages.length} {category.packages.length === 1 ? "Package" : "Packages"}
-                      </Badge>
+                      </Chip>
                     </div>
 
                     {/* Category Packages: Grid or List */}
                     {viewMode === "grid" ? (
                       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
                         {category.packages.map((pkg: any) => (
-                          <div
+                          <ListingCard
                             key={pkg.id}
-                            className="card-interactive group cursor-pointer flex flex-col h-full overflow-hidden border border-border shadow-sm hover:shadow-xl transition-all bg-card hover:border-primary/40"
-                            onClick={() => router.push(`/packages/${pkg.id}`)}
-                          >
-                            {/* Card Image */}
-                            <div className="relative aspect-[4/3] bg-muted overflow-hidden">
-                              <ImageWithFallback
-                                src={pkg.card_image || pkg.hero_image || ""}
-                                alt={pkg.title}
-                                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                              />
-                              <div className="absolute top-3 left-3 md:top-4 md:left-4 flex gap-2">
-                                <div className="bg-card/95 backdrop-blur-md shadow-xl border border-border/40 px-3 py-1.5 text-[9px] md:text-[10px] uppercase tracking-widest rounded-xl font-black text-foreground">
-                                  {pkg.durationLabel || `${pkg.days} Days / ${pkg.nights} Nights`}
-                                </div>
-                              </div>
-                              {pkg.audienceTag && (
-                                <div className="absolute top-3 right-3 md:top-4 md:right-4">
-                                  <div className="bg-primary/90 text-primary-foreground backdrop-blur-md px-3 py-1.5 text-[9px] md:text-[10px] uppercase tracking-widest rounded-xl font-black shadow-md">
-                                    {pkg.audienceTag}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-
-                            {/* Card Content */}
-                            <div className="p-5 md:p-6 flex flex-col flex-1">
-                              <div className="mb-3 space-y-1.5">
-                                <h3 className="font-black text-foreground whitespace-normal line-clamp-2 leading-tight group-hover:text-primary transition-colors text-base md:text-lg tracking-tight">
-                                  {pkg.title}
-                                </h3>
-                                {pkg.subtitle && (
-                                  <p className="text-xs md:text-sm text-muted-foreground whitespace-normal line-clamp-2 leading-relaxed">
-                                    {pkg.subtitle}
-                                  </p>
-                                )}
-                              </div>
-
-                              {/* Route Summary */}
-                              {pkg.signatureDestinations && pkg.signatureDestinations.length > 0 && (
-                                <div className="mb-4 text-xs font-semibold text-muted-foreground/90 flex items-start gap-1.5">
-                                  <span className="text-primary font-bold shrink-0">Route:</span>
-                                  <span className="line-clamp-1">{pkg.signatureDestinations.slice(0, 4).join(" • ")}</span>
-                                </div>
-                              )}
-
-                              {/* Card Bottom: Price + CTA */}
-                              <div className="mt-auto pt-4 flex items-center justify-between border-t border-border/50">
-                                <div className="flex flex-col">
-                                  {pkg.basePrice ? (
-                                    <>
-                                      <span className="text-lg md:text-xl font-black text-primary leading-none tracking-tight">
-                                        {formatCurrency(Number(pkg.basePrice), (pkg.base_currency || pkg.baseCurrency || "LKR") as CurrencyCode)}
-                                      </span>
-                                      <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest mt-1">
-                                        / person
-                                      </span>
-                                    </>
-                                  ) : (
-                                    <span className="text-xs font-black text-primary uppercase tracking-widest">
-                                      {pkg.tourType || "Private Tour"}
-                                    </span>
-                                  )}
-                                </div>
-
-                                <Button size="sm" className="px-3">
-                                  <span className="text-[10px] font-black uppercase tracking-widest">View Details</span>
-                                  <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
+                            {...packageToCardProps(pkg)}
+                            variant="grid"
+                          />
                         ))}
                       </div>
                     ) : (
                       /* List View Mode */
                       <div className="space-y-4">
                         {category.packages.map((pkg: any) => (
-                          <div
+                          <ListingCard
                             key={pkg.id}
-                            className="card-interactive group cursor-pointer flex flex-col sm:flex-row overflow-hidden border border-border shadow-sm hover:shadow-xl transition-all bg-card hover:border-primary/40"
-                            onClick={() => router.push(`/packages/${pkg.id}`)}
-                          >
-                            {/* Left Image */}
-                            <div className="relative w-full sm:w-72 md:w-80 shrink-0 aspect-[4/3] sm:aspect-auto min-h-[200px] bg-muted overflow-hidden">
-                              <ImageWithFallback
-                                src={pkg.card_image || pkg.hero_image || ""}
-                                alt={pkg.title}
-                                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
-                              />
-                              <div className="absolute top-3 left-3 flex gap-2">
-                                <div className="bg-card/95 backdrop-blur-md shadow-xl border border-border/40 px-3 py-1.5 text-[10px] uppercase tracking-widest rounded-xl font-black text-foreground">
-                                  {pkg.durationLabel || `${pkg.days} Days / ${pkg.nights} Nights`}
-                                </div>
-                              </div>
-                              {pkg.audienceTag && (
-                                <div className="absolute top-3 right-3 sm:right-auto sm:left-3 sm:top-12">
-                                  <div className="bg-primary/90 text-primary-foreground backdrop-blur-md px-3 py-1.5 text-[10px] uppercase tracking-widest rounded-xl font-black shadow-md">
-                                    {pkg.audienceTag}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-
-                            {/* Right Content */}
-                            <div className="p-5 md:p-6 flex flex-col justify-between flex-1">
-                              <div>
-                                <div className="flex items-center justify-between gap-4 mb-2">
-                                  <h3 className="font-black text-foreground whitespace-normal line-clamp-1 leading-tight group-hover:text-primary transition-colors text-lg md:text-xl tracking-tight">
-                                    {pkg.title}
-                                  </h3>
-                                  <span className="hidden sm:inline-block text-[10px] font-black uppercase tracking-widest text-primary/80 bg-primary/10 px-2.5 py-1 rounded-lg shrink-0">
-                                    {pkg.tourType || "Private Tour"}
-                                  </span>
-                                </div>
-
-                                {pkg.subtitle && (
-                                  <p className="text-xs md:text-sm text-muted-foreground whitespace-normal line-clamp-2 leading-relaxed mb-3">
-                                    {pkg.subtitle}
-                                  </p>
-                                )}
-
-                                {/* Route */}
-                                {pkg.signatureDestinations && pkg.signatureDestinations.length > 0 && (
-                                  <div className="mb-3 text-xs font-semibold text-muted-foreground flex items-center gap-2">
-                                    <span className="text-primary font-bold shrink-0">Route:</span>
-                                    <span className="line-clamp-1">{pkg.signatureDestinations.join(" → ")}</span>
-                                  </div>
-                                )}
-
-                                {/* Highlights */}
-                                {pkg.highlights && pkg.highlights.length > 0 && (
-                                  <div className="flex flex-wrap gap-1.5 mb-4">
-                                    {pkg.highlights.slice(0, 3).map((h: string, idx: number) => (
-                                      <span
-                                        key={idx}
-                                        className="text-[10px] font-bold bg-muted/60 text-muted-foreground px-2.5 py-1 rounded-lg"
-                                      >
-                                        ✓ {h}
-                                      </span>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-
-                              {/* Bottom Price & Action */}
-                              <div className="pt-4 flex items-center justify-between border-t border-border/50">
-                                <div className="flex items-baseline gap-2">
-                                  {pkg.basePrice ? (
-                                    <>
-                                      <span className="text-xl md:text-2xl font-black text-primary leading-none tracking-tight">
-                                        {formatCurrency(Number(pkg.basePrice), (pkg.base_currency || pkg.baseCurrency || "LKR") as CurrencyCode)}
-                                      </span>
-                                      <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest">
-                                        / person
-                                      </span>
-                                    </>
-                                  ) : (
-                                    <span className="text-xs font-black text-muted-foreground uppercase tracking-widest">
-                                      Custom Quote
-                                    </span>
-                                  )}
-                                </div>
-
-                                <Button size="sm">
-                                  <span className="uppercase tracking-widest font-black text-[10px]">View Details</span>
-                                  <ArrowRight className="w-3.5 h-3.5 ml-2" />
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
+                            {...packageToCardProps(pkg)}
+                            secondaryBadge={pkg.tourType || "Private Tour"}
+                            variant="list"
+                          />
                         ))}
                       </div>
                     )}

@@ -24,7 +24,7 @@ import { PhoneInput } from "@/components/ui/PhoneInput";
 import { FieldError, INVALID_FIELD } from "@/components/states";
 import { CONTACT_LIMITS, suggestEmail, validateContact } from "@/lib/forms/contactValidation";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/components/ui/utils";
+import { Chip } from "@/components/ui/Chip";
 
 export function CheckoutPage() {
   const router = useRouter();
@@ -528,9 +528,9 @@ export function CheckoutPage() {
 
             <div className="bg-white rounded-[var(--radius-card)] border border-border p-6 space-y-5">
               {isAuthLoaded && !isSignedIn && (
-                <div className="bg-gradient-to-r from-blue-50/80 to-indigo-50/80 border border-blue-200/70 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs mb-2">
+                <div className="bg-primary/5 border border-primary/15 rounded-[var(--radius-card)] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs mb-2">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary shrink-0">
                       <Sparkles className="w-4 h-4" />
                     </div>
                     <div>
@@ -562,7 +562,7 @@ export function CheckoutPage() {
                     placeholder="As on passport"
                     autoComplete="given-name"
                     maxLength={CONTACT_LIMITS.name}
-                    className={`w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary${fieldErrors.firstName ? ` ${INVALID_FIELD}` : ""}`}
+                    className={`w-full px-4 py-3 rounded-[var(--radius-control)] border border-border bg-input-background focus:outline-primary${fieldErrors.firstName ? ` ${INVALID_FIELD}` : ""}`}
                   />
                   <FieldError message={fieldErrors.firstName} />
                 </div>
@@ -577,7 +577,7 @@ export function CheckoutPage() {
                     placeholder="As on passport"
                     autoComplete="family-name"
                     maxLength={CONTACT_LIMITS.name}
-                    className={`w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary${fieldErrors.lastName ? ` ${INVALID_FIELD}` : ""}`}
+                    className={`w-full px-4 py-3 rounded-[var(--radius-control)] border border-border bg-input-background focus:outline-primary${fieldErrors.lastName ? ` ${INVALID_FIELD}` : ""}`}
                   />
                   <FieldError message={fieldErrors.lastName} />
                 </div>
@@ -595,7 +595,7 @@ export function CheckoutPage() {
                     placeholder="you@example.com"
                     autoComplete="email"
                     maxLength={CONTACT_LIMITS.email}
-                    className={`w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary${fieldErrors.email ? ` ${INVALID_FIELD}` : ""}`}
+                    className={`w-full px-4 py-3 rounded-[var(--radius-control)] border border-border bg-input-background focus:outline-primary${fieldErrors.email ? ` ${INVALID_FIELD}` : ""}`}
                   />
                   {emailSuggestion && (
                     <button
@@ -644,7 +644,7 @@ export function CheckoutPage() {
                     placeholder="e.g., Sri Lanka, United Kingdom"
                     autoComplete="country-name"
                     maxLength={CONTACT_LIMITS.nationality}
-                    className={`w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary${fieldErrors.nationality ? ` ${INVALID_FIELD}` : ""}`}
+                    className={`w-full px-4 py-3 rounded-[var(--radius-control)] border border-border bg-input-background focus:outline-primary${fieldErrors.nationality ? ` ${INVALID_FIELD}` : ""}`}
                   />
                   <FieldError message={fieldErrors.nationality} />
                 </div>
@@ -664,7 +664,7 @@ export function CheckoutPage() {
                       handleChange("numberOfTravelers", Math.min(maxAllowed, Math.max(1, parsed)));
                     }}
                     inputMode="numeric"
-                    className={`w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary${fieldErrors.numberOfTravelers ? ` ${INVALID_FIELD}` : ""}`}
+                    className={`w-full px-4 py-3 rounded-[var(--radius-control)] border border-border bg-input-background focus:outline-primary${fieldErrors.numberOfTravelers ? ` ${INVALID_FIELD}` : ""}`}
                   />
                   <FieldError message={fieldErrors.numberOfTravelers} />
                 </div>
@@ -680,7 +680,7 @@ export function CheckoutPage() {
                   onChange={(e) => handleChange("emergencyContact", e.target.value)}
                   placeholder="Name and phone number"
                   maxLength={CONTACT_LIMITS.emergencyContact}
-                  className={`w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary${fieldErrors.emergencyContact ? ` ${INVALID_FIELD}` : ""}`}
+                  className={`w-full px-4 py-3 rounded-[var(--radius-control)] border border-border bg-input-background focus:outline-primary${fieldErrors.emergencyContact ? ` ${INVALID_FIELD}` : ""}`}
                 />
                 <FieldError message={fieldErrors.emergencyContact} />
               </div>
@@ -695,7 +695,7 @@ export function CheckoutPage() {
                   placeholder="Dietary requirements, accessibility needs, etc."
                   rows={3}
                   maxLength={CONTACT_LIMITS.specialRequests}
-                  className="w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary resize-none"
+                  className="w-full px-4 py-3 rounded-[var(--radius-control)] border border-border bg-input-background focus:outline-primary resize-none"
                 />
                 <p className="mt-1 text-right text-xs text-muted-foreground">
                   {form.specialRequests.length} / {CONTACT_LIMITS.specialRequests}
@@ -716,7 +716,7 @@ export function CheckoutPage() {
               {ONLINE_PAYMENTS_ENABLED && (
                 <label
                   onClick={() => setPaymentPreference("online")}
-                  className={`flex items-start gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                  className={`flex items-start gap-4 p-4 rounded-[var(--radius-card)] border-2 cursor-pointer transition-all ${
                     paymentPreference === "online"
                       ? "border-primary bg-primary/[0.03] shadow-xs"
                       : "border-border hover:border-slate-300"
@@ -741,9 +741,9 @@ export function CheckoutPage() {
                   <div className="flex-1 min-w-0">
                     <div className="font-semibold text-foreground flex flex-wrap items-center gap-2" style={{ fontSize: "0.9375rem" }}>
                       <span>Card Payment</span>
-                      <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700">
+                      <Chip tone="success" className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5">
                         Recommended
-                      </span>
+                      </Chip>
                       <span className="ml-auto flex items-center gap-1 text-[10px] font-semibold text-slate-500">
                         <span className="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50">VISA</span>
                         <span className="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50">Mastercard</span>
@@ -754,7 +754,7 @@ export function CheckoutPage() {
                       Secure card payment via PayHere · Refunds follow each listing&apos;s cancellation policy.
                     </p>
                     <div className="flex items-center gap-1.5 text-[11px] text-slate-500 mt-2">
-                      <Lock className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                      <Lock className="w-3.5 h-3.5 text-[color:var(--forest-green)] shrink-0" />
                       <span>256-bit encrypted checkout</span>
                     </div>
                   </div>
@@ -764,7 +764,7 @@ export function CheckoutPage() {
               {allowPayAtProperty && (
                 <label
                   onClick={() => setPaymentPreference("pay_at_property")}
-                  className={`flex items-start gap-4 p-4 rounded-xl border-2 cursor-pointer transition-all ${
+                  className={`flex items-start gap-4 p-4 rounded-[var(--radius-card)] border-2 cursor-pointer transition-all ${
                     effectivePreference === "pay_at_property"
                       ? "border-primary bg-primary/[0.03] shadow-xs"
                       : "border-border hover:border-slate-300"
@@ -886,10 +886,7 @@ export function CheckoutPage() {
               <Button
                 onClick={submitBookingInquiry}
                 disabled={isSubmitting || hasMixedCurrencies}
-                className={cn(
-                  "flex-1",
-                  (isSubmitting || hasMixedCurrencies) && "bg-muted text-muted-foreground"
-                )}
+                className={`flex-1${isSubmitting || hasMixedCurrencies ? " bg-muted text-muted-foreground" : ""}`}
               >
                 <ShieldCheck className="w-4 h-4" />
                 {isSubmitting
