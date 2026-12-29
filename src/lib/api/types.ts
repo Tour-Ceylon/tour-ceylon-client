@@ -290,6 +290,7 @@ export interface GuestReviewResponse {
   quote: string;
   title?: string | null;
   rating?: number;
+  category_ratings?: Record<string, number> | null;
   verified?: boolean;
   status?: string;
   booking_reference?: string | null;
@@ -303,7 +304,8 @@ export interface GuestReviewCreateRequest {
   listing_id: string;
   rating: number;
   title?: string;
-  comment: string;
+  comment?: string;
+  category_ratings?: Record<string, number>;
   booking_reference?: string;
   inquiry_id?: string;
   booking_id?: string;

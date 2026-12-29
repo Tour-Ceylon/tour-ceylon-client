@@ -75,17 +75,42 @@ export function ListingReviewsSection({
     };
   }, [isSignedIn, listingId]);
 
+  const computedMetrics = useMemo<ReviewMetricResponse[]>(() => {
+    const sums = new Map<string, number>();
+    const counts = new Map<string, number>();
+    for (const r of localReviews) {
+      const cats = r.category_ratings;
+      if (!cats || typeof cats !== "object") continue;
+      for (const [label, rawVal] of Object.entries(cats)) {
+        const val = Number(rawVal);
+        if (label && Number.isFinite(val) && val >= 1 && val <= 5) {
+          sums.set(label, (sums.get(label) || 0) + val);
+          counts.set(label, (counts.get(label) || 0) + 1);
+        }
+      }
+    }
+    if (counts.size > 0) {
+      return Array.from(counts.entries()).map(([label, count]) => ({
+        id: `cat-${label.toLowerCase()}`,
+        listing_id: listingId,
+        label,
+        score: Math.round(((sums.get(label) || 0) / count) * 10) / 10,
+      }));
+    }
+    return metrics;
+  }, [localReviews, metrics, listingId]);
+
   const avgScore = useMemo(() => {
     if (localReviews.length > 0) {
       const sum = localReviews.reduce((acc, r) => acc + Number(r.rating ?? 5), 0);
       return sum / localReviews.length;
     }
-    if (metrics.length > 0) {
-      const sum = metrics.reduce((acc, m) => acc + (Number(m.score) || 0), 0);
-      return sum / metrics.length;
+    if (computedMetrics.length > 0) {
+      const sum = computedMetrics.reduce((acc, m) => acc + (Number(m.score) || 0), 0);
+      return sum / computedMetrics.length;
     }
     return null;
-  }, [localReviews, metrics]);
+  }, [localReviews, computedMetrics]);
 
   const visibleReviews = showAll ? localReviews : localReviews.slice(0, 4);
 
@@ -156,22 +181,25 @@ export function ListingReviewsSection({
         </div>
       </div>
 
-      {metrics.length > 0 && (
-        <div className="grid grid-cols-2 md:grid-cols-3 gap-y-4 gap-x-4 sm:gap-x-8 mb-8 pb-8 border-b border-border/60">
-          {metrics.map((metric) => (
-            <div key={metric.id}>
-              <div className="flex justify-between gap-2 text-sm font-bold text-foreground/80 mb-1">
-                <span>{metric.label}</span>
-                <span>{metric.score.toFixed(1)}</span>
+      {computedMetrics.length > 0 && (
+        <div className="mb-8 pb-8 border-b border-border/60">
+          <h3 className="text-sm font-bold text-foreground mb-4">Categories:</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-y-4 gap-x-6 sm:gap-x-8">
+            {computedMetrics.map((metric) => (
+              <div key={metric.id}>
+                <div className="flex justify-between gap-2 text-sm font-semibold text-foreground/85 mb-1.5">
+                  <span>{metric.label}</span>
+                  <span className="font-bold text-foreground">{metric.score.toFixed(1)}</span>
+                </div>
+                <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-primary rounded-full transition-all duration-300"
+                    style={{ width: `${Math.min(100, Math.max(0, (metric.score / 5) * 100))}%` }}
+                  />
+                </div>
               </div>
-              <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-primary rounded-full"
-                  style={{ width: `${(metric.score / 5) * 100}%` }}
-                />
-              </div>
-            </div>
-          ))}
+            ))}
+          </div>
         </div>
       )}
 
@@ -219,9 +247,28 @@ export function ListingReviewsSection({
                       <h3 className="text-sm font-bold text-foreground break-words">{review.title}</h3>
                     )}
 
-                    <p className="text-sm text-foreground/80 leading-relaxed break-words">
-                      &ldquo;{review.quote}&rdquo;
-                    </p>
+                    {review.quote && review.quote.trim().length > 0 ? (
+                      <p className="text-sm text-foreground/80 leading-relaxed break-words">
+                        &ldquo;{review.quote}&rdquo;
+                      </p>
+                    ) : (
+                      <p className="text-xs italic text-muted-foreground">
+                        Rated {starCount}.0 / 5.0 · {ratingDescriptor(starCount)}
+                      </p>
+                    )}
+
+                    {review.category_ratings && Object.keys(review.category_ratings).length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {Object.entries(review.category_ratings).map(([lbl, score]) => (
+                          <span
+                            key={lbl}
+                            className="inline-flex items-center gap-1 rounded-full bg-background border border-border/70 px-2 py-0.5 text-[10px] font-semibold text-foreground/75"
+                          >
+                            {lbl}: <span className="text-primary font-bold">{Number(score).toFixed(1)}</span>
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <div className="space-y-2.5 pt-2 border-t border-border/50">
@@ -266,6 +313,7 @@ export function ListingReviewsSection({
         onClose={() => setModalOpen(false)}
         listingId={listingId}
         listingTitle={listingTitle}
+        listingType={verifiedLabel}
         eligibleBookings={eligibility?.eligible_bookings}
         onSubmitted={handleSubmitted}
       />
