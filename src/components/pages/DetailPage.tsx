@@ -10,6 +10,7 @@ import { useTrip } from "@/context/TripContext";
 import { PolicyChips } from "@/components/PolicyChips";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import MiniMap from "@/components/maps/mini-map";
+import { ListingReviewsSection } from "@/components/reviews/ListingReviewsSection";
 import { Button } from "@/components/ui/button";
 import {
   ArrowLeft,
@@ -749,22 +750,14 @@ export function DetailPage() {
                     </div>
                 )}
 
-                {reviews.length > 0 && (
-                    <div className="bg-card rounded-[var(--radius-card)] border border-border p-6 md:p-8 shadow-sm">
-                      <p className="text-foreground font-black uppercase tracking-[0.18em] sm:tracking-[0.3em] text-[11px] mb-8 break-words">Guest Stories</p>
-                      <div className="space-y-4">
-                        {reviews.slice(0, 3).map((review) => (
-                          <div key={review.id} className="border border-border/40 rounded-2xl p-5 bg-background/50 group hover:bg-card hover:border-primary/20 transition-all">
-                            <p className="text-sm font-medium leading-relaxed italic text-foreground/80 break-words">"{review.quote}"</p>
-                            <div className="flex items-center gap-2 mt-4 text-muted-foreground min-w-0">
-                                <div className="h-[1px] w-4 shrink-0 bg-border" />
-                                <p className="text-[10px] font-black uppercase tracking-widest min-w-0 break-words">{review.author}</p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                )}
+                <ListingReviewsSection
+                  listingId={listing.id}
+                  listingTitle={listing.title}
+                  reviews={reviews}
+                  metrics={metrics}
+                  heading="Guest Reviews"
+                  verifiedLabel="Verified Booking"
+                />
             </div>
           </div>
 

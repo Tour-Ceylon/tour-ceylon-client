@@ -58,6 +58,7 @@ export function BookingSidebar({
   guestCount,
   onGuestCountChange,
   maxGuests,
+  guestCeiling = 0,
   allRoomsSoldOut,
   inCart,
   onReserve,
@@ -70,8 +71,10 @@ export function BookingSidebar({
   onCheckOutChange: (value: string) => void;
   guestCount: number;
   onGuestCountChange: (value: number) => void;
-  /** Capacity of the selected rooms. 0 when nothing is selected (no ceiling). */
+  /** Total guest capacity of the currently selected rooms. 0 when nothing is selected. */
   maxGuests: number;
+  /** Silent upper cap for the Guests stepper (+ turns grey/disabled at this number). */
+  guestCeiling?: number;
   allRoomsSoldOut: boolean;
   inCart: boolean;
   onReserve: () => void;
@@ -197,12 +200,35 @@ export function BookingSidebar({
                         {entry.qty}x {entry.option.name}
                       </div>
                       <div className="text-[11px] font-medium text-muted-foreground break-words">
-                        {formatCurrency(entry.effectivePrice, entry.currency)} per night each
+                        {formatCurrency(entry.effectivePrice, entry.currency)} / night · up to{" "}
+                        {(Number(entry.option.maxGuests) || 2) * entry.qty} guests
                         {entry.ratePlan === "non_refundable" ? " · Non-refundable" : ""}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-sm font-bold text-foreground">
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="inline-flex items-center gap-1 rounded border border-border bg-card px-1 py-0.5">
+                        <button
+                          type="button"
+                          onClick={() => selection.setQty(entry.option, entry.qty - 1)}
+                          aria-label={`One fewer ${entry.option.name}`}
+                          className="w-5 h-5 rounded text-xs font-bold text-foreground/80 hover:bg-muted flex items-center justify-center"
+                        >
+                          -
+                        </button>
+                        <span className="min-w-[1.25rem] text-center text-xs font-bold text-foreground">
+                          {entry.qty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => selection.setQty(entry.option, entry.qty + 1)}
+                          disabled={entry.qty >= entry.availability.capacity}
+                          aria-label={`One more ${entry.option.name}`}
+                          className="w-5 h-5 rounded text-xs font-bold text-foreground/80 hover:bg-muted flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <span className="text-sm font-bold text-foreground min-w-[3.2rem] text-right">
                         {formatCurrency(entry.lineTotal, entry.currency)}
                       </span>
                       <button
@@ -236,8 +262,9 @@ export function BookingSidebar({
               <input
                 type="number"
                 min={1}
-                max={maxGuests > 0 ? maxGuests : undefined}
+                max={guestCeiling > 0 ? guestCeiling : undefined}
                 value={guestCount}
+                onWheel={(e) => (e.currentTarget as HTMLInputElement).blur()}
                 onChange={(event) => onGuestCountChange(parseInt(event.target.value, 10))}
                 className="w-12 h-6 shrink-0 min-w-0 text-center text-xs font-bold text-primary bg-card border border-border rounded focus:outline-none focus:ring-1 focus:ring-primary"
               />
@@ -247,7 +274,7 @@ export function BookingSidebar({
               <button
                 type="button"
                 onClick={() => onGuestCountChange(guestCount + 1)}
-                disabled={maxGuests > 0 && guestCount >= maxGuests}
+                disabled={allRoomsSoldOut || (guestCeiling > 0 && guestCount >= guestCeiling)}
                 className="w-6 h-6 shrink-0 rounded bg-border text-foreground/80 font-bold text-xs flex items-center justify-center transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                 aria-label="One guest more"
               >
@@ -257,7 +284,8 @@ export function BookingSidebar({
           </div>
           {maxGuests > 0 && (
             <div className="text-[11px] font-medium text-muted-foreground break-words">
-              Your selected rooms sleep up to {maxGuests} guest{maxGuests !== 1 ? "s" : ""}.
+              Your selected room{selection.totalRooms !== 1 ? "s sleep" : " sleeps"} up to{" "}
+              {maxGuests} guest{maxGuests !== 1 ? "s" : ""}.
             </div>
           )}
         </div>
@@ -284,7 +312,7 @@ export function BookingSidebar({
               "Rooms Priced in Different Currencies"
             ) : inCart ? (
               <>
-                <Check className="w-4 h-4 stroke-[3px]" /> View Your Booking
+                <Check className="w-4 h-4 stroke-[3px]" /> Update Booking & Continue
               </>
             ) : (
               "Reserve Now"

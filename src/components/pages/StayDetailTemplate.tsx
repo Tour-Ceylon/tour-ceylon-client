@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useMemo, useRef, useState, useEffect } from "react";
+import React, { useCallback, useMemo, useRef, useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import MiniMap from "@/components/maps/mini-map";
+import { ListingReviewsSection } from "@/components/reviews/ListingReviewsSection";
 import { CancellationPolicyCard } from "@/components/CancellationPolicyCard";
 import { GroupSizeCard } from "@/components/GroupSizeCard";
 import { PolicyChips } from "@/components/PolicyChips";
@@ -264,6 +265,11 @@ export function StayDetailTemplate({
 
   const [roomAvailabilityMap, setRoomAvailabilityMap] = useState<Record<string, number>>({});
   const [hasLoadedAvailability, setHasLoadedAvailability] = useState(false);
+  const [availabilityCapacityInfo, setAvailabilityCapacityInfo] = useState<{
+    totalAvailableUnits: number;
+    totalAvailableGuestCapacity: number;
+    canAccommodateGuests: boolean;
+  } | null>(null);
 
   /* Sold out for the whole property only when the feed reported every single
      room type as empty. `resolveRoomAvailability` calls a room the feed never
@@ -288,6 +294,8 @@ export function StayDetailTemplate({
     checkStayAvailability(listing.id, checkInDate, effectiveCheckOut, guestCount)
       .then((res) => {
         const map: Record<string, number> = {};
+        let computedUnits = 0;
+        let computedCapacity = 0;
         if (res && Array.isArray(res.roomTypes)) {
           res.roomTypes.forEach((rt) => {
             const rawKey = rt.roomTypeName.toLowerCase().trim();
@@ -297,12 +305,31 @@ export function StayDetailTemplate({
             if (rt.roomTypeId) {
               map[rt.roomTypeId] = rt.availableCount;
             }
+            const rtAvail = Math.max(0, Number(rt.availableCount) || 0);
+            const rtCap = Math.max(1, Number(rt.maxGuests) || 2);
+            computedUnits += rtAvail;
+            computedCapacity += rtAvail * rtCap;
           });
         }
+        const totalUnits =
+          typeof res?.totalAvailableUnits === "number" ? res.totalAvailableUnits : computedUnits;
+        const totalGuestCap =
+          typeof res?.totalAvailableGuestCapacity === "number"
+            ? res.totalAvailableGuestCapacity
+            : computedCapacity;
+        setAvailabilityCapacityInfo({
+          totalAvailableUnits: totalUnits,
+          totalAvailableGuestCapacity: totalGuestCap,
+          canAccommodateGuests:
+            typeof res?.canAccommodateGuests === "boolean"
+              ? res.canAccommodateGuests
+              : totalUnits > 0 && totalGuestCap >= guestCount,
+        });
         setRoomAvailabilityMap(map);
         setHasLoadedAvailability(true);
       })
       .catch(() => {
+        setAvailabilityCapacityInfo(null);
         setRoomAvailabilityMap({});
         setHasLoadedAvailability(true);
       });
@@ -358,6 +385,33 @@ export function StayDetailTemplate({
     return Math.min(...validPrices);
   }, [hotelRoomOptions, normalizedListing.price, stayPolicies]);
 
+  const listedPropertyMaxGuests = useMemo(
+    () =>
+      hotelRoomOptions.reduce((sum, opt) => {
+        const units = resolveRoomAvailability(opt, roomAvailabilityMap).capacity;
+        const perRoomMax = Math.max(1, Number(opt.maxGuests) || 2);
+        return sum + units * perRoomMax;
+      }, 0),
+    [hotelRoomOptions, roomAvailabilityMap]
+  );
+
+  const propertyMaxGuests = useMemo(() => {
+    if (hasLoadedAvailability && availabilityCapacityInfo) {
+      return availabilityCapacityInfo.totalAvailableGuestCapacity;
+    }
+    return listedPropertyMaxGuests;
+  }, [hasLoadedAvailability, availabilityCapacityInfo, listedPropertyMaxGuests]);
+
+  const propertyAvailableUnits = useMemo(() => {
+    if (hasLoadedAvailability && availabilityCapacityInfo) {
+      return availabilityCapacityInfo.totalAvailableUnits;
+    }
+    return hotelRoomOptions.reduce(
+      (sum, opt) => sum + resolveRoomAvailability(opt, roomAvailabilityMap).capacity,
+      0
+    );
+  }, [hasLoadedAvailability, availabilityCapacityInfo, hotelRoomOptions, roomAvailabilityMap]);
+
   const maxGuestsForSelection = useMemo(
     () =>
       selection.summary.reduce(
@@ -367,19 +421,109 @@ export function StayDetailTemplate({
     [selection.summary]
   );
 
+  /** Maximum guests reachable by scaling up the currently selected room type(s) to their available units. */
+  const maxReachableGuestsForSelectedTypes = useMemo(
+    () =>
+      selection.summary.reduce(
+        (sum, entry) =>
+          sum + (Number(entry.option.maxGuests) || 2) * entry.availability.capacity,
+        0
+      ),
+    [selection.summary]
+  );
+
+  /** Active upper ceiling for the Guests stepper (+ turns grey/disabled here). */
+  const guestStepperCeiling = useMemo(() => {
+    if (selection.hasSelection && maxReachableGuestsForSelectedTypes > 0) {
+      return maxReachableGuestsForSelectedTypes;
+    }
+    return propertyMaxGuests > 0 ? propertyMaxGuests : 50;
+  }, [selection.hasSelection, maxReachableGuestsForSelectedTypes, propertyMaxGuests]);
+
+  /** Helper: auto-scale selected room quantities upward to accommodate `targetGuests`. */
+  const autoScaleRoomsForGuests = useCallback(
+    (targetGuests: number) => {
+      if (!selection.hasSelection) return;
+      let currentCap = selection.summary.reduce(
+        (sum, entry) => sum + (Number(entry.option.maxGuests) || 2) * entry.qty,
+        0
+      );
+      if (currentCap >= targetGuests) return;
+
+      const planned = selection.summary.map((entry) => ({
+        option: entry.option,
+        qty: entry.qty,
+        cap: entry.availability.capacity,
+        perRoom: Math.max(1, Number(entry.option.maxGuests) || 2),
+      }));
+
+      let progressed = true;
+      while (currentCap < targetGuests && progressed) {
+        progressed = false;
+        for (const row of planned) {
+          if (currentCap >= targetGuests) break;
+          if (row.qty < row.cap) {
+            row.qty += 1;
+            currentCap += row.perRoom;
+            progressed = true;
+          }
+        }
+      }
+
+      planned.forEach((row) => {
+        if (row.qty !== selection.qtyOf(row.option.id)) {
+          selection.setQty(row.option, row.qty);
+        }
+      });
+    },
+    [selection]
+  );
+
   const handleGuestCountChange = (value: number) => {
-    const ceiling = maxGuestsForSelection > 0 ? maxGuestsForSelection : Number.MAX_SAFE_INTEGER;
-    const next = Math.min(ceiling, Math.max(1, Number.isFinite(value) ? Math.floor(value) : 1));
+    const parsed = Number.isFinite(value) ? Math.floor(value) : 1;
+    const next = Math.min(guestStepperCeiling, Math.max(1, parsed));
     setGuestCount(next);
     setTravelers(next);
+    if (selection.hasSelection && next > maxGuestsForSelection) {
+      autoScaleRoomsForGuests(next);
+    }
   };
 
+  /* Clamp guest count silently if URL params or a date change exceed available property capacity. */
   useEffect(() => {
-    if (maxGuestsForSelection > 0 && guestCount > maxGuestsForSelection) {
+    if (hasLoadedAvailability && propertyMaxGuests > 0 && guestCount > propertyMaxGuests) {
+      setGuestCount(propertyMaxGuests);
+      setTravelers(propertyMaxGuests);
+    }
+  }, [hasLoadedAvailability, propertyMaxGuests, guestCount, setTravelers]);
+
+  /* Synchronize room additions vs. manual room reductions cleanly with zero warning banners:
+     - Adding a room when guests exceed selected capacity auto-scales room count (if units allow),
+       else clamps guests to selected capacity.
+     - Manually decreasing/removing a room clamps guests down to the remaining rooms' capacity. */
+  const prevTotalRoomsRef = useRef(selection.totalRooms);
+  useEffect(() => {
+    const prevRooms = prevTotalRoomsRef.current;
+    prevTotalRoomsRef.current = selection.totalRooms;
+
+    if (!selection.hasSelection) return;
+    if (guestCount <= maxGuestsForSelection) return;
+
+    if (selection.totalRooms > prevRooms && maxReachableGuestsForSelectedTypes >= guestCount) {
+      autoScaleRoomsForGuests(guestCount);
+    } else {
       setGuestCount(maxGuestsForSelection);
       setTravelers(maxGuestsForSelection);
     }
-  }, [maxGuestsForSelection, guestCount, setTravelers]);
+  }, [
+    selection.hasSelection,
+    selection.totalRooms,
+    guestCount,
+    maxGuestsForSelection,
+    maxReachableGuestsForSelectedTypes,
+    autoScaleRoomsForGuests,
+    setTravelers,
+  ]);
 
   /* The gallery, taken from the raw listing payload rather than the mapper so
      the real pixel dimensions come with it: `normalizeListing` drops `width`
@@ -459,25 +603,17 @@ export function StayDetailTemplate({
   const inCart = tripItem ? cart.some((item) => item.id === tripItem.id) : false;
   const isSaved = tripItem ? shortlist.some((item) => item.id === tripItem.id) : false;
 
-  /* Reserve Now.
+  /* Reserve Now / Update Booking.
 
      `price` stays the per-night room subtotal — sum(price x qty), no nights
      factored in — because cart, checkout and createBookingInquiry all read
-     that field and this task does not touch the payload. The nights multiple
-     the sidebar shows is display only; see the report.
-
-     A second click no longer removes the booking. It used to call
-     removeFromCart, so the button that said "Added to Booking" was also the
-     delete button. Now it takes the guest to the cart, which is where a
-     booking is actually edited. */
+     that field. Always calls `addToCart` (which updates in place when already
+     in cart) so editing rooms, dates, guests, or add-ons immediately syncs
+     to `/cart` and `/checkout`. */
   const handleReserve = () => {
     if (!tripItem || allRoomsSoldOut || !selection.hasSelection) return;
     if (selection.currencySubtotals.length > 1) return;
-
-    if (inCart) {
-      router.push("/cart");
-      return;
-    }
+    if (maxGuestsForSelection > 0 && guestCount > maxGuestsForSelection) return;
 
     const formattedTravelDate =
       checkInDate && checkOutDate ? `${checkInDate} to ${checkOutDate}` : checkInDate;
@@ -485,6 +621,10 @@ export function StayDetailTemplate({
     const itemRatePlan = selection.summary.some((entry) => entry.ratePlan === "non_refundable")
       ? "non_refundable"
       : "standard";
+    const resolvedCancellation =
+      itemRatePlan === "non_refundable"
+        ? "Non-refundable"
+        : effectiveCancellationPolicy || tripItem.cancellation;
 
     const itemWithMultiRooms = {
       ...tripItem,
@@ -497,6 +637,7 @@ export function StayDetailTemplate({
       checkOutDate,
       travelCount: Math.max(1, selection.totalRooms),
       passengers: guestCount,
+      cancellation: resolvedCancellation,
       allowPayAtProperty: itemRatePlan === "non_refundable" ? false : allowPayAtProperty,
       paymentPolicy: resolvedPaymentPolicy || undefined,
       ratePlan: itemRatePlan as "standard" | "non_refundable",
@@ -506,6 +647,7 @@ export function StayDetailTemplate({
         roomTypeId: entry.option.roomTypeId,
         roomName: entry.option.name,
         qty: entry.qty,
+        maxGuests: Number(entry.option.maxGuests) || 2,
         price: entry.effectivePrice,
         ratePlan: entry.ratePlan,
       })),
@@ -804,65 +946,14 @@ export function StayDetailTemplate({
             )}
 
             {/* 8. Reviews Section */}
-            <div id="reviews" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-6 min-w-0">
-                <h2 className="text-2xl font-bold text-foreground min-w-0 break-words">Guest Reviews</h2>
-                {typeof normalizedListing.rating === "number" && (
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="flex flex-col text-right min-w-0">
-                      <span className="text-sm font-bold text-primary">Excellent Stay</span>
-                      <span className="text-xs text-muted-foreground">{normalizedListing.reviewCount} verified reviews</span>
-                    </div>
-                    <div className="bg-primary text-primary-foreground w-12 h-12 shrink-0 flex items-center justify-center rounded-xl text-lg font-extrabold">
-                      {normalizedListing.rating.toFixed(1)}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {metrics.length > 0 && (
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-y-4 gap-x-4 sm:gap-x-8 mb-8 pb-8 border-b border-border/60">
-                  {metrics.map((metric) => (
-                    <div key={metric.id}>
-                      <div className="flex justify-between gap-2 text-sm font-bold text-foreground/80 mb-1">
-                        <span>{metric.label}</span>
-                        <span>{metric.score.toFixed(1)}</span>
-                      </div>
-                      <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-primary rounded-full"
-                          style={{ width: `${(metric.score / 5) * 100}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="grid sm:grid-cols-2 gap-4">
-                {reviews.slice(0, 4).map((review) => {
-                  const rawRating = Number((review as any).rating ?? (review as any).score ?? 5);
-                  const starCount = Number.isFinite(rawRating) ? Math.max(1, Math.min(5, Math.round(rawRating))) : 5;
-                  return (
-                    <div key={review.id} className="p-5 rounded-xl border border-border bg-muted/40 relative overflow-hidden group hover:border-primary/20 transition-all">
-                      <div className="flex items-center gap-1 mb-2">
-                        {[...Array(5)].map((_, i) => (
-                          <Star
-                            key={i}
-                            className={cn(
-                              "w-3 h-3",
-                              i < starCount ? "fill-accent text-accent" : "text-muted-foreground/30"
-                            )}
-                          />
-                        ))}
-                      </div>
-                      <p className="text-sm text-foreground/80 font-medium italic mb-3 break-words">"{review.quote}"</p>
-                      <div className="text-xs font-bold text-muted-foreground">— {review.author}</div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <ListingReviewsSection
+              listingId={listing.id}
+              listingTitle={listing.title}
+              reviews={reviews}
+              metrics={metrics}
+              heading="Guest Reviews"
+              verifiedLabel="Verified Stay"
+            />
 
             {/* 6. Location Section */}
             {(hasValidCoordinates || streetAddress || locationFacts.length > 0) && (
@@ -1051,6 +1142,7 @@ export function StayDetailTemplate({
             guestCount={guestCount}
             onGuestCountChange={handleGuestCountChange}
             maxGuests={maxGuestsForSelection}
+            guestCeiling={guestStepperCeiling}
             allRoomsSoldOut={allRoomsSoldOut}
             inCart={inCart}
             onReserve={handleReserve}

@@ -15,6 +15,7 @@ import {
   PAGE_HEADER_TITLE,
 } from "@/components/detail/DetailHero";
 import { PhotoGallery, type PhotoGalleryImage } from "@/components/detail/PhotoGallery";
+import { ListingReviewsSection } from "@/components/reviews/ListingReviewsSection";
 import { useTrip } from "@/context/TripContext";
 import * as Accordion from "@radix-ui/react-accordion";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
@@ -497,7 +498,7 @@ export function PackageDetailPage() {
     ...(hasTransportData ? ["transport"] : []),
     "inclusions",
     ...(hasPoliciesData ? ["policies"] : []),
-    ...(reviews.length > 0 || metrics.length > 0 ? ["reviews"] : []),
+    "reviews",
     "faq",
   ];
   const isDateUnavailable = availabilityStatus === "unavailable";
@@ -1182,80 +1183,16 @@ export function PackageDetailPage() {
             </div>
           )}
 
-          {/* REVIEWS SECTION — only render when real reviews or metrics exist */}
-          {(reviews.length > 0 || metrics.length > 0) && (() => {
-            const avgScore =
-              metrics.length > 0
-                ? metrics.reduce((acc, m) => acc + (Number(m.score) || 0), 0) / metrics.length
-                : reviews.reduce((acc, r) => acc + Number((r as any).rating ?? (r as any).score ?? 5), 0) /
-                  reviews.length;
-            return (
-              <div id="reviews" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border mb-12">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4">
-                  <h2 className="text-2xl font-bold text-foreground">Traveler Reviews</h2>
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="flex flex-col text-right min-w-0">
-                      <span className="text-sm font-bold text-primary">Guest Rating</span>
-                      <span className="text-xs text-muted-foreground font-medium">
-                        {reviews.length} verified {reviews.length === 1 ? "review" : "reviews"}
-                      </span>
-                    </div>
-                    {Number.isFinite(avgScore) && avgScore > 0 && (
-                      <div className="bg-primary text-primary-foreground w-12 h-12 shrink-0 flex items-center justify-center rounded-xl text-xl font-extrabold shadow-md">
-                        {avgScore.toFixed(1)}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {metrics.length > 0 && (
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-y-6 gap-x-4 sm:gap-x-8 mb-8 pb-8 border-b border-border/60">
-                    {metrics.map((metric) => (
-                      <div key={metric.id}>
-                        <div className="flex justify-between gap-2 text-sm font-bold text-foreground/80 mb-2">
-                          <span>{metric.label}</span>
-                          <span>{metric.score.toFixed(1)}</span>
-                        </div>
-                        <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-primary rounded-full"
-                            style={{ width: `${(metric.score / 5) * 100}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {reviews.length > 0 && (
-                  <div className="grid sm:grid-cols-2 gap-4">
-                    {reviews.slice(0, 4).map((review) => {
-                      const rawRating = Number((review as any).rating ?? (review as any).score ?? 5);
-                      const starCount = Number.isFinite(rawRating)
-                        ? Math.max(1, Math.min(5, Math.round(rawRating)))
-                        : 5;
-                      return (
-                        <div key={review.id} className="p-6 rounded-2xl border border-border bg-muted/40 relative overflow-hidden group hover:border-primary/20 transition-all">
-                          <div className="flex items-center gap-1 mb-3">
-                            {[...Array(5)].map((_, j) => (
-                              <Star
-                                key={j}
-                                className={`w-3.5 h-3.5 ${j < starCount ? "fill-accent text-accent" : "text-muted-foreground/30"}`}
-                              />
-                            ))}
-                          </div>
-                          <p className="text-sm text-foreground/80 font-medium italic mb-4 leading-relaxed">"{review.quote}"</p>
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="text-xs font-bold text-foreground min-w-0 break-words">— {review.author}</div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
+          {/* REVIEWS SECTION */}
+          <ListingReviewsSection
+            listingId={pkg.id}
+            listingTitle={pkg.name}
+            reviews={reviews}
+            metrics={metrics}
+            heading="Traveler Reviews"
+            verifiedLabel="Verified Tour"
+            className="mb-12"
+          />
 
           {/* FAQ SECTION */}
           <div id="faq" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">

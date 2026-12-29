@@ -14,7 +14,10 @@ import type {
   BookingReceiptRequest,
   ClientNotification,
   ClientNotificationListResponse,
+  GuestReviewCreateRequest,
   GuestReviewResponse,
+  ListingReviewEligibilityResponse,
+  MyReviewsResponse,
   ListingAddOnResponse,
   ListingAvailabilityResponse,
   ListingResponse,
@@ -116,8 +119,32 @@ export async function getStayPropertyByListingId(listingId: string): Promise<Sta
 export async function getGuestReviewsByListing(
   listingId: string
 ): Promise<GuestReviewResponse[]> {
-  return apiRequest<GuestReviewResponse[]>(`/guest-reviews/listing/${listingId}/`, {
+  return apiRequest<GuestReviewResponse[]>(`/guest-reviews/listing/${listingId}`, {
     requiresAuth: false, // Public browsing - no auth required
+  });
+}
+
+export async function getMyReviews(): Promise<MyReviewsResponse> {
+  return apiRequest<MyReviewsResponse>("/guest-reviews/my", {
+    requiresAuth: true,
+  });
+}
+
+export async function getListingReviewEligibility(
+  listingId: string
+): Promise<ListingReviewEligibilityResponse> {
+  return apiRequest<ListingReviewEligibilityResponse>(`/guest-reviews/eligibility/${listingId}`, {
+    requiresAuth: true,
+  });
+}
+
+export async function submitGuestReview(
+  payload: GuestReviewCreateRequest
+): Promise<GuestReviewResponse> {
+  return apiRequest<GuestReviewResponse>("/guest-reviews/", {
+    method: "POST",
+    requiresAuth: true,
+    body: JSON.stringify(payload),
   });
 }
 
@@ -218,10 +245,15 @@ export async function checkStayAvailability(
   propertyId: string;
   checkInDate: string;
   checkOutDate: string;
+  requestedGuests?: number;
+  totalAvailableUnits?: number;
+  totalAvailableGuestCapacity?: number;
+  canAccommodateGuests?: boolean;
   roomTypes: {
     roomTypeId: string;
     roomTypeName: string;
     availableCount: number;
+    maxGuests?: number | null;
     totalPrice: number;
   }[];
 }> {

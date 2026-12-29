@@ -56,6 +56,11 @@ export function TripCartPage() {
     if (!isLoaded || itemsNeedingDates > 0) return;
     if (!isSignedIn) {
       setPendingCheckout(true);
+      try {
+        sessionStorage.setItem("trt_pending_checkout", "1");
+      } catch {
+        // Ignore storage restrictions
+      }
       openAuthModal({ mode: 'sign-in' });
       return;
     }
@@ -63,11 +68,23 @@ export function TripCartPage() {
   };
 
   useEffect(() => {
-    if (pendingCheckout && isSignedIn) {
+    if (!isLoaded || !isSignedIn) return;
+    let resumeFromReload = false;
+    try {
+      resumeFromReload = sessionStorage.getItem("trt_pending_checkout") === "1";
+    } catch {
+      resumeFromReload = false;
+    }
+    if (pendingCheckout || (resumeFromReload && cart.length > 0 && itemsNeedingDates === 0)) {
       setPendingCheckout(false);
+      try {
+        sessionStorage.removeItem("trt_pending_checkout");
+      } catch {
+        // Ignore storage restrictions
+      }
       router.push("/checkout");
     }
-  }, [pendingCheckout, isSignedIn, router]);
+  }, [pendingCheckout, isLoaded, isSignedIn, cart.length, itemsNeedingDates, router]);
 
   /* One shared calculation for every booking screen. This page used to sum
      `item.price` straight, which is the *per-night* room subtotal, so a

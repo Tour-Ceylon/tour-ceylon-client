@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, ReactNode } from "react";
+import React, { createContext, useCallback, useContext, useState, ReactNode } from "react";
 import { useAuth } from "@clerk/nextjs";
 import type { BookingStatus, BookingUnit, CurrencyCode, WishlistItemType } from "@/lib/api/types";
 import { getWishlist, toggleWishlistItem } from "@/lib/api/services";
@@ -442,12 +442,12 @@ export function TripProvider({ children }: { children: ReactNode }) {
     } catch {}
   };
 
-  const clearCart = () => {
-    setCart([]);
+  const clearCart = useCallback(() => {
+    setCart((prev) => (prev.length === 0 ? prev : []));
     try {
       localStorage.removeItem("tripCart");
     } catch {}
-  };
+  }, []);
 
   return (
     <TripContext.Provider

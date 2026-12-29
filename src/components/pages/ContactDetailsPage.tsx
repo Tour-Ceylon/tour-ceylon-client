@@ -101,13 +101,13 @@ export function ContactDetailsPage() {
     };
   };
 
-  // Restore existing draft from sessionStorage on mount
+  // Restore existing contact draft from sessionStorage on mount (never overwrite cart's guest count)
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem("bookingContactDetails");
       if (saved) {
-        const parsed = JSON.parse(saved);
-        setForm((prev) => ({ ...prev, ...parsed }));
+        const { numberOfTravelers: _staleCount, ...contactOnly } = JSON.parse(saved);
+        setForm((prev) => ({ ...prev, ...contactOnly }));
       }
     } catch {}
     setIsLoaded(true);
@@ -199,8 +199,29 @@ export function ContactDetailsPage() {
 
   const emailSuggestion = suggestEmail(form.email);
 
+  const stayMaxGuestLimit = useMemo(() => {
+    let minCap = 0;
+    for (const item of cart) {
+      const rooms = (item as any)?.selectedRooms;
+      if (Array.isArray(rooms) && rooms.length > 0) {
+        const cap = rooms.reduce((sum: number, r: any) => {
+          const perRoom = Number(r?.maxGuests);
+          if (!Number.isFinite(perRoom) || perRoom <= 0) return sum;
+          return sum + perRoom * Math.max(1, Number(r?.qty) || 1);
+        }, 0);
+        if (cap > 0) {
+          minCap = minCap === 0 ? cap : Math.min(minCap, cap);
+        }
+      }
+    }
+    return minCap;
+  }, [cart]);
+
   const validate = () => {
     const found = validateContact(form);
+    if (stayMaxGuestLimit > 0 && form.numberOfTravelers > stayMaxGuestLimit) {
+      found.numberOfTravelers = `Selected rooms sleep up to ${stayMaxGuestLimit} guest${stayMaxGuestLimit !== 1 ? "s" : ""}. Add more rooms or reduce travelers.`;
+    }
     setFieldErrors(found);
     return found;
   };
@@ -467,11 +488,22 @@ export function ContactDetailsPage() {
                 <input
                   type="number"
                   min="1"
-                  max="50"
+                  max={stayMaxGuestLimit > 0 ? stayMaxGuestLimit : 50}
                   value={form.numberOfTravelers}
-                  onChange={(e) => handleChange("numberOfTravelers", parseInt(e.target.value) || 1)}
-                  className="w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all"
+                  onWheel={(e) => (e.currentTarget as HTMLInputElement).blur()}
+                  onChange={(e) => {
+                    const parsed = parseInt(e.target.value, 10) || 1;
+                    const maxAllowed = stayMaxGuestLimit > 0 ? stayMaxGuestLimit : 50;
+                    handleChange("numberOfTravelers", Math.min(maxAllowed, Math.max(1, parsed)));
+                  }}
+                  className={`w-full h-12 bg-slate-50 border border-slate-200 focus:border-[#051f36]/40 focus:bg-white rounded-xl px-4 text-xs font-bold text-slate-900 focus:outline-none transition-all${fieldErrors.numberOfTravelers ? ` ${INVALID_FIELD}` : ""}`}
                 />
+                {stayMaxGuestLimit > 0 && !fieldErrors.numberOfTravelers && (
+                  <p className="text-[11px] text-slate-500">
+                    Selected rooms accommodate up to {stayMaxGuestLimit} guest{stayMaxGuestLimit !== 1 ? "s" : ""}.
+                  </p>
+                )}
+                <FieldError message={fieldErrors.numberOfTravelers} />
               </div>
             </div>
 

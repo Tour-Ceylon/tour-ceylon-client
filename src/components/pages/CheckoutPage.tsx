@@ -69,20 +69,29 @@ export function CheckoutPage() {
   const { hasMixedCurrencies, summaryCurrency, subtotal, taxes, total } =
     cartDisplayTotals(cart);
 
+  const stayMaxGuestLimit = useMemo(() => {
+    let minCap = 0;
+    for (const item of cart) {
+      const rooms = (item as any)?.selectedRooms;
+      if (Array.isArray(rooms) && rooms.length > 0) {
+        const cap = rooms.reduce((sum: number, r: any) => {
+          const perRoom = Number(r?.maxGuests);
+          if (!Number.isFinite(perRoom) || perRoom <= 0) return sum;
+          return sum + perRoom * Math.max(1, Number(r?.qty) || 1);
+        }, 0);
+        if (cap > 0) {
+          minCap = minCap === 0 ? cap : Math.min(minCap, cap);
+        }
+      }
+    }
+    return minCap;
+  }, [cart]);
+
   const initialTravelers = useMemo(() => {
     const cartPassengers = cart.reduce((max, item) => Math.max(max, (item as any).passengers || 0), 0);
-    if (cartPassengers > 0) return cartPassengers;
-    let roomCapacity = 0;
-    cart.forEach((item: any) => {
-      if (Array.isArray(item.selectedRooms)) {
-        item.selectedRooms.forEach((r: any) => {
-          roomCapacity += (r.qty || 1) * 2;
-        });
-      }
-    });
-    if (roomCapacity > 0) return roomCapacity;
-    return travelers || 1;
-  }, [cart, travelers]);
+    const raw = cartPassengers > 0 ? cartPassengers : (stayMaxGuestLimit > 0 ? Math.min(travelers || 1, stayMaxGuestLimit) : travelers || 1);
+    return stayMaxGuestLimit > 0 ? Math.min(stayMaxGuestLimit, Math.max(1, raw)) : Math.max(1, raw);
+  }, [cart, travelers, stayMaxGuestLimit]);
 
   const [form, setForm] = useState(() => ({
     firstName: "",
@@ -95,13 +104,13 @@ export function CheckoutPage() {
     specialRequests: "",
   }));
 
-  // Restore draft from sessionStorage on mount
+  // Restore contact draft from sessionStorage on mount (never overwrite cart's guest count with a stale value)
   useEffect(() => {
     try {
       const saved = sessionStorage.getItem("bookingContactDetails");
       if (saved) {
-        const parsed = JSON.parse(saved);
-        setForm((prev) => ({ ...prev, ...parsed }));
+        const { numberOfTravelers: _staleCount, ...contactOnly } = JSON.parse(saved);
+        setForm((prev) => ({ ...prev, ...contactOnly }));
       }
     } catch {}
     setContactLoaded(true);
@@ -140,12 +149,14 @@ export function CheckoutPage() {
     });
   }, [isUserLoaded, user]);
 
+  // Always sync traveler count to the current cart selection (never stale from an earlier booking)
   useEffect(() => {
-    if (initialTravelers > 1) {
-      setForm((prev) => ({
-        ...prev,
-        numberOfTravelers: prev.numberOfTravelers === 1 || prev.numberOfTravelers === 2 ? initialTravelers : prev.numberOfTravelers
-      }));
+    if (initialTravelers > 0) {
+      setForm((prev) =>
+        prev.numberOfTravelers === initialTravelers
+          ? prev
+          : { ...prev, numberOfTravelers: initialTravelers }
+      );
     }
   }, [initialTravelers]);
 
@@ -184,7 +195,20 @@ export function CheckoutPage() {
 
   // Reset cached inquiry if cart, payment preference, or contact details change before retry
   const inquiryFingerprint = JSON.stringify({
-    cartIds: cart.map((c) => `${c.id}:${c.price}:${c.travelDate}:${c.travelCount}:${c.jeepCount || ""}:${c.selectedTimeSlot || ""}:${(c as any).ratePlan || ""}`),
+    cartIds: cart.map((c) => ({
+      id: c.id,
+      price: c.price,
+      travelDate: c.travelDate,
+      checkOutDate: c.checkOutDate || c.travelDateEnd || "",
+      travelCount: c.travelCount,
+      passengers: c.passengers || 0,
+      jeepCount: c.jeepCount || 0,
+      selectedTimeSlot: c.selectedTimeSlot || "",
+      ratePlan: (c as any).ratePlan || "",
+      selectedRooms: (c as any).selectedRooms || [],
+      selectedAddOns: c.selectedAddOns || [],
+      roomAllocation: c.roomAllocation || null,
+    })),
     effectivePreference,
     firstName: form.firstName,
     lastName: form.lastName,
@@ -327,19 +351,18 @@ export function CheckoutPage() {
                   nextDay.setUTCDate(nextDay.getUTCDate() + 1);
                   effectiveEnd = nextDay.toISOString().slice(0, 10);
                 }
-                const totalSelectedRoomQty = item.selectedRooms.reduce(
-                  (sum: number, sr: any) => sum + Math.max(1, Number(sr?.qty) || 1),
-                  0
+                const rawGuests = Math.max(
+                  1,
+                  Number(item.passengers || form.numberOfTravelers || travelers || 1)
                 );
-                const rawGuests = Number(item.passengers || form.numberOfTravelers || travelers || 1);
-                const perRoomGuests = Math.max(1, Math.ceil((Number.isFinite(rawGuests) ? rawGuests : 1) / Math.max(1, totalSelectedRoomQty)));
                 const stayAvail = await checkStayAvailability(
                   item.listingId,
                   startDateStr,
                   effectiveEnd,
-                  perRoomGuests
+                  rawGuests
                 );
                 if (stayAvail && Array.isArray(stayAvail.roomTypes)) {
+                  let totalSelectedCapacity = 0;
                   for (const sr of item.selectedRooms) {
                     const requestedQty = Math.max(1, Number(sr?.qty) || 1);
                     const srRoomTypeId = sr?.roomTypeId || sr?.roomId;
@@ -356,6 +379,13 @@ export function CheckoutPage() {
                         `"${sr?.roomName || item.title}" is no longer available in the requested quantity (${requestedQty}) for ${startDateStr} to ${effectiveEnd}. Please choose alternative dates or rooms.`
                       );
                     }
+                    const roomMax = Math.max(1, Number(matchedRoom.maxGuests || sr?.maxGuests || 2));
+                    totalSelectedCapacity += roomMax * requestedQty;
+                  }
+                  if (rawGuests > totalSelectedCapacity) {
+                    throw new Error(
+                      `Your selected rooms for "${item.title}" accommodate up to ${totalSelectedCapacity} guest(s), but ${rawGuests} guest(s) were requested. Please add more rooms or reduce guests.`
+                    );
                   }
                 }
               } else {
@@ -369,7 +399,10 @@ export function CheckoutPage() {
               }
             }
           } catch (availErr: any) {
-            if (availErr?.message?.includes("no longer available")) {
+            if (
+              availErr?.message?.includes("no longer available") ||
+              availErr?.message?.includes("accommodate up to")
+            ) {
               throw availErr;
             }
           }
@@ -622,9 +655,14 @@ export function CheckoutPage() {
                   <input
                     type="number"
                     min="1"
-                    max="50"
+                    max={stayMaxGuestLimit > 0 ? stayMaxGuestLimit : 50}
                     value={form.numberOfTravelers}
-                    onChange={(e) => handleChange("numberOfTravelers", parseInt(e.target.value) || 1)}
+                    onWheel={(e) => (e.currentTarget as HTMLInputElement).blur()}
+                    onChange={(e) => {
+                      const parsed = parseInt(e.target.value, 10) || 1;
+                      const maxAllowed = stayMaxGuestLimit > 0 ? stayMaxGuestLimit : 50;
+                      handleChange("numberOfTravelers", Math.min(maxAllowed, Math.max(1, parsed)));
+                    }}
                     inputMode="numeric"
                     className={`w-full px-4 py-3 rounded-xl border border-border bg-input-background focus:outline-primary${fieldErrors.numberOfTravelers ? ` ${INVALID_FIELD}` : ""}`}
                   />

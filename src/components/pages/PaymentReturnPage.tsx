@@ -46,12 +46,18 @@ function safeReturnPath(path?: string): string {
 
 export function PaymentReturnPage() {
   const { clearCart } = useTrip();
-  const { user } = useUser();
+  const { user, isLoaded: isUserLoaded } = useUser();
   const [pending, setPending] = React.useState<PendingPayment | null>(null);
   const [view, setView] = React.useState<View>("checking");
   const [attempt, setAttempt] = React.useState(0);
   const [emailInput, setEmailInput] = React.useState("");
   const [emailError, setEmailError] = React.useState<string | null>(null);
+
+  // Keep latest clearCart in a ref so clearing the cart (or any TripContext update)
+  // can NEVER re-trigger the polling effect and reset a confirmed "paid" view back to "checking".
+  const clearCartRef = React.useRef(clearCart);
+  clearCartRef.current = clearCart;
+  const terminalReachedRef = React.useRef(false);
 
   React.useEffect(() => {
     const stored = readPendingPayment();
@@ -90,28 +96,33 @@ export function PaymentReturnPage() {
 
   React.useEffect(() => {
     if (!pending) return;
+    if (terminalReachedRef.current) return;
+    // If we have no guest email in sessionStorage yet, wait briefly for Clerk to finish
+    // initializing after PayHere redirects back so the auth token is attached to /status.
+    if (!pending.email && !isUserLoaded) return;
+
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout>;
     let count = 0;
 
     const poll = async () => {
       try {
-        const result = await getPaymentStatus(
-          pending.paymentId,
-          pending.email ? pending.email : undefined
-        );
+        const effectiveEmail =
+          pending.email || user?.primaryEmailAddress?.emailAddress || undefined;
+        const result = await getPaymentStatus(pending.paymentId, effectiveEmail);
         const next = viewFor(result.status);
         if (cancelled) return;
         setEmailError(null);
         if (next) {
+          terminalReachedRef.current = true;
           setView(next);
           if (next === "paid" || next === "held") {
             clearPendingPayment();
             clearCreatedInquiry();
-            clearCart();
+            clearCartRef.current();
             try {
               sessionStorage.removeItem("bookingContactDetails");
-            } catch {}
+            } catch { }
           }
           return;
         }
@@ -141,7 +152,7 @@ export function PaymentReturnPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [pending, attempt, clearCart]);
+  }, [pending, attempt, isUserLoaded]);
 
   const handleEmailCheck = (e: React.FormEvent) => {
     e.preventDefault();
@@ -160,9 +171,8 @@ export function PaymentReturnPage() {
   const retryPath = safeReturnPath(pending?.returnPath);
   const receiptEmail = pending?.email || user?.primaryEmailAddress?.emailAddress || "";
   const receiptHref = pending?.paymentId
-    ? `${API_BASE_URL}/payments/${encodeURIComponent(pending.paymentId)}/receipt?format=html${
-        receiptEmail ? `&email=${encodeURIComponent(receiptEmail)}` : ""
-      }`
+    ? `${API_BASE_URL}/payments/${encodeURIComponent(pending.paymentId)}/receipt?format=html${receiptEmail ? `&email=${encodeURIComponent(receiptEmail)}` : ""
+    }`
     : null;
 
   return (
@@ -269,7 +279,7 @@ export function PaymentReturnPage() {
             {receiptHref && (
               <Button asChild variant="secondary" size="lg">
                 <a href={receiptHref} target="_blank" rel="noopener noreferrer">
-                  <FileText className="h-4 w-4" aria-hidden /> Download Receipt / Tax Invoice
+                  <FileText className="h-4 w-4" aria-hidden /> Download Receipt
                 </a>
               </Button>
             )}

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTrip, type SelectedAddOnItem } from "@/context/TripContext";
 import MiniMap from "@/components/maps/mini-map";
+import { ListingReviewsSection } from "@/components/reviews/ListingReviewsSection";
 import {
   AlertCircle,
   Backpack,
@@ -898,6 +899,15 @@ export function ExperienceDetailTemplate({
                 </div>
               )}
             </div>
+
+            <ListingReviewsSection
+              listingId={listing.id}
+              listingTitle={listing.title}
+              reviews={reviews}
+              metrics={metrics}
+              heading="Guest Reviews"
+              verifiedLabel="Verified Experience"
+            />
           </div>
 
           {/* Sticky booking sidebar */}

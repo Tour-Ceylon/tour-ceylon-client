@@ -34,10 +34,45 @@ const playfairDisplay = Playfair_Display({
   variable: "--font-playfair",
 });
 
+const SITE_URL =
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : "https://trt.lk");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Travel Ready Tours - Plan Sri Lanka with Confidence",
   description:
-    "Build your perfect Sri Lanka trip in 3 simple steps. We'll match you with the best stays, experiences, and guides.",
+    "Build your perfect Sri Lanka trip in 3 simple steps. Curated tour packages, boutique stays, wildlife safaris, authentic experiences, and private transfers.",
+  icons: {
+    icon: "/favicon.ico",
+    shortcut: "/favicon.ico",
+  },
+  openGraph: {
+    type: "website",
+    siteName: "Travel Ready Tours",
+    title: "Travel Ready Tours — Plan Sri Lanka with Confidence",
+    description:
+      "Curated Sri Lanka tour packages, boutique stays, wildlife safaris, local experiences, and private chauffeur transfers.",
+    images: [
+      {
+        url: "/images/og-share.jpg",
+        width: 1200,
+        height: 630,
+        alt: "Travel Ready Tours — Explore Sri Lanka",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Travel Ready Tours — Plan Sri Lanka with Confidence",
+    description:
+      "Curated Sri Lanka tour packages, boutique stays, wildlife safaris, local experiences, and private chauffeur transfers.",
+    images: ["/images/og-share.jpg"],
+  },
 };
 
 /* Runs synchronously while <body> is still being parsed - i.e. before the

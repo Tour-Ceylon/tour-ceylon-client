@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, CalendarDays, CheckCircle2, Hash, Info, Loader2, X, XCircle } from "lucide-react";
+import { AlertTriangle, CalendarDays, CheckCircle2, Hash, Info, Loader2, PenLine, Star, X, XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { getBookingCancelPreview } from "@/lib/api/services";
-import type { BookingCancelPreview } from "@/lib/api/types";
+import type { BookingCancelPreview, EligibleReviewBooking } from "@/lib/api/types";
 import { formatCurrency } from "@/lib/mappers/listings";
 import type { RequestRow } from "@/lib/account/requestRows";
+import { ReviewModal } from "@/components/reviews/ReviewModal";
 
 interface RequestCardProps {
   row: RequestRow;
@@ -16,10 +17,15 @@ interface RequestCardProps {
   email?: string;
   /** Cancels the request on the server. Rejects with a message when it cannot be cancelled. */
   onCancel: (row: RequestRow) => Promise<void>;
+  /** Verified-review eligibility items matched to this booking reference. */
+  reviewItems?: EligibleReviewBooking[];
+  /** Reload parent list after submitting a review. */
+  onReviewSubmitted?: () => void;
 }
 
-export function RequestCard({ row, email, onCancel }: RequestCardProps) {
+export function RequestCard({ row, email, onCancel, reviewItems = [], onReviewSubmitted }: RequestCardProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [activeReviewTarget, setActiveReviewTarget] = useState<EligibleReviewBooking | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<BookingCancelPreview | null>(null);
@@ -213,6 +219,28 @@ export function RequestCard({ row, email, onCancel }: RequestCardProps) {
               {busy ? "Cancelling…" : row.kind === "transfer" ? "Cancel transfer" : "Cancel booking"}
             </Button>
           )}
+          {reviewItems.map((item) =>
+            item.already_reviewed ? (
+              <span
+                key={`${item.listing_id}-${item.booking_reference}`}
+                className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800"
+              >
+                <Star className="size-3 fill-amber-500 text-amber-500" aria-hidden />
+                Reviewed{item.existing_rating ? ` (${item.existing_rating}/5)` : ""}
+              </span>
+            ) : (
+              <Button
+                key={`${item.listing_id}-${item.booking_reference}`}
+                variant="outline"
+                size="sm"
+                onClick={() => setActiveReviewTarget(item)}
+                className="gap-1.5 border-primary/30 text-primary hover:bg-primary/5"
+              >
+                <PenLine className="size-3.5" aria-hidden />
+                {reviewItems.length > 1 ? `Review ${item.listing_title}` : "Leave a Review"}
+              </Button>
+            )
+          )}
           {!row.cancellable && !row.cancelled && (
             <span className="text-xs text-muted-foreground">
               Already confirmed or under way. Contact support to change it.
@@ -292,6 +320,22 @@ export function RequestCard({ row, email, onCancel }: RequestCardProps) {
             </div>
           </div>
         </div>
+      )}
+
+      {activeReviewTarget && (
+        <ReviewModal
+          open={Boolean(activeReviewTarget)}
+          onClose={() => setActiveReviewTarget(null)}
+          listingId={activeReviewTarget.listing_id}
+          listingTitle={activeReviewTarget.listing_title}
+          bookingReference={activeReviewTarget.booking_reference}
+          inquiryId={activeReviewTarget.inquiry_id}
+          bookingId={activeReviewTarget.booking_id}
+          onSubmitted={() => {
+            setActiveReviewTarget(null);
+            onReviewSubmitted?.();
+          }}
+        />
       )}
     </>
   );

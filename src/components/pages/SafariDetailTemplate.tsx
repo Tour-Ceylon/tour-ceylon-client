@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import MiniMap from "@/components/maps/mini-map";
+import { ListingReviewsSection } from "@/components/reviews/ListingReviewsSection";
 import {
   AlertCircle,
   Backpack,
@@ -981,6 +982,15 @@ export function SafariDetailTemplate({
                 </div>
               );
             })()}
+
+            <ListingReviewsSection
+              listingId={listing.id}
+              listingTitle={listing.title}
+              reviews={reviews}
+              metrics={metrics}
+              heading="Safari Reviews"
+              verifiedLabel="Verified Safari"
+            />
           </div>
 
           {/* Right Column: Sticky Booking Sidebar */}

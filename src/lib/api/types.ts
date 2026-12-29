@@ -250,6 +250,8 @@ export interface ListingResponse {
   activity_detail: ActivityDetailResponse | null;
   variants: ListingVariantResponse[];
   from_price: ListingFromPriceResponse | null;
+  average_rating?: number | null;
+  review_count?: number | null;
   cover_image: MediaSummary | null;
   gallery: MediaGalleryItem[];
   created_at: string;
@@ -286,6 +288,50 @@ export interface GuestReviewResponse {
   listing_id: string;
   author: string;
   quote: string;
+  title?: string | null;
+  rating?: number;
+  verified?: boolean;
+  status?: string;
+  booking_reference?: string | null;
+  listing_title?: string | null;
+  vendor_reply?: string | null;
+  vendor_replied_at?: string | null;
+  created_at?: string | null;
+}
+
+export interface GuestReviewCreateRequest {
+  listing_id: string;
+  rating: number;
+  title?: string;
+  comment: string;
+  booking_reference?: string;
+  inquiry_id?: string;
+  booking_id?: string;
+}
+
+export interface EligibleReviewBooking {
+  listing_id: string;
+  listing_title: string;
+  booking_reference: string;
+  inquiry_id?: string | null;
+  booking_id?: string | null;
+  travel_date?: string | null;
+  already_reviewed: boolean;
+  existing_review_id?: string | null;
+  existing_rating?: number | null;
+}
+
+export interface MyReviewsResponse {
+  reviews: GuestReviewResponse[];
+  eligible_bookings: EligibleReviewBooking[];
+}
+
+export interface ListingReviewEligibilityResponse {
+  listing_id: string;
+  can_review: boolean;
+  already_reviewed: boolean;
+  eligible_bookings: EligibleReviewBooking[];
+  reason?: string | null;
 }
 
 export interface ReviewMetricResponse {
