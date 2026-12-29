@@ -4,8 +4,12 @@ import React, { useState } from "react";
 import { BedDouble, Check, ChevronLeft, ChevronRight, Users, X } from "lucide-react";
 import { cn } from "@/components/ui/utils";
 import { Button } from "@/components/ui/button";
-import { formatCurrency, toTitleCase } from "@/lib/mappers/listings";
-import type { UiHotelRoomOption } from "@/lib/mappers/listings";
+import {
+  computeEffectiveRoomPrice,
+  formatCurrency,
+  toTitleCase,
+  type UiHotelRoomOption,
+} from "@/lib/mappers/listings";
 import type { HotelDetailResponse } from "@/lib/api/types";
 import { roomHasPrice, type RoomSelection } from "./useRoomSelection";
 
@@ -109,7 +113,7 @@ function RoomPhotoFrame({
   photos: RoomPhoto[];
   name: string;
   /** Opens the photo elsewhere on the page. Omit to leave the photo inert. */
-  onViewPhotos?: (mediaId: string | null) => void;
+  onViewPhotos?: (photos: RoomPhoto[], startIndex: number, roomName: string) => void;
   /** Overlays: scarcity and sold-out badges. */
   children?: React.ReactNode;
 }) {
@@ -149,7 +153,7 @@ function RoomPhotoFrame({
         onViewPhotos ? (
           <button
             type="button"
-            onClick={() => onViewPhotos(photo.mediaId)}
+            onClick={() => onViewPhotos(photos, current, name)}
             className="absolute inset-0 w-full h-full cursor-zoom-in"
             aria-label={`View ${name} photos`}
           >
@@ -272,6 +276,10 @@ export function RoomCard({
   isNonSmoking,
   availabilityLoaded,
   allowPayAtProperty = true,
+  policies,
+  cancellationPolicyText,
+  nonRefundableAvailable = false,
+  nonRefundableDiscountPercent = 0,
 }: {
   option: UiHotelRoomOption;
   /** Position in the room list, which offsets the gallery fallback photo. */
@@ -280,12 +288,16 @@ export function RoomCard({
   hotelDetail: HotelDetailResponse | null | undefined;
   /** The property gallery, used when the room has no photos of its own. */
   galleryPhotos: GalleryPhoto[];
-  onViewPhotos?: (mediaId: string | null) => void;
+  onViewPhotos?: (photos: RoomPhoto[], startIndex: number, roomName: string) => void;
   hasBreakfast: boolean;
   isNonSmoking: boolean;
   /** Suppresses scarcity and sold-out copy until the first feed has landed. */
   availabilityLoaded: boolean;
   allowPayAtProperty?: boolean;
+  policies?: Record<string, any> | null;
+  cancellationPolicyText?: string;
+  nonRefundableAvailable?: boolean;
+  nonRefundableDiscountPercent?: number;
 }) {
   const [showAllAmenities, setShowAllAmenities] = useState(false);
 
@@ -299,6 +311,30 @@ export function RoomCard({
   const isScarce =
     availabilityLoaded && availability.known && availability.capacity > 0 && availability.capacity <= 2;
   const canSelect = hasPrice && !isSoldOut;
+
+  const activeRatePlan = nonRefundableAvailable ? selection.ratePlanOf(option.id) : "standard";
+  const pricing = computeEffectiveRoomPrice(
+    option.price,
+    option.discounts,
+    activeRatePlan,
+    policies
+  );
+  const multiplier = Math.max(1, qty);
+  const hasDiscount = hasPrice && pricing.discountTotal > 0;
+  const displayEffectivePrice = (pricing.effectivePrice > 0 ? pricing.effectivePrice : Number(option.price)) * multiplier;
+  const displayOriginalPrice = pricing.originalBasePrice * multiplier;
+
+  const nonRefundablePolicyText = (() => {
+    const ratePlans = (policies?.ratePlans ?? policies?.rate_plans) as Record<string, any> | undefined;
+    const raw = ratePlans?.nonRefundablePolicy || ratePlans?.non_refundable_policy;
+    if (typeof raw === "string" && raw.trim()) return raw.trim();
+    return "Non-refundable — cannot be cancelled for a refund";
+  })();
+
+  const displayedCancellation =
+    activeRatePlan === "non_refundable"
+      ? nonRefundablePolicyText
+      : cancellationPolicyText?.trim() || "";
 
   const photos = resolveRoomPhotos(option, galleryPhotos, roomIndex);
   const amenities = roomAmenities(option, hotelDetail, { hasBreakfast, isNonSmoking });
@@ -358,6 +394,12 @@ export function RoomCard({
           </p>
         )}
 
+        {option.description && (
+          <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground break-words">
+            {option.description}
+          </p>
+        )}
+
         {visibleAmenities.length > 0 && (
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             {visibleAmenities.map((amenity) => (
@@ -385,6 +427,44 @@ export function RoomCard({
         {/* The deal. `mt-auto` pins it to the bottom of the card; a divider
             separates it instead of a second bordered box. */}
         <div className="mt-auto pt-3 border-t border-border">
+          {nonRefundableAvailable && hasPrice && (
+            <div
+              className="mb-3 inline-flex flex-wrap items-center gap-1.5"
+              role="radiogroup"
+              aria-label={`Rate plan for ${option.name}`}
+            >
+              <button
+                type="button"
+                role="radio"
+                aria-checked={activeRatePlan === "standard"}
+                onClick={() => selection.setRatePlan(option.id, "standard")}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                  activeRatePlan === "standard"
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:bg-muted"
+                )}
+              >
+                Flexible
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={activeRatePlan === "non_refundable"}
+                onClick={() => selection.setRatePlan(option.id, "non_refundable")}
+                className={cn(
+                  "rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors",
+                  activeRatePlan === "non_refundable"
+                    ? "border-primary bg-primary/10 text-primary"
+                    : "border-border text-muted-foreground hover:bg-muted"
+                )}
+              >
+                Non-refundable
+                {nonRefundableDiscountPercent > 0 ? ` -${nonRefundableDiscountPercent}%` : ""}
+              </button>
+            </div>
+          )}
+
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             {/* Policies */}
             <ul className="space-y-1 text-[13px] leading-tight text-foreground min-w-0">
@@ -393,11 +473,13 @@ export function RoomCard({
                 {option.occupancyLabel ??
                   (option.maxGuests ? `Up to ${option.maxGuests} guests` : "2 adults")}
               </li>
-              <li className="flex items-center gap-2">
-                <Check className="w-3.5 h-3.5 shrink-0 text-[color:var(--forest-green)]" />
-                Cancellation policy applies
-              </li>
-              {allowPayAtProperty && (
+              {displayedCancellation && (
+                <li className="flex items-start gap-2">
+                  <Check className="w-3.5 h-3.5 shrink-0 mt-0.5 text-[color:var(--forest-green)]" />
+                  <span className="break-words">{displayedCancellation}</span>
+                </li>
+              )}
+              {allowPayAtProperty && activeRatePlan !== "non_refundable" && (
                 <li className="flex items-center gap-2">
                   <Check className="w-3.5 h-3.5 shrink-0 text-[color:var(--forest-green)]" />
                   Pay at property accepted
@@ -434,8 +516,20 @@ export function RoomCard({
               <div className="sm:text-right">
                 {hasPrice ? (
                   <>
+                    {hasDiscount && (
+                      <div className="flex flex-wrap items-center sm:justify-end gap-1.5 mb-0.5">
+                        <span className="text-xs font-semibold text-muted-foreground line-through">
+                          {formatCurrency(displayOriginalPrice, option.currency)}
+                        </span>
+                        <span className="rounded bg-[color:var(--forest-green)]/15 px-1.5 py-0.5 text-[10px] font-bold text-[color:var(--forest-green)]">
+                          {pricing.discountPercent > 0
+                            ? `${pricing.discountPercent}% OFF`
+                            : `SAVE ${formatCurrency(pricing.discountTotal * multiplier, option.currency)}`}
+                        </span>
+                      </div>
+                    )}
                     <div className="text-2xl font-extrabold leading-tight text-primary break-words">
-                      {formatCurrency(Number(option.price) * Math.max(1, qty), option.currency)}
+                      {formatCurrency(displayEffectivePrice, option.currency)}
                     </div>
                     <div className="text-[11px] leading-tight text-muted-foreground">
                       {/* Was "taxes and fees included". They are not: the

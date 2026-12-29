@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState } from "@/components/states";
 import { AccountCardSkeletonList } from "@/components/account/AccountPageSkeleton";
 import { RequestCard } from "@/components/account/RequestCard";
-import { cancelInquiry, cancelTransportBooking, listMyInquiries, listMyTransportBookings } from "@/lib/api/services";
+import { cancelInquiry, cancelTransportBooking, getMyReviews, listMyInquiries, listMyTransportBookings } from "@/lib/api/services";
+import type { EligibleReviewBooking } from "@/lib/api/types";
 import { inquiryRow, transferRow, type RequestRow } from "@/lib/account/requestRows";
 import { Inbox } from "lucide-react";
 
@@ -16,11 +17,16 @@ import { Inbox } from "lucide-react";
  */
 export function MyRequests({ email }: { email: string }) {
   const [rows, setRows] = useState<RequestRow[] | null>(null);
+  const [eligibleByRef, setEligibleByRef] = useState<Record<string, EligibleReviewBooking[]>>({});
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
-    const [inquiries, transfers] = await Promise.allSettled([listMyInquiries(), listMyTransportBookings()]);
+    const [inquiries, transfers, myReviews] = await Promise.allSettled([
+      listMyInquiries(),
+      listMyTransportBookings(),
+      getMyReviews(),
+    ]);
     if (inquiries.status === "rejected" && transfers.status === "rejected") {
       setError(inquiries.reason instanceof Error ? inquiries.reason.message : "We couldn't load your requests.");
       setRows([]);
@@ -31,6 +37,16 @@ export function MyRequests({ email }: { email: string }) {
       ...(transfers.status === "fulfilled" ? transfers.value.map(transferRow) : []),
     ];
     setRows(all);
+    if (myReviews.status === "fulfilled") {
+      const grouped: Record<string, EligibleReviewBooking[]> = {};
+      for (const item of myReviews.value.eligible_bookings || []) {
+        const key = (item.booking_reference || "").trim().toUpperCase();
+        if (!key) continue;
+        grouped[key] = grouped[key] || [];
+        grouped[key].push(item);
+      }
+      setEligibleByRef(grouped);
+    }
   }, []);
 
   useEffect(() => {
@@ -74,7 +90,14 @@ export function MyRequests({ email }: { email: string }) {
       {rows !== null && rows.length > 0 && (
         <div className="space-y-3">
           {rows.map((row) => (
-            <RequestCard key={`${row.kind}-${row.reference}`} row={row} onCancel={handleCancel} />
+            <RequestCard
+              key={`${row.kind}-${row.reference}`}
+              row={row}
+              email={row.email || email}
+              onCancel={handleCancel}
+              reviewItems={eligibleByRef[(row.reference || "").trim().toUpperCase()] || []}
+              onReviewSubmitted={load}
+            />
           ))}
         </div>
       )}

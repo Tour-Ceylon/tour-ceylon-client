@@ -44,6 +44,7 @@ export function PayLinkPage({ token }: { token: string }) {
   const [loadError, setLoadError] = React.useState<{ status?: number; message: string } | null>(null);
   const [isPaying, setIsPaying] = React.useState(false);
   const [payError, setPayError] = React.useState<string | null>(null);
+  const idempotencyKeyRef = React.useRef<string | null>(null);
 
   React.useEffect(() => {
     let cancelled = false;
@@ -66,7 +67,10 @@ export function PayLinkPage({ token }: { token: string }) {
     setIsPaying(true);
     setPayError(null);
     try {
-      const checkout = await startPayLinkCheckout(token);
+      if (!idempotencyKeyRef.current) {
+        idempotencyKeyRef.current = `pl-${summary.reference}-${crypto.randomUUID()}`;
+      }
+      const checkout = await startPayLinkCheckout(token, idempotencyKeyRef.current);
       savePendingPayment({
         paymentId: checkout.payment_id,
         reference: summary.reference,
@@ -74,18 +78,22 @@ export function PayLinkPage({ token }: { token: string }) {
         amount: Number(checkout.amount),
         currency: checkout.currency,
         kind: "pay-link",
+        returnPath: `/pay/${token}`,
       });
       await startOnsitePayment(checkout.url, checkout.method, checkout.fields, {
         onDismissed: () => {
+          idempotencyKeyRef.current = null;
           setIsPaying(false);
           setPayError("Payment window was closed. Click Pay now to try again.");
         },
         onError: (msg) => {
+          idempotencyKeyRef.current = null;
           setIsPaying(false);
           setPayError(msg);
         },
       });
     } catch (error) {
+      idempotencyKeyRef.current = null;
       setPayError(
         error instanceof Error && error.message
           ? error.message
@@ -170,7 +178,7 @@ export function PayLinkPage({ token }: { token: string }) {
   }
 
   const currency = summary.currency || "USD";
-  const money = (value?: number | string | null) => formatCurrency(Number(value ?? 0), currency as never);
+  const money = (value?: number | string | null) => formatCurrency(Number(value ?? 0), currency as never, true);
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-10 sm:py-14">

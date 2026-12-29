@@ -101,7 +101,7 @@ function Lookup({ initialReference }: { initialReference: string }) {
           {error}
         </p>
       )}
-      {row && <RequestCard row={row} onCancel={handleCancel} />}
+      {row && <RequestCard row={row} email={email.trim() || row.email} onCancel={handleCancel} />}
     </section>
   );
 }

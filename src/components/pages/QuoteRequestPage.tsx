@@ -1,5 +1,6 @@
 "use client";
 
+import { suggestEmail, validateContact } from "@/lib/forms/contactValidation";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -68,8 +69,29 @@ export function QuoteRequestPage() {
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    setSubmitting(true);
     setError(null);
+    const { nationality: _skipped, ...contactProblems } = validateContact({
+      firstName: value.firstName,
+      lastName: value.lastName,
+      email: value.email,
+      phone: value.phone,
+      nationality: value.nationality.trim() || "n/a",
+      numberOfTravelers: value.numberOfTravelers,
+    });
+    const firstProblem = Object.values(contactProblems)[0];
+    if (firstProblem) {
+      setError(firstProblem);
+      return;
+    }
+    const didYouMean = suggestEmail(value.email);
+    if (didYouMean && !window.confirm(`Is your email ${value.email.trim()}? Did you mean ${didYouMean}?\n\nPress OK to keep what you typed, or Cancel to fix it.`)) {
+      return;
+    }
+    if (value.preferredDate && value.preferredDate < new Date().toISOString().slice(0, 10)) {
+      setError("The preferred start date is in the past. Choose a future date.");
+      return;
+    }
+    setSubmitting(true);
     try {
       const response = await createQuoteRequest({
         firstName: value.firstName.trim(),
@@ -185,7 +207,7 @@ export function QuoteRequestPage() {
         </label>
         <label className="text-sm font-semibold sm:col-span-2">
           Preferred start date (optional)
-          <input className={`${field} mt-1`} type="date" value={value.preferredDate} onChange={set("preferredDate")} />
+          <input className={`${field} mt-1`} type="date" min={new Date().toISOString().slice(0, 10)} value={value.preferredDate} onChange={set("preferredDate")} />
         </label>
         <label className="text-sm font-semibold sm:col-span-2">
           What would you like to change? (optional)

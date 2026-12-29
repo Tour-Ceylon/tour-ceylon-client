@@ -112,8 +112,13 @@ function SignInContent() {
       });
 
       if (error) {
+        const errCode = (error as { code?: string })?.code;
         const message = getClerkErrorText(error);
         const firstMessage = message.toLowerCase();
+        if (errCode === "session_exists" || firstMessage.includes("already signed in")) {
+          router.replace(redirectTo);
+          return;
+        }
         if (firstMessage.includes("cancel") || firstMessage.includes("denied")) {
           setErrorMessage("Google authentication cancelled.");
         } else if (isBotProtectionChallengeMessage(firstMessage)) {
@@ -152,6 +157,11 @@ function SignInContent() {
       });
       const firstCode = result.error?.code;
 
+      if (firstCode === "session_exists") {
+        await completeAuthentication(redirectTo);
+        return;
+      }
+
       if (firstCode === "form_identifier_not_found") {
         setErrorMessage("No account was found for this email address.");
         return;
@@ -184,6 +194,11 @@ function SignInContent() {
     } catch (error: unknown) {
       const clerkError = error as { errors?: Array<{ code?: string }> };
       const firstCode = clerkError?.errors?.[0]?.code;
+
+      if (firstCode === "session_exists") {
+        await completeAuthentication(redirectTo);
+        return;
+      }
 
       if (firstCode === "form_identifier_not_found") {
         setErrorMessage("No account was found for this email address.");

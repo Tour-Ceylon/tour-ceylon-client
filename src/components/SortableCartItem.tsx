@@ -5,6 +5,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { useRouter } from "next/navigation";
 import { TripItem, isTravelDatePlaceholder } from "@/context/TripContext";
 import { formatCurrency } from "@/lib/mappers/listings";
+import { CartAddOnsLine } from "@/components/CartAddOnsLine";
 import { cartItemDisplayTotal } from "@/lib/pricing/bookingTotals";
 import { PolicyChips } from "@/components/PolicyChips";
 import { Trash2, Edit, CalendarDays, GripVertical, AlertCircle } from "lucide-react";
@@ -83,6 +84,7 @@ export function SortableCartItem({ item, index, onRemove, onDateChange }: Sortab
               </Chip>
               <h3 className="mt-1" style={{ fontSize: "0.9375rem" }}>{item.title}</h3>
               <p className="text-muted-foreground" style={{ fontSize: "0.8125rem" }}>{item.location}</p>
+              <CartAddOnsLine addOns={item.selectedAddOns} currency={item.baseCurrency} />
             </div>
             <p className="text-primary shrink-0" style={{ fontSize: "1rem", fontWeight: 600 }}>
               {formatCurrency(cartItemDisplayTotal(item), item.baseCurrency)}

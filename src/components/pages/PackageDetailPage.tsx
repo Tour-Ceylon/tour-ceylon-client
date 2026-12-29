@@ -15,6 +15,7 @@ import {
   PAGE_HEADER_TITLE,
 } from "@/components/detail/DetailHero";
 import { PhotoGallery, type PhotoGalleryImage } from "@/components/detail/PhotoGallery";
+import { ListingReviewsSection } from "@/components/reviews/ListingReviewsSection";
 import { useTrip } from "@/context/TripContext";
 import * as Accordion from "@radix-ui/react-accordion";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
@@ -39,7 +40,12 @@ import {
   Sun,
   Info,
   X,
-  Tag
+  Tag,
+  AlertTriangle,
+  Backpack,
+  Baby,
+  Accessibility,
+  FileText
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/Chip";
@@ -47,6 +53,7 @@ import { ApiError } from "@/lib/api/client";
 import {
   getClientPackageById,
   getGuestReviewsByListing,
+  getListingAvailability,
   getReviewMetricsByListing,
 } from "@/lib/api/services";
 import type {
@@ -80,6 +87,35 @@ function formatPrice(value?: number | null, currency = "USD"): string {
 
 function formatDayNumber(day: number): string {
   return String(day).padStart(2, "0");
+}
+
+function formatLocalIsoDate(d: Date): string {
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function addDaysIso(isoDate: string, daysToAdd: number): string {
+  const parts = isoDate.split("-").map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return isoDate;
+  const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  dt.setUTCDate(dt.getUTCDate() + Math.max(0, daysToAdd));
+  return dt.toISOString().slice(0, 10);
+}
+
+function normalizeDayStringList(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item) => {
+      if (typeof item === "string") return item.trim();
+      if (item && typeof item === "object") {
+        const obj = item as Record<string, any>;
+        return String(obj.title || obj.name || obj.label || obj.text || "").trim();
+      }
+      return "";
+    })
+    .filter(Boolean);
 }
 
 function formatDuration(minutes?: number | null): string {
@@ -178,7 +214,7 @@ export function PackageDetailPage() {
   const [selectedStartDate, setSelectedStartDate] = useState<string>(() => {
     const d = new Date();
     d.setDate(d.getDate() + 7);
-    return d.toISOString().slice(0, 10);
+    return formatLocalIsoDate(d);
   });
   const [selectedPax, setSelectedPax] = useState<number>(2);
   const [paxInput, setPaxInput] = useState<string>("2");
@@ -189,6 +225,9 @@ export function PackageDetailPage() {
     triple: 0,
   });
   const [showTierTable, setShowTierTable] = useState<boolean>(false);
+  const [availabilityStatus, setAvailabilityStatus] = useState<
+    "idle" | "checking" | "available" | "unavailable"
+  >("idle");
 
   const tourPricingConfig = useMemo(
     () => normalizeTourPricingConfig((pkg as any)?.pricingConfig ?? (pkg as any)?.tour_detail?.pricing_config),
@@ -205,6 +244,84 @@ export function PackageDetailPage() {
     [tourPricingConfig, activeHotelTier]
   );
 
+  const durationDays = useMemo(() => {
+    if (!pkg) return 1;
+    if (typeof (pkg.duration as any) === "object" && (pkg.duration as any) !== null) {
+      return Math.max(1, Number((pkg.duration as any).days) || 1);
+    }
+    return Math.max(1, Number(pkg.duration) || 1);
+  }, [pkg]);
+
+  const bookingCutoffHours = useMemo(() => {
+    const extra = (pkg as any)?.extraDetails ?? (pkg as any)?.tour_detail?.extra_details ?? {};
+    const raw = extra?.bookingCutoffHours ?? extra?.booking_cutoff_hours;
+    if (raw === undefined || raw === null || raw === "") return 24;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : 24;
+  }, [pkg]);
+
+  const minStartDate = useMemo(() => {
+    const d = new Date(Date.now() + bookingCutoffHours * 3600 * 1000);
+    return formatLocalIsoDate(d);
+  }, [bookingCutoffHours]);
+
+  useEffect(() => {
+    if (selectedStartDate < minStartDate) {
+      setSelectedStartDate(minStartDate);
+    }
+  }, [minStartDate, selectedStartDate]);
+
+  const tourEndDate = useMemo(
+    () => addDaysIso(selectedStartDate, Math.max(0, durationDays - 1)),
+    [selectedStartDate, durationDays]
+  );
+
+  useEffect(() => {
+    if (!pkg?.id || !selectedStartDate || !/^\d{4}-\d{2}-\d{2}$/.test(selectedStartDate)) {
+      setAvailabilityStatus("idle");
+      return;
+    }
+    let cancelled = false;
+    setAvailabilityStatus("checking");
+    getListingAvailability(String(pkg.id), selectedStartDate, tourEndDate)
+      .then((res) => {
+        if (cancelled) return;
+        const hasBlocked = Boolean(
+          res?.nights?.some((n) => {
+            const st = String(n.status || "").toUpperCase();
+            return n.available_units <= 0 || st === "SOLD_OUT" || st === "BLOCKED";
+          })
+        );
+        setAvailabilityStatus(hasBlocked ? "unavailable" : "available");
+      })
+      .catch(() => {
+        if (!cancelled) setAvailabilityStatus("idle");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pkg?.id, selectedStartDate, tourEndDate]);
+
+  const groupSizeMin = useMemo(() => {
+    const raw = (pkg as any)?.groupSizeMin ?? (pkg as any)?.tour_detail?.group_size_min;
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 1 ? Math.floor(n) : null;
+  }, [pkg]);
+
+  const groupSizeMax = useMemo(() => {
+    const raw = (pkg as any)?.groupSizeMax ?? (pkg as any)?.tour_detail?.group_size_max;
+    const n = Number(raw);
+    return Number.isFinite(n) && n >= 1 ? Math.floor(n) : null;
+  }, [pkg]);
+
+  const effectiveMinPax = groupSizeMin ?? 1;
+  const effectiveMaxPax = useMemo(() => {
+    const limits: number[] = [];
+    if (groupSizeMax !== null) limits.push(groupSizeMax);
+    if (tourPricingConfig?.maxOnlinePax) limits.push(tourPricingConfig.maxOnlinePax);
+    return limits.length > 0 ? Math.min(...limits) : 500;
+  }, [groupSizeMax, tourPricingConfig?.maxOnlinePax]);
+
   // Sync default hotel star tier when package loads
   useEffect(() => {
     if (!tourPricingConfig || !tourPricingConfig.hotelTiers.length) return;
@@ -215,7 +332,7 @@ export function PackageDetailPage() {
 
   // Update pax and auto-fit rooms synchronously in one batch to prevent 1-frame warning flicker
   const applyPaxChange = (nextPax: number, syncInput = true) => {
-    const clamped = Math.max(1, Math.min(500, nextPax));
+    const clamped = Math.max(effectiveMinPax, Math.min(effectiveMaxPax, nextPax));
     setSelectedPax(clamped);
     if (syncInput) setPaxInput(String(clamped));
     if (tourPricingConfig) {
@@ -223,12 +340,19 @@ export function PackageDetailPage() {
     }
   };
 
-  // Auto-suggest valid rooms once when package pricing config finishes loading
+  // Clamp pax to groupSizeMin/Max and auto-suggest valid rooms once package loads
   useEffect(() => {
-    if (!tourPricingConfig) return;
-    setSelectedRooms(suggestDefaultTourRooms(selectedPax, tourPricingConfig));
+    if (!pkg) return;
+    const clamped = Math.max(effectiveMinPax, Math.min(effectiveMaxPax, selectedPax));
+    if (clamped !== selectedPax) {
+      setSelectedPax(clamped);
+      setPaxInput(String(clamped));
+    }
+    if (tourPricingConfig) {
+      setSelectedRooms(suggestDefaultTourRooms(clamped, tourPricingConfig));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tourPricingConfig]);
+  }, [pkg?.id, effectiveMinPax, effectiveMaxPax, tourPricingConfig]);
 
   const tourPriceBreakdown = useMemo(() => {
     if (!tourPricingConfig) return null;
@@ -337,9 +461,61 @@ export function PackageDetailPage() {
   }
 
   const normalizedPackage = normalizePackage(pkg);
-  const durationDays = typeof (pkg.duration as any) === "object" && (pkg.duration as any) !== null
-    ? ((pkg.duration as any).days || 1)
-    : pkg.duration;
+  const pkgAny = pkg as any;
+  const whatToBringList: string[] = Array.isArray(pkgAny.whatToBring)
+    ? pkgAny.whatToBring.map((item: any) => String(item || "").trim()).filter(Boolean)
+    : [];
+  const hasTransportData = Boolean(
+    pkg.quickFacts?.airportTransferIncluded ||
+      pkgAny.pickupLocation ||
+      pkgAny.dropoffLocation ||
+      pkgAny.meetingPoint ||
+      pkgAny.pickupAvailable ||
+      pkgAny.dropoffAvailable ||
+      pkgAny.pickupNotes ||
+      pkgAny.dropoffNotes ||
+      pkgAny.transportIncluded ||
+      pkgAny.tour_detail?.pickup_location ||
+      pkgAny.tour_detail?.dropoff_location ||
+      (pkg.includes ?? []).some((item: any) => {
+        const text =
+          typeof item === "string"
+            ? item
+            : String(item?.title || item?.name || item?.text || "");
+        return /transport|vehicle|chauffeur|driver|airport|transfer/i.test(text);
+      })
+  );
+  const hasPoliciesData = Boolean(
+    whatToBringList.length > 0 ||
+      pkgAny.childPolicy ||
+      pkgAny.accessibilityInfo ||
+      pkgAny.cancellationPolicy
+  );
+  const visibleSections = [
+    "overview",
+    ...(pkg.destinations && pkg.destinations.length > 0 ? ["route"] : []),
+    "itinerary",
+    ...(packageHotels.length > 0 ? ["hotels"] : []),
+    ...(hasTransportData ? ["transport"] : []),
+    "inclusions",
+    ...(hasPoliciesData ? ["policies"] : []),
+    "reviews",
+    "faq",
+  ];
+  const isDateUnavailable = availabilityStatus === "unavailable";
+  const groupSizeSummary = (() => {
+    const tourLabel = pkgAny.tourType || (pkg.quickFacts?.privateTour === false ? "Small Group Tour" : "Private Tour");
+    if (groupSizeMin && groupSizeMax) {
+      return `${tourLabel} (${groupSizeMin}–${groupSizeMax} guests)`;
+    }
+    if (groupSizeMin) {
+      return `${tourLabel} (Min ${groupSizeMin} guests)`;
+    }
+    if (groupSizeMax) {
+      return `${tourLabel} (Up to ${groupSizeMax} guests)`;
+    }
+    return tourLabel;
+  })();
 
   /* The photos, mapped here rather than taken from `normalizedPackage.gallery`.
      The package shim builds `gallery` as an array of URL *strings*
@@ -408,7 +584,7 @@ export function PackageDetailPage() {
 
       <div className="grid lg:grid-cols-3 gap-8 lg:gap-12 mt-6">
         <div className="lg:col-span-2 min-w-0 space-y-12">
-          <PackageInPageNav />
+          <PackageInPageNav visibleSections={visibleSections} />
           
           {/* 3. OVERVIEW */}
           <div id="overview" className="scroll-mt-[var(--navbar-pinned-anchor)]">
@@ -434,10 +610,16 @@ export function PackageDetailPage() {
                   <div className="text-sm font-semibold text-primary break-words">{pkg.tripStyle}</div>
                 </div>
               )}
-              {pkg.quickFacts?.privateTour !== undefined && (
+              {(pkg.quickFacts?.privateTour !== undefined || pkgAny.tourType || groupSizeMin || groupSizeMax) && (
                 <div className="bg-muted/40 p-4 rounded-xl border border-border/60 flex flex-col justify-center">
                   <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-1">Group Size</div>
-                  <div className="text-sm font-semibold text-primary break-words">{pkg.quickFacts.privateTour ? "Private Tour" : "Group Tour"}</div>
+                  <div className="text-sm font-semibold text-primary break-words">{groupSizeSummary}</div>
+                </div>
+              )}
+              {pkgAny.guideType && (
+                <div className="bg-muted/40 p-4 rounded-xl border border-border/60 flex flex-col justify-center">
+                  <div className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider mb-1">Guide & Languages</div>
+                  <div className="text-sm font-semibold text-primary break-words">{pkgAny.guideType}</div>
                 </div>
               )}
               {pkg.startLocation && (
@@ -531,6 +713,8 @@ export function PackageDetailPage() {
                     const dayId = `day-${day.day}`;
                     const accLabel = getAccommodationLabel(day);
                     const transSummary = getTransferSummary(day);
+                    const dayMeals = normalizeDayStringList((day as any).meals);
+                    const dayActivities = normalizeDayStringList((day as any).activities);
                     
                     return (
                       <Accordion.Item key={day.day} value={dayId} id={dayId} className="bg-card rounded-[var(--radius-card)] border border-border shadow-sm overflow-hidden scroll-mt-[var(--navbar-pinned-anchor)] data-[state=open]:border-primary/40 transition-colors">
@@ -553,6 +737,9 @@ export function PackageDetailPage() {
                                   )}
                                   {accLabel && (
                                     <span className="flex items-center gap-1.5 min-w-0"><BedDouble className="w-3.5 h-3.5 shrink-0" /> <span className="min-w-0 truncate">Overnight: {accLabel}</span></span>
+                                  )}
+                                  {dayMeals.length > 0 && (
+                                    <span className="flex items-center gap-1.5 min-w-0"><Utensils className="w-3.5 h-3.5 shrink-0" /> <span className="min-w-0 break-words">{dayMeals.join(", ")}</span></span>
                                   )}
                                 </div>
                               </div>
@@ -595,6 +782,42 @@ export function PackageDetailPage() {
                               }
                               return null;
                             })()}
+
+                            {/* Meals Included Badges */}
+                            {dayMeals.length > 0 && (
+                              <div className="mb-6 flex flex-wrap items-center gap-2">
+                                <span className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider mr-1">
+                                  <Utensils className="w-3.5 h-3.5 text-primary shrink-0" />
+                                  Meals:
+                                </span>
+                                {dayMeals.map((meal, mi) => (
+                                  <span
+                                    key={`${meal}-${mi}`}
+                                    className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20"
+                                  >
+                                    {meal}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+
+                            {/* Key Activities / Stops */}
+                            {dayActivities.length > 0 && (
+                              <div className="mb-6 p-4 rounded-2xl bg-muted/30 border border-border/60">
+                                <div className="flex items-center gap-2 text-xs font-bold text-foreground uppercase tracking-wider mb-3">
+                                  <Compass className="w-4 h-4 text-primary shrink-0" />
+                                  <span>Key Activities & Stops</span>
+                                </div>
+                                <ul className="grid sm:grid-cols-2 gap-2.5">
+                                  {dayActivities.map((act, ai) => (
+                                    <li key={ai} className="flex items-start gap-2 text-sm text-foreground/85 font-medium min-w-0 break-words">
+                                      <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                                      <span className="min-w-0 break-words">{act}</span>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
 
                             {/* Blocks */}
                             {day.blocks && day.blocks.length > 0 && (
@@ -703,6 +926,38 @@ export function PackageDetailPage() {
                       <Accordion.Content className="overflow-hidden data-[state=open]:animate-[accordion-down_200ms_ease-out] data-[state=closed]:animate-[accordion-up_200ms_ease-out]">
                         <div className="px-6 pb-6 pt-2 text-foreground/80 leading-relaxed">
                           <p>{day.description}</p>
+                          {normalizeDayStringList((day as any).meals).length > 0 && (
+                            <div className="mt-4 flex flex-wrap items-center gap-2">
+                              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground uppercase tracking-wider mr-1">
+                                <Utensils className="w-3.5 h-3.5 text-primary shrink-0" />
+                                Meals:
+                              </span>
+                              {normalizeDayStringList((day as any).meals).map((meal, mi) => (
+                                <span
+                                  key={`${meal}-${mi}`}
+                                  className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20"
+                                >
+                                  {meal}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          {normalizeDayStringList((day as any).activities).length > 0 && (
+                            <div className="mt-4 p-4 rounded-2xl bg-muted/30 border border-border/60">
+                              <div className="flex items-center gap-2 text-xs font-bold text-foreground uppercase tracking-wider mb-2.5">
+                                <Compass className="w-4 h-4 text-primary shrink-0" />
+                                <span>Key Activities & Stops</span>
+                              </div>
+                              <ul className="grid sm:grid-cols-2 gap-2">
+                                {normalizeDayStringList((day as any).activities).map((act, ai) => (
+                                  <li key={ai} className="flex items-start gap-2 text-sm text-foreground/85 font-medium min-w-0 break-words">
+                                    <Check className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                                    <span className="min-w-0 break-words">{act}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
                           {day.overnight && (
                             <Chip tone="info" pill icon={BedDouble} className="mt-4 text-xs font-bold">
                               Overnight Stay: {day.overnight}
@@ -741,71 +996,95 @@ export function PackageDetailPage() {
             </div>
           )}
 
-          {/* TRANSPORT INCLUDED — only render when transport/pickup/dropoff data is present */}
-          {(() => {
-            const pkgAny = pkg as any;
-            const hasTransportData = Boolean(
-              pkg.quickFacts?.airportTransferIncluded ||
-                pkgAny.pickupLocation ||
-                pkgAny.dropoffLocation ||
-                pkgAny.transportIncluded ||
-                pkgAny.tour_detail?.pickup_location ||
-                pkgAny.tour_detail?.dropoff_location ||
-                (pkg.includes ?? []).some((item: any) => {
-                  const text =
-                    typeof item === "string"
-                      ? item
-                      : String(item?.title || item?.name || item?.text || "");
-                  return /transport|vehicle|chauffeur|driver|airport|transfer/i.test(text);
-                })
-            );
-            if (!hasTransportData) return null;
-            return (
-              <div id="transport" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border mb-12">
-                <h2 className="text-2xl font-bold text-foreground mb-6">Transport Included</h2>
-                <div className="grid sm:grid-cols-2 gap-4">
-                   <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
-                     <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                       <Car className="w-5 h-5 text-primary" />
-                     </div>
-                     <div className="min-w-0">
-                       <div className="text-sm font-bold text-foreground mb-1 break-words">Private Vehicle</div>
-                       <div className="text-xs text-muted-foreground font-medium leading-relaxed">Air-conditioned comfort throughout the entire journey.</div>
-                     </div>
-                   </div>
-                   <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
-                     <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                       <Users className="w-5 h-5 text-primary" />
-                     </div>
-                     <div className="min-w-0">
-                       <div className="text-sm font-bold text-foreground mb-1 break-words">Chauffeur Guide</div>
-                       <div className="text-xs text-muted-foreground font-medium leading-relaxed">Professional, English-speaking dedicated guide.</div>
-                     </div>
-                   </div>
-                   {pkg.quickFacts?.airportTransferIncluded && (
-                     <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
-                       <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                         <Plane className="w-5 h-5 text-primary" />
-                       </div>
-                       <div className="min-w-0">
-                         <div className="text-sm font-bold text-foreground mb-1 break-words">Airport Transfers</div>
-                         <div className="text-xs text-muted-foreground font-medium leading-relaxed">Pickup and drop-off directly at the airport.</div>
-                       </div>
-                     </div>
-                   )}
-                   <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
-                     <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-                       <ShieldCheck className="w-5 h-5 text-primary" />
-                     </div>
-                     <div className="min-w-0">
-                       <div className="text-sm font-bold text-foreground mb-1 break-words">All Transport Costs</div>
-                       <div className="text-xs text-muted-foreground font-medium leading-relaxed">Fuel, parking, highway tolls are fully covered.</div>
-                     </div>
-                   </div>
+          {/* TRANSPORT & LOGISTICS — only render when transport/pickup/dropoff/meeting data is present */}
+          {hasTransportData && (
+            <div id="transport" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border mb-12">
+              <h2 className="text-2xl font-bold text-foreground mb-6">Transport & Logistics</h2>
+              <div className="grid sm:grid-cols-2 gap-4">
+                <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
+                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                    <Car className="w-5 h-5 text-primary" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-foreground mb-1 break-words">
+                      {pkgAny.tourType === "Small Group Tour" ? "Air-Conditioned Transport" : "Private Vehicle"}
+                    </div>
+                    <div className="text-xs text-muted-foreground font-medium leading-relaxed">
+                      Air-conditioned comfort throughout the entire journey.
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
+                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                    <Users className="w-5 h-5 text-primary" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-foreground mb-1 break-words">Chauffeur Guide</div>
+                    <div className="text-xs text-muted-foreground font-medium leading-relaxed break-words">
+                      {pkgAny.guideType || "Professional, English-speaking dedicated guide."}
+                    </div>
+                  </div>
+                </div>
+                {pkgAny.meetingPoint && (
+                  <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                      <MapPin className="w-5 h-5 text-primary" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-foreground mb-1 break-words">Meeting Point</div>
+                      <div className="text-xs text-muted-foreground font-medium leading-relaxed break-words">{pkgAny.meetingPoint}</div>
+                    </div>
+                  </div>
+                )}
+                {(pkgAny.pickupAvailable || pkgAny.pickupNotes) && (
+                  <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                      <Navigation className="w-5 h-5 text-primary" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-foreground mb-1 break-words">Pickup</div>
+                      <div className="text-xs text-muted-foreground font-medium leading-relaxed break-words">
+                        {pkgAny.pickupNotes || "Hotel or airport pickup available."}
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {(pkgAny.dropoffAvailable || pkgAny.dropoffNotes) && (
+                  <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                      <PlaneTakeoff className="w-5 h-5 text-primary" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-foreground mb-1 break-words">Drop-off</div>
+                      <div className="text-xs text-muted-foreground font-medium leading-relaxed break-words">
+                        {pkgAny.dropoffNotes || "Hotel or airport drop-off available."}
+                      </div>
+                    </div>
+                  </div>
+                )}
+                {pkg.quickFacts?.airportTransferIncluded && (
+                  <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                      <Plane className="w-5 h-5 text-primary" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold text-foreground mb-1 break-words">Airport Transfers</div>
+                      <div className="text-xs text-muted-foreground font-medium leading-relaxed">Pickup and drop-off directly at the airport.</div>
+                    </div>
+                  </div>
+                )}
+                <div className="flex items-start gap-4 p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
+                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                    <ShieldCheck className="w-5 h-5 text-primary" />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-foreground mb-1 break-words">All Transport Costs</div>
+                    <div className="text-xs text-muted-foreground font-medium leading-relaxed">Fuel, parking, highway tolls are fully covered.</div>
+                  </div>
                 </div>
               </div>
-            );
-          })()}
+            </div>
+          )}
 
           {/* 7. INCLUDED / EXCLUDED */}
           <div id="inclusions" className="scroll-mt-[var(--navbar-pinned-anchor)] grid md:grid-cols-2 gap-6 bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border mb-12">
@@ -850,80 +1129,70 @@ export function PackageDetailPage() {
             </div>
           </div>
 
-          {/* REVIEWS SECTION — only render when real reviews or metrics exist */}
-          {(reviews.length > 0 || metrics.length > 0) && (() => {
-            const avgScore =
-              metrics.length > 0
-                ? metrics.reduce((acc, m) => acc + (Number(m.score) || 0), 0) / metrics.length
-                : reviews.reduce((acc, r) => acc + Number((r as any).rating ?? (r as any).score ?? 5), 0) /
-                  reviews.length;
-            return (
-              <div id="reviews" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border mb-12">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between mb-8 gap-4">
-                  <h2 className="text-2xl font-bold text-foreground">Traveler Reviews</h2>
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="flex flex-col text-right min-w-0">
-                      <span className="text-sm font-bold text-primary">Guest Rating</span>
-                      <span className="text-xs text-muted-foreground font-medium">
-                        {reviews.length} verified {reviews.length === 1 ? "review" : "reviews"}
-                      </span>
-                    </div>
-                    {Number.isFinite(avgScore) && avgScore > 0 && (
-                      <div className="bg-primary text-primary-foreground w-12 h-12 shrink-0 flex items-center justify-center rounded-xl text-xl font-extrabold shadow-md">
-                        {avgScore.toFixed(1)}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {metrics.length > 0 && (
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-y-6 gap-x-4 sm:gap-x-8 mb-8 pb-8 border-b border-border/60">
-                    {metrics.map((metric) => (
-                      <div key={metric.id}>
-                        <div className="flex justify-between gap-2 text-sm font-bold text-foreground/80 mb-2">
-                          <span>{metric.label}</span>
-                          <span>{metric.score.toFixed(1)}</span>
-                        </div>
-                        <div className="h-2 w-full bg-muted rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-primary rounded-full"
-                            style={{ width: `${(metric.score / 5) * 100}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
+          {/* 7b. KNOW BEFORE YOU GO & POLICIES */}
+          {hasPoliciesData && (
+            <div id="policies" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border mb-12">
+              <h2 className="text-2xl font-bold text-foreground mb-6">Know Before You Go & Policies</h2>
+              <div className="grid md:grid-cols-2 gap-6">
+                {whatToBringList.length > 0 && (
+                  <div className="p-5 bg-muted/40 rounded-2xl border border-border/60">
+                    <h3 className="text-sm font-bold text-foreground mb-3 flex items-center gap-2">
+                      <Backpack className="w-4 h-4 text-primary shrink-0" /> What to Bring
+                    </h3>
+                    <ul className="space-y-2">
+                      {whatToBringList.map((item, idx) => (
+                        <li key={idx} className="flex items-start gap-2.5 text-xs font-medium text-foreground/80 min-w-0 break-words">
+                          <Check className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
                 )}
-
-                {reviews.length > 0 && (
-                  <div className="grid sm:grid-cols-2 gap-4">
-                    {reviews.slice(0, 4).map((review) => {
-                      const rawRating = Number((review as any).rating ?? (review as any).score ?? 5);
-                      const starCount = Number.isFinite(rawRating)
-                        ? Math.max(1, Math.min(5, Math.round(rawRating)))
-                        : 5;
-                      return (
-                        <div key={review.id} className="p-6 rounded-[var(--radius-card)] border border-border bg-muted/40 relative overflow-hidden group hover:border-primary/20 transition-all">
-                          <div className="flex items-center gap-1 mb-3">
-                            {[...Array(5)].map((_, j) => (
-                              <Star
-                                key={j}
-                                className={`w-3.5 h-3.5 ${j < starCount ? "fill-accent text-accent" : "text-muted-foreground/30"}`}
-                              />
-                            ))}
-                          </div>
-                          <p className="text-sm text-foreground/80 font-medium italic mb-4 leading-relaxed">"{review.quote}"</p>
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="text-xs font-bold text-foreground min-w-0 break-words">— {review.author}</div>
-                          </div>
-                        </div>
-                      );
-                    })}
+                {pkgAny.cancellationPolicy && (
+                  <div className="p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
+                    <h3 className="text-sm font-bold text-foreground mb-2 flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-primary shrink-0" /> Cancellation Policy
+                    </h3>
+                    <p className="text-xs text-muted-foreground font-medium leading-relaxed break-words">
+                      {pkgAny.cancellationPolicy}
+                    </p>
+                  </div>
+                )}
+                {pkgAny.childPolicy && (
+                  <div className="p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
+                    <h3 className="text-sm font-bold text-foreground mb-2 flex items-center gap-2">
+                      <Baby className="w-4 h-4 text-primary shrink-0" /> Child Policy
+                    </h3>
+                    <p className="text-xs text-muted-foreground font-medium leading-relaxed break-words">
+                      {pkgAny.childPolicy}
+                    </p>
+                  </div>
+                )}
+                {pkgAny.accessibilityInfo && (
+                  <div className="p-5 bg-muted/40 rounded-[var(--radius-card)] border border-border/60">
+                    <h3 className="text-sm font-bold text-foreground mb-2 flex items-center gap-2">
+                      <Accessibility className="w-4 h-4 text-primary shrink-0" /> Accessibility Information
+                    </h3>
+                    <p className="text-xs text-muted-foreground font-medium leading-relaxed break-words">
+                      {pkgAny.accessibilityInfo}
+                    </p>
                   </div>
                 )}
               </div>
-            );
-          })()}
+            </div>
+          )}
+
+          {/* REVIEWS SECTION */}
+          <ListingReviewsSection
+            listingId={pkg.id}
+            listingTitle={pkg.name}
+            reviews={reviews}
+            metrics={metrics}
+            heading="Traveler Reviews"
+            verifiedLabel="Verified Tour"
+            className="mb-12"
+          />
 
           {/* FAQ SECTION */}
           <div id="faq" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
@@ -1052,12 +1321,22 @@ export function PackageDetailPage() {
                       <input
                         type="date"
                         value={selectedStartDate}
-                        min={new Date().toISOString().slice(0, 10)}
-                        onChange={(e) => setSelectedStartDate(e.target.value)}
+                        min={minStartDate}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          if (next) setSelectedStartDate(next < minStartDate ? minStartDate : next);
+                        }}
                         className="w-full min-w-0 max-w-full bg-transparent border-0 font-bold text-xs text-foreground p-0 focus:outline-none cursor-pointer"
                       />
                     </div>
                   </div>
+
+                  {isDateUnavailable && (
+                    <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>Selected departure date is unavailable. Please choose another start date.</span>
+                    </div>
+                  )}
 
                   {/* 1b. Hotel Star Tier Selector (3★ / 4★ / 5★) */}
                   {tourPricingConfig.hasAccommodation && tourPricingConfig.hotelTiers.length > 0 && (
@@ -1127,7 +1406,7 @@ export function PackageDetailPage() {
                         <button
                           type="button"
                           onClick={() => applyPaxChange(selectedPax - 1)}
-                          disabled={selectedPax <= 1}
+                          disabled={selectedPax <= effectiveMinPax}
                           className="w-7 h-7 rounded bg-card border border-border text-foreground/80 font-bold text-xs hover:bg-muted flex items-center justify-center transition duration-200 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                           aria-label="Decrease travelers"
                         >
@@ -1144,15 +1423,15 @@ export function PackageDetailPage() {
                             setPaxInput(digits);
                             if (digits !== "") {
                               const parsed = parseInt(digits, 10);
-                              if (parsed >= 1) {
+                              if (parsed >= effectiveMinPax) {
                                 applyPaxChange(parsed, false);
                               }
                             }
                           }}
                           onBlur={() => {
                             const parsed = parseInt(paxInput, 10);
-                            if (!Number.isFinite(parsed) || parsed < 1) {
-                              setPaxInput(String(selectedPax));
+                            if (!Number.isFinite(parsed) || parsed < effectiveMinPax) {
+                              applyPaxChange(effectiveMinPax, true);
                             } else {
                               applyPaxChange(parsed, true);
                             }
@@ -1163,7 +1442,8 @@ export function PackageDetailPage() {
                         <button
                           type="button"
                           onClick={() => applyPaxChange(selectedPax + 1)}
-                          className="w-7 h-7 rounded bg-card border border-border text-foreground/80 font-bold text-xs hover:bg-muted flex items-center justify-center transition duration-200 active:scale-95"
+                          disabled={selectedPax >= effectiveMaxPax}
+                          className="w-7 h-7 rounded bg-card border border-border text-foreground/80 font-bold text-xs hover:bg-muted flex items-center justify-center transition duration-200 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                           aria-label="Increase travelers"
                         >
                           +
@@ -1429,10 +1709,42 @@ export function PackageDetailPage() {
                 </div>
               )}
 
+              {!tourPricingConfig && Number(pkg.basePrice) > 0 && (
+                <div className="space-y-3 mb-5 pt-4 border-t border-border">
+                  <div className="p-2.5 border border-border rounded-xl bg-muted/40">
+                    <label className="text-[10px] uppercase font-bold text-muted-foreground tracking-wider block mb-1">
+                      Tour Start Date
+                    </label>
+                    <div className="flex items-center gap-2 text-xs font-semibold text-foreground min-w-0">
+                      <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
+                      <input
+                        type="date"
+                        value={selectedStartDate}
+                        min={minStartDate}
+                        onChange={(e) => {
+                          const next = e.target.value;
+                          if (next) setSelectedStartDate(next < minStartDate ? minStartDate : next);
+                        }}
+                        className="w-full min-w-0 max-w-full bg-transparent border-0 font-bold text-xs text-foreground p-0 focus:outline-none cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                  {isDateUnavailable && (
+                    <div className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-semibold text-amber-800 dark:text-amber-300">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>Selected departure date is unavailable. Please choose another start date.</span>
+                    </div>
+                  )}
+                </div>
+              )}
+
               <div className="space-y-3">
-                {(!tourPricingConfig || tourPriceBreakdown) && (
+                {(tourPricingConfig ? Boolean(tourPriceBreakdown) : Number(pkg.basePrice) > 0) && (
                   <Button
-                    disabled={Boolean(tourPricingConfig && tourPriceBreakdown && !tourPriceBreakdown.roomsValid)}
+                    disabled={
+                      isDateUnavailable ||
+                      Boolean(tourPricingConfig && tourPriceBreakdown && !tourPriceBreakdown.roomsValid)
+                    }
                     onClick={() => {
                       if (tourPricingConfig && tourPriceBreakdown) {
                         const roomText = tourPricingConfig.hasAccommodation
@@ -1449,6 +1761,9 @@ export function PackageDetailPage() {
                           bookingUnit: "per_package",
                           travelCount: selectedPax,
                           travelDate: selectedStartDate,
+                          travelDateEnd: tourEndDate,
+                          allowPayAtProperty: false,
+                          paymentPolicy: "full_online_payment",
                           roomAllocation: tourPricingConfig.hasAccommodation ? selectedRooms : undefined,
                           hotelTierId: activeHotelTier?.id,
                           hotelTierName: activeHotelTier?.name,
@@ -1459,10 +1774,16 @@ export function PackageDetailPage() {
                       } else {
                         addToCart({
                           id: pkg.id,
+                          listingId: pkg.id,
                           type: "package",
                           title: pkg.name,
                           baseCurrency: normalizedPackage.currency as CurrencyCode,
                           price: pkg.basePrice,
+                          travelCount: selectedPax,
+                          travelDate: selectedStartDate,
+                          travelDateEnd: tourEndDate,
+                          allowPayAtProperty: false,
+                          paymentPolicy: "full_online_payment",
                           image: normalizedPackage.image,
                           location: pkg.route || "Sri Lanka",
                         });
@@ -1494,7 +1815,7 @@ export function PackageDetailPage() {
               </div>
 
               <div className="mt-6 flex flex-wrap items-center gap-2 justify-center text-center text-[10px] font-bold text-muted-foreground uppercase tracking-wider sm:tracking-widest">
-                <ShieldCheck className="w-4 h-4 text-[color:var(--forest-green)]" /> Secure booking via Tour Ceylon
+                <ShieldCheck className="w-4 h-4 text-[color:var(--forest-green)]" /> Secure booking via Travel Ready Tours
               </div>
             </div>
           </div>

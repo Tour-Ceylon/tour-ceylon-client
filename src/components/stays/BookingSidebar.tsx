@@ -28,6 +28,27 @@ import { TAX_LABEL, applyTax } from "@/lib/pricing/bookingTotals";
  * claim taxes were "Included", while the checkout then added 12% on top — so
  * the guest was quoted one number here and charged another two screens later.
  */
+function getTodayLocalIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function getNextDayIso(isoDate: string): string {
+  const parsed = Date.parse(`${isoDate}T00:00:00Z`);
+  if (!Number.isFinite(parsed)) {
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const y = tomorrow.getFullYear();
+    const m = String(tomorrow.getMonth() + 1).padStart(2, "0");
+    const d = String(tomorrow.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+  return new Date(parsed + 86_400_000).toISOString().slice(0, 10);
+}
+
 export function BookingSidebar({
   selection,
   checkInDate,
@@ -37,9 +58,11 @@ export function BookingSidebar({
   guestCount,
   onGuestCountChange,
   maxGuests,
+  guestCeiling = 0,
   allRoomsSoldOut,
   inCart,
   onReserve,
+  addOnsTotal = 0,
 }: {
   selection: RoomSelection;
   checkInDate: string;
@@ -48,12 +71,18 @@ export function BookingSidebar({
   onCheckOutChange: (value: string) => void;
   guestCount: number;
   onGuestCountChange: (value: number) => void;
-  /** Capacity of the selected rooms. 0 when nothing is selected (no ceiling). */
+  /** Total guest capacity of the currently selected rooms. 0 when nothing is selected. */
   maxGuests: number;
+  /** Silent upper cap for the Guests stepper (+ turns grey/disabled at this number). */
+  guestCeiling?: number;
   allRoomsSoldOut: boolean;
   inCart: boolean;
   onReserve: () => void;
+  /** Selected optional add-ons, in the room currency; added to the subtotal before tax. */
+  addOnsTotal?: number;
 }) {
+  const todayIso = getTodayLocalIso();
+  const nextDayAfterCheckIn = getNextDayIso(checkInDate >= todayIso ? checkInDate : todayIso);
   const nights = countNights(checkInDate, checkOutDate);
   const { summary, currencySubtotals, hasSelection } = selection;
 
@@ -113,6 +142,7 @@ export function BookingSidebar({
               <input
                 type="date"
                 value={checkInDate}
+                min={todayIso}
                 onChange={(event) => onCheckInChange(event.target.value)}
                 className="w-full min-w-0 max-w-full bg-transparent border-0 font-bold text-xs text-foreground p-0 focus:outline-none cursor-pointer"
               />
@@ -127,7 +157,7 @@ export function BookingSidebar({
               <input
                 type="date"
                 value={checkOutDate}
-                min={checkInDate}
+                min={nextDayAfterCheckIn}
                 onChange={(event) => onCheckOutChange(event.target.value)}
                 className="w-full min-w-0 max-w-full bg-transparent border-0 font-bold text-xs text-foreground p-0 focus:outline-none cursor-pointer"
               />
@@ -170,11 +200,35 @@ export function BookingSidebar({
                         {entry.qty}x {entry.option.name}
                       </div>
                       <div className="text-[11px] font-medium text-muted-foreground break-words">
-                        {formatCurrency(Number(entry.option.price), entry.currency)} per night each
+                        {formatCurrency(entry.effectivePrice, entry.currency)} / night · up to{" "}
+                        {(Number(entry.option.maxGuests) || 2) * entry.qty} guests
+                        {entry.ratePlan === "non_refundable" ? " · Non-refundable" : ""}
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="text-sm font-bold text-foreground">
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="inline-flex items-center gap-1 rounded border border-border bg-card px-1 py-0.5">
+                        <button
+                          type="button"
+                          onClick={() => selection.setQty(entry.option, entry.qty - 1)}
+                          aria-label={`One fewer ${entry.option.name}`}
+                          className="w-5 h-5 rounded text-xs font-bold text-foreground/80 hover:bg-muted flex items-center justify-center"
+                        >
+                          -
+                        </button>
+                        <span className="min-w-[1.25rem] text-center text-xs font-bold text-foreground">
+                          {entry.qty}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => selection.setQty(entry.option, entry.qty + 1)}
+                          disabled={entry.qty >= entry.availability.capacity}
+                          aria-label={`One more ${entry.option.name}`}
+                          className="w-5 h-5 rounded text-xs font-bold text-foreground/80 hover:bg-muted flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <span className="text-sm font-bold text-foreground min-w-[3.2rem] text-right">
                         {formatCurrency(entry.lineTotal, entry.currency)}
                       </span>
                       <button
@@ -208,8 +262,9 @@ export function BookingSidebar({
               <input
                 type="number"
                 min={1}
-                max={maxGuests > 0 ? maxGuests : undefined}
+                max={guestCeiling > 0 ? guestCeiling : undefined}
                 value={guestCount}
+                onWheel={(e) => (e.currentTarget as HTMLInputElement).blur()}
                 onChange={(event) => onGuestCountChange(parseInt(event.target.value, 10))}
                 className="w-12 h-6 shrink-0 min-w-0 text-center text-xs font-bold text-primary bg-card border border-border rounded focus:outline-none focus:ring-1 focus:ring-primary"
               />
@@ -219,7 +274,7 @@ export function BookingSidebar({
               <button
                 type="button"
                 onClick={() => onGuestCountChange(guestCount + 1)}
-                disabled={maxGuests > 0 && guestCount >= maxGuests}
+                disabled={allRoomsSoldOut || (guestCeiling > 0 && guestCount >= guestCeiling)}
                 className="w-6 h-6 shrink-0 rounded bg-border text-foreground/80 font-bold text-xs flex items-center justify-center transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed"
                 aria-label="One guest more"
               >
@@ -229,7 +284,8 @@ export function BookingSidebar({
           </div>
           {maxGuests > 0 && (
             <div className="text-[11px] font-medium text-muted-foreground break-words">
-              Your selected rooms sleep up to {maxGuests} guest{maxGuests !== 1 ? "s" : ""}.
+              Your selected room{selection.totalRooms !== 1 ? "s sleep" : " sleeps"} up to{" "}
+              {maxGuests} guest{maxGuests !== 1 ? "s" : ""}.
             </div>
           )}
         </div>
@@ -256,7 +312,7 @@ export function BookingSidebar({
               "Rooms Priced in Different Currencies"
             ) : inCart ? (
               <>
-                <Check className="w-4 h-4 stroke-[3px]" /> View Your Booking
+                <Check className="w-4 h-4 stroke-[3px]" /> Update Booking & Continue
               </>
             ) : (
               "Reserve Now"
@@ -298,6 +354,14 @@ export function BookingSidebar({
                 {nights} night{nights !== 1 ? "s" : ""}
               </span>
             </div>
+            {addOnsTotal > 0 && currencySubtotals.length === 1 && (
+              <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground min-w-0">
+                <span className="shrink-0">Add-ons</span>
+                <span className="font-semibold min-w-0 text-right break-words">
+                  +{formatCurrency(addOnsTotal, currencySubtotals[0].currency)}
+                </span>
+              </div>
+            )}
             {currencySubtotals.map((subtotal) => (
               <div
                 key={`subtotal-${subtotal.currency}`}
@@ -307,7 +371,7 @@ export function BookingSidebar({
                   Subtotal{currencySubtotals.length > 1 ? ` (${subtotal.currency})` : ""}
                 </span>
                 <span className="font-semibold min-w-0 text-right break-words">
-                  {formatCurrency(applyTax(subtotal.perNight * nights).subtotal, subtotal.currency)}
+                  {formatCurrency(applyTax(subtotal.perNight * nights + (currencySubtotals.length === 1 ? addOnsTotal : 0)).subtotal, subtotal.currency)}
                 </span>
               </div>
             ))}
@@ -324,7 +388,7 @@ export function BookingSidebar({
                   {currencySubtotals.length > 1 ? ` (${subtotal.currency})` : ""}
                 </span>
                 <span className="font-semibold min-w-0 text-right break-words">
-                  {formatCurrency(applyTax(subtotal.perNight * nights).taxes, subtotal.currency)}
+                  {formatCurrency(applyTax(subtotal.perNight * nights + (currencySubtotals.length === 1 ? addOnsTotal : 0)).taxes, subtotal.currency)}
                 </span>
               </div>
             ))}
@@ -337,7 +401,7 @@ export function BookingSidebar({
                   Total{currencySubtotals.length > 1 ? ` (${subtotal.currency})` : ""}
                 </span>
                 <span className="min-w-0 text-right break-words">
-                  {formatCurrency(applyTax(subtotal.perNight * nights).total, subtotal.currency)}
+                  {formatCurrency(applyTax(subtotal.perNight * nights + (currencySubtotals.length === 1 ? addOnsTotal : 0)).total, subtotal.currency)}
                 </span>
               </div>
             ))}

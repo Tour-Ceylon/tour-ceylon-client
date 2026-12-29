@@ -11,15 +11,33 @@ import { FormAlert } from "@/components/states";
 import { Button } from "@/components/ui/button";
 
 function getClerkErrorText(error: unknown): string {
-  const clerkError = error as { errors?: Array<{ longMessage?: string; message?: string }> };
+  if (!error || typeof error !== "object") return "";
+  const clerkError = error as {
+    longMessage?: string;
+    message?: string;
+    errors?: Array<{ longMessage?: string; message?: string }>;
+  };
   const first = clerkError.errors?.[0];
-  return first?.longMessage || first?.message || "";
+  return first?.longMessage || first?.message || clerkError.longMessage || clerkError.message || "";
 }
 
 function getFirstClerkErrorCode(error: unknown): string | undefined {
   if (!error || typeof error !== "object") return undefined;
-  const clerkError = error as { code?: string; errors?: Array<{ code?: string }> };
-  return clerkError.code ?? clerkError.errors?.[0]?.code;
+  const clerkError = error as {
+    code?: string;
+    error?: { code?: string };
+    errors?: Array<{ code?: string }>;
+  };
+  return clerkError.code ?? clerkError.error?.code ?? clerkError.errors?.[0]?.code;
+}
+
+function isAlreadySignedInError(error: unknown): boolean {
+  const code = (getFirstClerkErrorCode(error) || "").toLowerCase();
+  if (code === "session_exists" || code === "identifier_already_signed_in") {
+    return true;
+  }
+  const text = getClerkErrorText(error).toLowerCase();
+  return text.includes("already signed in") || text.includes("session already exists");
 }
 
 function buildUsernameCandidate(email: string, firstName?: string, lastName?: string): string {
@@ -36,7 +54,8 @@ export function AuthModal() {
   const { isLoaded: isAuthLoaded, isSignedIn } = useAuth();
   const { signIn } = useSignIn() as any;
   const { signUp } = useSignUp() as any;
-  const { setActive } = useClerk();
+  const clerk = useClerk();
+  const { setActive } = clerk;
   const { setBackendUserId } = useTrip();
 
   // Mode states: 'sign-in' | 'sign-up' | 'verify'
@@ -69,12 +88,59 @@ export function AuthModal() {
     }
   }, [isOpen, mode]);
 
-  // If user signed in, auto-close modal
-  useEffect(() => {
-    if (isSignedIn && isOpen) {
-      closeAuthModal();
+  // Recover an active Clerk session that already exists in another tab or cookie
+  // without forcing the user to reload or lose their in-progress cart/form state.
+  const recoverExistingSession = async (allowReloadFallback = false): Promise<boolean> => {
+    try {
+      const clerkAny = clerk as any;
+      let sessions: any[] = clerkAny?.client?.sessions || [];
+      let active =
+        sessions.find((s) => s?.status === "active") ||
+        sessions[0] ||
+        clerkAny?.session;
+
+      if (!active && typeof clerkAny?.client?.fetch === "function") {
+        const refreshed = await clerkAny.client.fetch();
+        sessions = refreshed?.sessions || clerkAny?.client?.sessions || [];
+        active = sessions.find((s) => s?.status === "active") || sessions[0];
+      }
+
+      if (active?.id && typeof setActive === "function") {
+        await setActive({ session: active.id });
+        closeAuthModal();
+        return true;
+      }
+
+      if (clerkAny?.session || clerkAny?.user) {
+        closeAuthModal();
+        return true;
+      }
+    } catch {
+      // Fall through to reload fallback below if requested
     }
-  }, [isSignedIn, isOpen, closeAuthModal]);
+
+    if (allowReloadFallback && typeof window !== "undefined") {
+      // Cart and checkout details are persisted in localStorage/sessionStorage.
+      window.location.reload();
+      return true;
+    }
+    return false;
+  };
+
+  // If user is already signed in (including an active session from another tab), auto-activate & close modal
+  useEffect(() => {
+    if (!isOpen) return;
+    const clerkAny = clerk as any;
+    const hasSession = Boolean(
+      isSignedIn ||
+        clerkAny?.session ||
+        clerkAny?.user ||
+        clerkAny?.client?.sessions?.some((s: any) => s?.status === "active")
+    );
+    if (hasSession) {
+      void recoverExistingSession(false);
+    }
+  }, [isSignedIn, isOpen, clerk]);
 
   if (!isOpen) return null;
 
@@ -99,6 +165,10 @@ export function AuthModal() {
           redirectUrl: currentPath,
         });
         if (error) {
+          if (isAlreadySignedInError(error)) {
+            await recoverExistingSession(true);
+            return;
+          }
           setErrorMessage(getClerkErrorText(error) || "Google sign-in failed.");
           setIsGoogleLoading(false);
         }
@@ -109,11 +179,19 @@ export function AuthModal() {
           redirectUrl: currentPath,
         });
         if (result.error) {
+          if (isAlreadySignedInError(result.error)) {
+            await recoverExistingSession(true);
+            return;
+          }
           setErrorMessage(getClerkErrorText(result.error) || "Google sign-up failed.");
           setIsGoogleLoading(false);
         }
       }
     } catch (error: unknown) {
+      if (isAlreadySignedInError(error)) {
+        await recoverExistingSession(true);
+        return;
+      }
       setErrorMessage(getClerkErrorText(error) || "Unable to proceed with Google right now.");
       setIsGoogleLoading(false);
     }
@@ -132,7 +210,24 @@ export function AuthModal() {
         password,
       });
 
-      if ((result as any).status === "complete") {
+      const returnedError = (result as any)?.error;
+      if (returnedError) {
+        if (isAlreadySignedInError(returnedError)) {
+          await recoverExistingSession(true);
+          return;
+        }
+        const errCode = getFirstClerkErrorCode(returnedError);
+        if (errCode === "form_identifier_not_found") {
+          setErrorMessage("No account was found for this email address.");
+        } else if (errCode === "form_password_incorrect") {
+          setErrorMessage("The password you entered is incorrect.");
+        } else {
+          setErrorMessage(getClerkErrorText(returnedError) || "Failed to sign in. Check your details.");
+        }
+        return;
+      }
+
+      if (signIn.status === "complete" || (result as any)?.status === "complete") {
         await finalizeClientSignIn({
           fallbackTo: "/",
           routerReplace: () => { },
@@ -145,6 +240,10 @@ export function AuthModal() {
         setErrorMessage("Additional verification is required.");
       }
     } catch (error: unknown) {
+      if (isAlreadySignedInError(error)) {
+        await recoverExistingSession(true);
+        return;
+      }
       const clerkErrorCode = getFirstClerkErrorCode(error);
       if (clerkErrorCode === "form_identifier_not_found") {
         setErrorMessage("No account was found for this email address.");
@@ -180,16 +279,32 @@ export function AuthModal() {
         username: candidateUser,
       });
 
-      const nextCode = getFirstClerkErrorCode(createResult);
-      if (nextCode === "form_identifier_exists") {
-        setErrorMessage("An account with this email already exists.");
-        setIsSubmitting(false);
+      const returnedError = (createResult as any)?.error;
+      if (returnedError) {
+        if (isAlreadySignedInError(returnedError)) {
+          await recoverExistingSession(true);
+          return;
+        }
+        const nextCode = getFirstClerkErrorCode(returnedError);
+        if (nextCode === "form_identifier_exists") {
+          setErrorMessage("An account with this email already exists.");
+        } else {
+          setErrorMessage(getClerkErrorText(returnedError) || "Failed to create account. Check your details.");
+        }
         return;
       }
 
-      await signUp.verifications.sendEmailCode();
+      const sendResult = await signUp.verifications.sendEmailCode();
+      if ((sendResult as any)?.error) {
+        setErrorMessage(getClerkErrorText((sendResult as any).error) || "Could not send verification email.");
+        return;
+      }
       setModalMode('verify');
     } catch (error: unknown) {
+      if (isAlreadySignedInError(error)) {
+        await recoverExistingSession(true);
+        return;
+      }
       const clerkErrorCode = getFirstClerkErrorCode(error);
       if (clerkErrorCode === "form_identifier_exists") {
         setErrorMessage("An account with this email already exists.");
@@ -215,12 +330,25 @@ export function AuthModal() {
         code: verificationCode,
       });
 
-      if ((result as any).status !== "complete" && (signUp as any).missingFields?.includes("username")) {
+      if ((result as any)?.error) {
+        if (isAlreadySignedInError((result as any).error)) {
+          await recoverExistingSession(true);
+          return;
+        }
+        setErrorMessage(getClerkErrorText((result as any).error) || "Invalid verification code.");
+        return;
+      }
+
+      if (
+        signUp.status !== "complete" &&
+        (result as any)?.status !== "complete" &&
+        (signUp as any).missingFields?.includes("username")
+      ) {
         const candidateUser = buildUsernameCandidate(email, firstName, lastName);
         result = await (signUp as any).update({ username: candidateUser });
       }
 
-      if ((result as any).status === "complete") {
+      if (signUp.status === "complete" || (result as any)?.status === "complete") {
         await finalizeClientSignUp({
           fallbackTo: "/",
           routerReplace: () => { },
@@ -232,6 +360,10 @@ export function AuthModal() {
         setErrorMessage("Verification succeeded, but session is incomplete.");
       }
     } catch (error: unknown) {
+      if (isAlreadySignedInError(error)) {
+        await recoverExistingSession(true);
+        return;
+      }
       setErrorMessage(getClerkErrorText(error) || "Invalid verification code.");
     } finally {
       setIsSubmitting(false);
@@ -533,7 +665,7 @@ export function AuthModal() {
 
           {/* Primary Text */}
           <div className="relative z-10 my-auto">
-            <h2 className="text-3xl font-black leading-tight tracking-tight mb-4">
+            <h2 className="text-3xl font-black leading-tight tracking-tight mb-4 text-white">
               Keep planning while your account catches up.
             </h2>
             <p className="text-sm text-[color:var(--cream)]/80 font-medium leading-relaxed">

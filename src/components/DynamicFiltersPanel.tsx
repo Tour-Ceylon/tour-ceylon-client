@@ -186,7 +186,18 @@ export function DynamicFiltersPanel({
               </AccordionTrigger>
               <AccordionContent className="pb-6">
                 <div className="flex flex-wrap gap-2">
-                  {["Yala", "Udawalawe", "Wilpattu", "Minneriya"].map((park) => (
+                  {[
+                    "Yala",
+                    "Udawalawe",
+                    "Wilpattu",
+                    "Minneriya",
+                    "Kaudulla",
+                    "Kumana",
+                    "Bundala",
+                    "Gal Oya",
+                    "Horton Plains",
+                    "Sinharaja",
+                  ].map((park) => (
                     <Badge 
                       key={park}
                       onClick={() => toggleList("nationalParks", park)}
@@ -302,7 +313,7 @@ export function DynamicFiltersPanel({
                 </AccordionTrigger>
                 <AccordionContent className="pb-6">
                     <div className="grid grid-cols-3 gap-2">
-                        {["Easy", "Moderate", "Hard"].map((level) => (
+                        {["Easy", "Moderate", "Challenging"].map((level) => (
                             <button
                                 key={level}
                                 onClick={() => toggleList("difficulty", level)}

@@ -5,7 +5,7 @@ import { Info } from "lucide-react";
 import { cn } from "@/components/ui/utils";
 import type { UiHotelRoomOption } from "@/lib/mappers/listings";
 import type { ListingResponse } from "@/lib/api/types";
-import { RoomCard, type GalleryPhoto } from "./RoomCard";
+import { RoomCard, type GalleryPhoto, type RoomPhoto } from "./RoomCard";
 import { resolveRoomAvailability, type RoomSelection } from "./useRoomSelection";
 
 /**
@@ -33,6 +33,10 @@ export function RoomList({
   galleryPhotos = [],
   onViewPhotos,
   allowPayAtProperty = true,
+  policies,
+  cancellationPolicyText,
+  nonRefundableAvailable = false,
+  nonRefundableDiscountPercent = 0,
 }: {
   listing: ListingResponse;
   /** Every room for this stay. Filtering happens inside. */
@@ -42,8 +46,12 @@ export function RoomList({
   availabilityMap: Record<string, number>;
   /** Property gallery, the fallback for rooms with no photos of their own. */
   galleryPhotos?: GalleryPhoto[];
-  onViewPhotos?: (mediaId: string | null) => void;
+  onViewPhotos?: (photos: RoomPhoto[], startIndex: number, roomName: string) => void;
   allowPayAtProperty?: boolean;
+  policies?: Record<string, any> | null;
+  cancellationPolicyText?: string;
+  nonRefundableAvailable?: boolean;
+  nonRefundableDiscountPercent?: number;
 }) {
   const [roomFilters, setRoomFilters] = useState<string[]>([]);
 
@@ -58,7 +66,7 @@ export function RoomList({
     [hotelDetail?.meal_plans]
   );
 
-  const isNonSmoking = useMemo(
+  const propertyIsNonSmoking = useMemo(
     () =>
       /non[-\s]?smok|no smoking|smoking (is )?(not|prohibited)/i.test(
         hotelDetail?.smoking_policy ?? ""
@@ -66,13 +74,19 @@ export function RoomList({
     [hotelDetail?.smoking_policy]
   );
 
+  const isRoomNonSmoking = (option: UiHotelRoomOption): boolean => {
+    if (option.smoking === false) return true;
+    if (option.smoking === true) return false;
+    return propertyIsNonSmoking;
+  };
+
   const roomMatchesFilter = (option: UiHotelRoomOption, filterId: string): boolean => {
     const beds = Object.keys(option.bedConfiguration?.breakdown ?? {})
       .join(" ")
       .toLowerCase();
     const name = String(option.name).toLowerCase();
     if (filterId === "breakfast") return hasBreakfast;
-    if (filterId === "non-smoking") return isNonSmoking;
+    if (filterId === "non-smoking") return isRoomNonSmoking(option);
     if (filterId === "king") return beds.includes("king") || name.includes("king");
     if (filterId === "twin") return beds.includes("twin") || name.includes("twin");
     return true;
@@ -159,9 +173,13 @@ export function RoomList({
             galleryPhotos={galleryPhotos}
             onViewPhotos={onViewPhotos}
             hasBreakfast={hasBreakfast}
-            isNonSmoking={isNonSmoking}
+            isNonSmoking={isRoomNonSmoking(option)}
             availabilityLoaded={availabilityLoaded}
             allowPayAtProperty={allowPayAtProperty}
+            policies={policies}
+            cancellationPolicyText={cancellationPolicyText}
+            nonRefundableAvailable={nonRefundableAvailable}
+            nonRefundableDiscountPercent={nonRefundableDiscountPercent}
           />
         ))}
       </div>

@@ -1,10 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { cleanRoomTypeName } from "@/lib/mappers/listings";
-import type { UiHotelRoomOption } from "@/lib/mappers/listings";
+import {
+  cleanRoomTypeName,
+  computeEffectiveRoomPrice,
+  type StayRatePlan,
+  type UiHotelRoomOption,
+} from "@/lib/mappers/listings";
 import type { CurrencyCode } from "@/lib/api/types";
-import { nightsBetween } from "@/lib/pricing/bookingTotals";
+import { nightsBetween, roundMoney } from "@/lib/pricing/bookingTotals";
 
 /**
  * ONE SOURCE OF TRUTH FOR "WHICH ROOMS DID THE GUEST PICK".
@@ -56,7 +60,12 @@ export interface RoomSelectionEntry {
   qty: number;
   availability: RoomAvailability;
   currency: CurrencyCode;
-  /** `price x qty` for one night, in `currency`. Never mixed with another. */
+  ratePlan: StayRatePlan;
+  /** Effective per-night price for 1 unit (after room discounts + rate plan). */
+  effectivePrice: number;
+  /** Original base per-night price for 1 unit before discounts. */
+  originalPrice: number;
+  /** `effectivePrice x qty` for one night, in `currency`. Never mixed with another. */
   lineTotal: number;
 }
 
@@ -85,6 +94,8 @@ export interface RoomSelection {
   selectedRoomId: string | null;
   qtyOf: (roomId: string) => number;
   isSelected: (roomId: string) => boolean;
+  ratePlanOf: (roomId: string) => StayRatePlan;
+  setRatePlan: (roomId: string, plan: StayRatePlan) => void;
   availabilityOf: (option: UiHotelRoomOption) => RoomAvailability;
   /** Select at quantity 1. No-op for an unpriced or sold-out room. */
   select: (option: UiHotelRoomOption) => void;
@@ -128,6 +139,7 @@ export function resolveRoomAvailability(
   const listedUnits = roomListedUnits(option);
   const name = String(option?.name ?? "");
   const keys = [
+    option?.roomTypeId,
     name.toLowerCase().trim(),
     cleanRoomTypeName(name).toLowerCase().trim(),
     option?.id,
@@ -165,6 +177,7 @@ export function countNights(checkInDate: string, checkOutDate: string): number {
 export function useRoomSelection({
   roomOptions,
   availabilityMap,
+  policies,
   /**
    * Changing this clears the selection — the stay page passes the date range,
    * because a selection made against one set of nights says nothing about
@@ -174,9 +187,11 @@ export function useRoomSelection({
 }: {
   roomOptions: UiHotelRoomOption[];
   availabilityMap: Record<string, number>;
+  policies?: Record<string, any> | null;
   resetKey: string;
 }): RoomSelection {
   const [selections, setSelections] = useState<Record<string, number>>({});
+  const [ratePlans, setRatePlans] = useState<Record<string, StayRatePlan>>({});
 
   const availabilityOf = useCallback(
     (option: UiHotelRoomOption) => resolveRoomAvailability(option, availabilityMap),
@@ -262,6 +277,15 @@ export function useRoomSelection({
     setSelections((prev) => (Object.keys(prev).length === 0 ? prev : {}));
   }, []);
 
+  const ratePlanOf = useCallback(
+    (roomId: string): StayRatePlan => ratePlans[roomId] ?? "standard",
+    [ratePlans]
+  );
+
+  const setRatePlan = useCallback((roomId: string, plan: StayRatePlan) => {
+    setRatePlans((prev) => (prev[roomId] === plan ? prev : { ...prev, [roomId]: plan }));
+  }, []);
+
   /* Room-list order, so the sidebar lists rooms in the order they appear on the
      page and `selectedRoomId` is stable rather than insertion-dependent. */
   const summary = useMemo<RoomSelectionEntry[]>(() => {
@@ -272,23 +296,34 @@ export function useRoomSelection({
         const availability = resolveRoomAvailability(option, availabilityMap);
         const safeQty = Math.min(qty, availability.capacity);
         if (safeQty <= 0) return null;
+        const ratePlan = ratePlans[option.id] ?? "standard";
+        const priced = computeEffectiveRoomPrice(
+          option.price,
+          option.discounts,
+          ratePlan,
+          policies
+        );
+        const effectivePrice = priced.effectivePrice > 0 ? priced.effectivePrice : Number(option.price);
         return {
           option,
           qty: safeQty,
           availability,
           currency: option.currency,
-          lineTotal: Number(option.price) * safeQty,
+          ratePlan,
+          effectivePrice,
+          originalPrice: priced.originalBasePrice > 0 ? priced.originalBasePrice : Number(option.price),
+          lineTotal: roundMoney(effectivePrice * safeQty),
         };
       })
       .filter((entry): entry is RoomSelectionEntry => entry !== null);
-  }, [roomOptions, selections, availabilityMap]);
+  }, [roomOptions, selections, availabilityMap, ratePlans, policies]);
 
   const currencySubtotals = useMemo<CurrencySubtotal[]>(() => {
     const order: CurrencyCode[] = [];
     const totals = new Map<CurrencyCode, number>();
     summary.forEach((entry) => {
       if (!totals.has(entry.currency)) order.push(entry.currency);
-      totals.set(entry.currency, (totals.get(entry.currency) ?? 0) + entry.lineTotal);
+      totals.set(entry.currency, roundMoney((totals.get(entry.currency) ?? 0) + entry.lineTotal));
     });
     return order.map((currency) => ({ currency, perNight: totals.get(currency) ?? 0 }));
   }, [summary]);
@@ -310,6 +345,8 @@ export function useRoomSelection({
     selectedRoomId: summary[0]?.option.id ?? null,
     qtyOf,
     isSelected,
+    ratePlanOf,
+    setRatePlan,
     availabilityOf,
     select,
     setQty,

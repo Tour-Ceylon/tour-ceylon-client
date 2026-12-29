@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useMemo, useRef, useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import React, { useCallback, useMemo, useRef, useState, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTrip } from "@/context/TripContext";
 import { ImageWithFallback } from "@/components/figma/ImageWithFallback";
 import MiniMap from "@/components/maps/mini-map";
+import { ListingReviewsSection } from "@/components/reviews/ListingReviewsSection";
 import { CancellationPolicyCard } from "@/components/CancellationPolicyCard";
 import { GroupSizeCard } from "@/components/GroupSizeCard";
 import { PolicyChips } from "@/components/PolicyChips";
@@ -22,6 +23,9 @@ import {
   toTitleCase,
   normalizeListing,
   cleanRoomTypeName,
+  computeEffectiveRoomPrice,
+  isNonRefundableRatePlanAvailable,
+  parseNonRefundableDiscountPercent,
   type UiListing,
 } from "@/lib/mappers/listings";
 import { searchListings, checkStayAvailability } from "@/lib/api/services";
@@ -32,7 +36,7 @@ import type {
   ListingAddOnResponse,
   StayPropertyResponse,
 } from "@/lib/api/types";
-import { Star, MapPin, Heart, UserCheck } from "lucide-react";
+import { Star, MapPin, Heart, UserCheck, Clock, Globe } from "lucide-react";
 import { StayInPageNav } from "@/components/stays/StayInPageNav";
 import {
   DetailTopBar,
@@ -49,11 +53,78 @@ import {
   type PhotoGalleryHandle,
   type PhotoGalleryImage,
 } from "@/components/detail/PhotoGallery";
+import { PhotoGalleryLightbox, type GalleryImage } from "@/components/detail/PhotoGalleryLightbox";
 import { StayWhyLoveSection } from "@/components/stays/StayAttractions";
 import { StayCategorizedAmenities } from "@/components/stays/StayCategorizedAmenities";
 import { RoomList } from "@/components/stays/RoomList";
+import {
+  ListingAddOnsSection,
+  groupListingAddOns,
+  sumSelectedAddOns,
+  type SelectedAddOn,
+} from "@/components/ListingAddOnsSection";
+import type { RoomPhoto } from "@/components/stays/RoomCard";
 import { BookingSidebar } from "@/components/stays/BookingSidebar";
 import { resolveRoomAvailability, useRoomSelection } from "@/components/stays/useRoomSelection";
+
+function getTodayLocalIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function addDaysToIso(isoDate: string, days: number): string {
+  const parsed = Date.parse(`${isoDate}T00:00:00Z`);
+  if (!Number.isFinite(parsed)) {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  return new Date(parsed + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+function parseDateParamToIso(raw: string | null): string | null {
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const parsed = new Date(trimmed);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, "0")}-${String(parsed.getDate()).padStart(2, "0")}`;
+}
+
+function formatClockTime(value: unknown): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const trimmed = value.trim();
+  const parts = trimmed.split(":");
+  if (parts.length < 2) return trimmed;
+  const hours = Number(parts[0]);
+  const minutes = parts[1].slice(0, 2);
+  if (!Number.isFinite(hours)) return trimmed;
+  const suffix = hours >= 12 ? "PM" : "AM";
+  const h12 = hours % 12 || 12;
+  return `${h12}:${minutes} ${suffix}`;
+}
+
+function formatTimeWindow(from: unknown, until: unknown): string | null {
+  const start = formatClockTime(from);
+  const end = formatClockTime(until);
+  if (start && end && start !== end) return `${start} – ${end}`;
+  if (start) return start;
+  if (end) return `Until ${end}`;
+  return null;
+}
+
+function getInitials(name: string): string {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return "TRT";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
 
 interface StayDetailTemplateProps {
   listing: ListingResponse;
@@ -84,22 +155,81 @@ export function StayDetailTemplate({
      owns which photo is showing. */
 }: StayDetailTemplateProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { addToCart, cart, addToShortlist, removeFromShortlist, shortlist, setTravelers } = useTrip();
 
-  const [checkInDate, setCheckInDate] = useState<string>(() => {
-    const today = new Date();
-    return today.toISOString().slice(0, 10);
+  const initialDates = useMemo(() => {
+    const todayIso = getTodayLocalIso();
+    const fromParam = parseDateParamToIso(searchParams.get("from") || searchParams.get("checkIn"));
+    const toParam = parseDateParamToIso(searchParams.get("to") || searchParams.get("checkOut"));
+    const checkIn = fromParam && fromParam >= todayIso ? fromParam : todayIso;
+    const checkOut = toParam && toParam > checkIn ? toParam : addDaysToIso(checkIn, 1);
+    return { checkIn, checkOut };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const [checkInDate, setCheckInDate] = useState<string>(() => initialDates.checkIn);
+  const [checkOutDate, setCheckOutDate] = useState<string>(() => initialDates.checkOut);
+
+  /* Guests start from URL search params when present, else 2, and stay where the guest puts them. */
+  const [guestCount, setGuestCount] = useState<number>(() => {
+    const adultsParam = parseInt(searchParams.get("adults") || "", 10);
+    const childrenParam = parseInt(searchParams.get("children") || "", 10);
+    const guestsParam = parseInt(searchParams.get("guests") || "", 10);
+    if (Number.isFinite(adultsParam) && adultsParam > 0) {
+      const children = Number.isFinite(childrenParam) && childrenParam > 0 ? childrenParam : 0;
+      return Math.max(1, adultsParam + children);
+    }
+    if (Number.isFinite(guestsParam) && guestsParam > 0) {
+      return Math.max(1, guestsParam);
+    }
+    return 2;
   });
-  const [checkOutDate, setCheckOutDate] = useState<string>(() => {
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    return tomorrow.toISOString().slice(0, 10);
-  });
+
+  const stayObj = useMemo(
+    () =>
+      ((stayProperty || (listing as any)?.stay_property || (listing as any)?.stayProperty || {}) as Record<string, any>),
+    [stayProperty, listing]
+  );
+
+  const stayPolicies = useMemo<Record<string, any>>(
+    () => (stayObj.policies && typeof stayObj.policies === "object" ? stayObj.policies : {}),
+    [stayObj]
+  );
+
+  const nonRefundableAvailable = useMemo(
+    () => isNonRefundableRatePlanAvailable(stayPolicies),
+    [stayPolicies]
+  );
+
+  const nonRefundableDiscountPercent = useMemo(
+    () => parseNonRefundableDiscountPercent(stayPolicies),
+    [stayPolicies]
+  );
+
+  const effectiveCancellationPolicy = useMemo(() => {
+    const cancellationLabels: Record<string, string> = {
+      flexible_24h: "Free cancellation up to 24 hours before check-in.",
+      moderate_48h: "Free cancellation up to 48 hours before check-in.",
+      standard_7d: "Free cancellation up to 7 days before check-in.",
+      non_refundable: "Non-refundable booking.",
+    };
+    const ratePlans = (stayPolicies.ratePlans ?? stayPolicies.rate_plans ?? {}) as Record<string, any>;
+    const rawPolicy = String(
+      listing.hotel_detail?.cancellation_policy ||
+        ratePlans.standardCancellationPolicy ||
+        stayPolicies.cancellationPolicy ||
+        stayPolicies.cancellation_policy ||
+        ""
+    ).trim();
+    if (!rawPolicy) return "";
+    return cancellationLabels[rawPolicy] || rawPolicy;
+  }, [listing.hotel_detail?.cancellation_policy, stayPolicies]);
 
   const resolvedPaymentPolicy = useMemo(() => {
     return String(
-      stayProperty?.policies?.paymentPolicy ||
-        stayProperty?.policies?.payment_policy ||
+      stayPolicies.paymentPolicy ||
+        stayPolicies.payment_policy ||
         (stayProperty as any)?.paymentPolicy ||
         (stayProperty as any)?.payment_policy ||
         (listing as any)?.stay_property?.policies?.paymentPolicy ||
@@ -108,7 +238,7 @@ export function StayDetailTemplate({
         (listing as any)?.payment_policy ||
         ""
     ).toLowerCase();
-  }, [stayProperty, listing]);
+  }, [stayPolicies, stayProperty, listing]);
 
   const allowPayAtProperty = useMemo(() => {
     if (!resolvedPaymentPolicy) return true;
@@ -123,8 +253,24 @@ export function StayDetailTemplate({
     [listing, selectedVariantId]
   );
 
+  const [selectedAddOns, setSelectedAddOns] = useState<SelectedAddOn[]>([]);
+  const { generalAddOns, roomAddOns } = useMemo(
+    () =>
+      groupListingAddOns(
+        addOns ?? [],
+        new Map(hotelRoomOptions.map((room: any) => [room.id, room.name]))
+      ),
+    [addOns, hotelRoomOptions]
+  );
+  const addOnsTotal = useMemo(() => sumSelectedAddOns(selectedAddOns), [selectedAddOns]);
+
   const [roomAvailabilityMap, setRoomAvailabilityMap] = useState<Record<string, number>>({});
   const [hasLoadedAvailability, setHasLoadedAvailability] = useState(false);
+  const [availabilityCapacityInfo, setAvailabilityCapacityInfo] = useState<{
+    totalAvailableUnits: number;
+    totalAvailableGuestCapacity: number;
+    canAccommodateGuests: boolean;
+  } | null>(null);
 
   /* Sold out for the whole property only when the feed reported every single
      room type as empty. `resolveRoomAvailability` calls a room the feed never
@@ -142,15 +288,15 @@ export function StayDetailTemplate({
 
     let effectiveCheckOut = checkOutDate;
     if (checkOutDate <= checkInDate) {
-      const nextDay = new Date(checkInDate);
-      nextDay.setDate(nextDay.getDate() + 1);
-      effectiveCheckOut = nextDay.toISOString().slice(0, 10);
+      effectiveCheckOut = addDaysToIso(checkInDate, 1);
     }
 
     setHasLoadedAvailability(false);
-    checkStayAvailability(listing.id, checkInDate, effectiveCheckOut)
+    checkStayAvailability(listing.id, checkInDate, effectiveCheckOut, guestCount)
       .then((res) => {
         const map: Record<string, number> = {};
+        let computedUnits = 0;
+        let computedCapacity = 0;
         if (res && Array.isArray(res.roomTypes)) {
           res.roomTypes.forEach((rt) => {
             const rawKey = rt.roomTypeName.toLowerCase().trim();
@@ -160,32 +306,48 @@ export function StayDetailTemplate({
             if (rt.roomTypeId) {
               map[rt.roomTypeId] = rt.availableCount;
             }
+            const rtAvail = Math.max(0, Number(rt.availableCount) || 0);
+            const rtCap = Math.max(1, Number(rt.maxGuests) || 2);
+            computedUnits += rtAvail;
+            computedCapacity += rtAvail * rtCap;
           });
         }
+        const totalUnits =
+          typeof res?.totalAvailableUnits === "number" ? res.totalAvailableUnits : computedUnits;
+        const totalGuestCap =
+          typeof res?.totalAvailableGuestCapacity === "number"
+            ? res.totalAvailableGuestCapacity
+            : computedCapacity;
+        setAvailabilityCapacityInfo({
+          totalAvailableUnits: totalUnits,
+          totalAvailableGuestCapacity: totalGuestCap,
+          canAccommodateGuests:
+            typeof res?.canAccommodateGuests === "boolean"
+              ? res.canAccommodateGuests
+              : totalUnits > 0 && totalGuestCap >= guestCount,
+        });
         setRoomAvailabilityMap(map);
         setHasLoadedAvailability(true);
       })
       .catch(() => {
+        setAvailabilityCapacityInfo(null);
         setRoomAvailabilityMap({});
         setHasLoadedAvailability(true);
       });
-  }, [listing.id, checkInDate, checkOutDate]);
+  }, [listing.id, checkInDate, checkOutDate, guestCount]);
 
   const handleCheckInChange = (newInStr: string) => {
-    setCheckInDate(newInStr);
-    if (checkOutDate <= newInStr) {
-      const nextDay = new Date(newInStr);
-      nextDay.setDate(nextDay.getDate() + 1);
-      setCheckOutDate(nextDay.toISOString().slice(0, 10));
+    const todayIso = getTodayLocalIso();
+    const safeIn = !newInStr || newInStr < todayIso ? todayIso : newInStr;
+    setCheckInDate(safeIn);
+    if (checkOutDate <= safeIn) {
+      setCheckOutDate(addDaysToIso(safeIn, 1));
     }
   };
 
   const handleCheckOutChange = (newOutStr: string) => {
-    if (newOutStr <= checkInDate) {
-      const prevDay = new Date(newOutStr);
-      prevDay.setDate(prevDay.getDate() - 1);
-      setCheckInDate(prevDay.toISOString().slice(0, 10));
-      setCheckOutDate(newOutStr);
+    if (!newOutStr || newOutStr <= checkInDate) {
+      setCheckOutDate(addDaysToIso(checkInDate, 1));
     } else {
       setCheckOutDate(newOutStr);
     }
@@ -196,6 +358,7 @@ export function StayDetailTemplate({
   const selection = useRoomSelection({
     roomOptions: hotelRoomOptions,
     availabilityMap: roomAvailabilityMap,
+    policies: stayPolicies,
     resetKey: `${checkInDate}|${checkOutDate}`,
   });
 
@@ -214,17 +377,41 @@ export function StayDetailTemplate({
       return normalizedListing.price;
     }
     const validPrices = hotelRoomOptions
-      .map((opt) => opt.price)
+      .map((opt) => {
+        const priced = computeEffectiveRoomPrice(opt.price, opt.discounts, "standard", stayPolicies);
+        return priced.effectivePrice > 0 ? priced.effectivePrice : opt.price;
+      })
       .filter((p) => typeof p === "number" && p > 0);
     if (validPrices.length === 0) return normalizedListing.price;
     return Math.min(...validPrices);
-  }, [hotelRoomOptions, normalizedListing.price]);
+  }, [hotelRoomOptions, normalizedListing.price, stayPolicies]);
 
-  /* Guests start at two and stay where the guest puts them. The old page
-     reset this to the capacity of the selected rooms, so picking one room that
-     sleeps twenty silently booked for twenty people. Capacity is a ceiling
-     here, nothing more. */
-  const [guestCount, setGuestCount] = useState<number>(2);
+  const listedPropertyMaxGuests = useMemo(
+    () =>
+      hotelRoomOptions.reduce((sum, opt) => {
+        const units = resolveRoomAvailability(opt, roomAvailabilityMap).capacity;
+        const perRoomMax = Math.max(1, Number(opt.maxGuests) || 2);
+        return sum + units * perRoomMax;
+      }, 0),
+    [hotelRoomOptions, roomAvailabilityMap]
+  );
+
+  const propertyMaxGuests = useMemo(() => {
+    if (hasLoadedAvailability && availabilityCapacityInfo) {
+      return availabilityCapacityInfo.totalAvailableGuestCapacity;
+    }
+    return listedPropertyMaxGuests;
+  }, [hasLoadedAvailability, availabilityCapacityInfo, listedPropertyMaxGuests]);
+
+  const propertyAvailableUnits = useMemo(() => {
+    if (hasLoadedAvailability && availabilityCapacityInfo) {
+      return availabilityCapacityInfo.totalAvailableUnits;
+    }
+    return hotelRoomOptions.reduce(
+      (sum, opt) => sum + resolveRoomAvailability(opt, roomAvailabilityMap).capacity,
+      0
+    );
+  }, [hasLoadedAvailability, availabilityCapacityInfo, hotelRoomOptions, roomAvailabilityMap]);
 
   const maxGuestsForSelection = useMemo(
     () =>
@@ -235,19 +422,109 @@ export function StayDetailTemplate({
     [selection.summary]
   );
 
+  /** Maximum guests reachable by scaling up the currently selected room type(s) to their available units. */
+  const maxReachableGuestsForSelectedTypes = useMemo(
+    () =>
+      selection.summary.reduce(
+        (sum, entry) =>
+          sum + (Number(entry.option.maxGuests) || 2) * entry.availability.capacity,
+        0
+      ),
+    [selection.summary]
+  );
+
+  /** Active upper ceiling for the Guests stepper (+ turns grey/disabled here). */
+  const guestStepperCeiling = useMemo(() => {
+    if (selection.hasSelection && maxReachableGuestsForSelectedTypes > 0) {
+      return maxReachableGuestsForSelectedTypes;
+    }
+    return propertyMaxGuests > 0 ? propertyMaxGuests : 50;
+  }, [selection.hasSelection, maxReachableGuestsForSelectedTypes, propertyMaxGuests]);
+
+  /** Helper: auto-scale selected room quantities upward to accommodate `targetGuests`. */
+  const autoScaleRoomsForGuests = useCallback(
+    (targetGuests: number) => {
+      if (!selection.hasSelection) return;
+      let currentCap = selection.summary.reduce(
+        (sum, entry) => sum + (Number(entry.option.maxGuests) || 2) * entry.qty,
+        0
+      );
+      if (currentCap >= targetGuests) return;
+
+      const planned = selection.summary.map((entry) => ({
+        option: entry.option,
+        qty: entry.qty,
+        cap: entry.availability.capacity,
+        perRoom: Math.max(1, Number(entry.option.maxGuests) || 2),
+      }));
+
+      let progressed = true;
+      while (currentCap < targetGuests && progressed) {
+        progressed = false;
+        for (const row of planned) {
+          if (currentCap >= targetGuests) break;
+          if (row.qty < row.cap) {
+            row.qty += 1;
+            currentCap += row.perRoom;
+            progressed = true;
+          }
+        }
+      }
+
+      planned.forEach((row) => {
+        if (row.qty !== selection.qtyOf(row.option.id)) {
+          selection.setQty(row.option, row.qty);
+        }
+      });
+    },
+    [selection]
+  );
+
   const handleGuestCountChange = (value: number) => {
-    const ceiling = maxGuestsForSelection > 0 ? maxGuestsForSelection : Number.MAX_SAFE_INTEGER;
-    const next = Math.min(ceiling, Math.max(1, Number.isFinite(value) ? Math.floor(value) : 1));
+    const parsed = Number.isFinite(value) ? Math.floor(value) : 1;
+    const next = Math.min(guestStepperCeiling, Math.max(1, parsed));
     setGuestCount(next);
     setTravelers(next);
+    if (selection.hasSelection && next > maxGuestsForSelection) {
+      autoScaleRoomsForGuests(next);
+    }
   };
 
+  /* Clamp guest count silently if URL params or a date change exceed available property capacity. */
   useEffect(() => {
-    if (maxGuestsForSelection > 0 && guestCount > maxGuestsForSelection) {
+    if (hasLoadedAvailability && propertyMaxGuests > 0 && guestCount > propertyMaxGuests) {
+      setGuestCount(propertyMaxGuests);
+      setTravelers(propertyMaxGuests);
+    }
+  }, [hasLoadedAvailability, propertyMaxGuests, guestCount, setTravelers]);
+
+  /* Synchronize room additions vs. manual room reductions cleanly with zero warning banners:
+     - Adding a room when guests exceed selected capacity auto-scales room count (if units allow),
+       else clamps guests to selected capacity.
+     - Manually decreasing/removing a room clamps guests down to the remaining rooms' capacity. */
+  const prevTotalRoomsRef = useRef(selection.totalRooms);
+  useEffect(() => {
+    const prevRooms = prevTotalRoomsRef.current;
+    prevTotalRoomsRef.current = selection.totalRooms;
+
+    if (!selection.hasSelection) return;
+    if (guestCount <= maxGuestsForSelection) return;
+
+    if (selection.totalRooms > prevRooms && maxReachableGuestsForSelectedTypes >= guestCount) {
+      autoScaleRoomsForGuests(guestCount);
+    } else {
       setGuestCount(maxGuestsForSelection);
       setTravelers(maxGuestsForSelection);
     }
-  }, [maxGuestsForSelection, guestCount, setTravelers]);
+  }, [
+    selection.hasSelection,
+    selection.totalRooms,
+    guestCount,
+    maxGuestsForSelection,
+    maxReachableGuestsForSelectedTypes,
+    autoScaleRoomsForGuests,
+    setTravelers,
+  ]);
 
   /* The gallery, taken from the raw listing payload rather than the mapper so
      the real pixel dimensions come with it: `normalizeListing` drops `width`
@@ -293,41 +570,62 @@ export function StayDetailTemplate({
     [normalizedListing]
   );
 
-  /* A room photo opens the same viewer at that photo. A room photo of its own
-     is not in the property gallery, so those open it at the first gallery
-     photo rather than nowhere. */
-  const handleViewRoomPhotos = (mediaId: string | null) => {
-    if (galleryImages.length === 0) return;
-    const index = mediaId ? galleryImages.findIndex((photo) => photo.id === mediaId) : -1;
-    galleryRef.current?.openLightbox(index >= 0 ? index : 0);
+  /* Lightbox state for a room's own photos (distinct from the property gallery). */
+  const [roomLightbox, setRoomLightbox] = useState<{
+    photos: GalleryImage[];
+    startIndex: number;
+    title: string;
+  } | null>(null);
+
+  /* Clicking a room photo opens that room's own photos in the lightbox.
+     Only when the photo came from the property gallery fallback does it jump
+     to that photo in the property gallery lightbox. */
+  const handleViewRoomPhotos = (photos: RoomPhoto[], startIndex: number, roomName: string) => {
+    if (!photos || photos.length === 0) return;
+    const clicked = photos[startIndex];
+    if (clicked?.mediaId && galleryImages.length > 0) {
+      const idx = galleryImages.findIndex((photo) => photo.id === clicked.mediaId);
+      if (idx >= 0) {
+        galleryRef.current?.openLightbox(idx);
+        return;
+      }
+    }
+    setRoomLightbox({
+      photos: photos.map((photo, idx) => ({
+        id: photo.mediaId || `room-photo-${idx}`,
+        url: photo.url,
+        rawAlt: photo.alt,
+      })),
+      startIndex: Math.min(Math.max(0, startIndex), photos.length - 1),
+      title: roomName,
+    });
   };
 
   const inCart = tripItem ? cart.some((item) => item.id === tripItem.id) : false;
   const isSaved = tripItem ? shortlist.some((item) => item.id === tripItem.id) : false;
 
-  /* Reserve Now.
+  /* Reserve Now / Update Booking.
 
      `price` stays the per-night room subtotal — sum(price x qty), no nights
      factored in — because cart, checkout and createBookingInquiry all read
-     that field and this task does not touch the payload. The nights multiple
-     the sidebar shows is display only; see the report.
-
-     A second click no longer removes the booking. It used to call
-     removeFromCart, so the button that said "Added to Booking" was also the
-     delete button. Now it takes the guest to the cart, which is where a
-     booking is actually edited. */
+     that field. Always calls `addToCart` (which updates in place when already
+     in cart) so editing rooms, dates, guests, or add-ons immediately syncs
+     to `/cart` and `/checkout`. */
   const handleReserve = () => {
     if (!tripItem || allRoomsSoldOut || !selection.hasSelection) return;
     if (selection.currencySubtotals.length > 1) return;
-
-    if (inCart) {
-      router.push("/cart");
-      return;
-    }
+    if (maxGuestsForSelection > 0 && guestCount > maxGuestsForSelection) return;
 
     const formattedTravelDate =
       checkInDate && checkOutDate ? `${checkInDate} to ${checkOutDate}` : checkInDate;
     const perNightTotal = selection.currencySubtotals[0]?.perNight ?? 0;
+    const itemRatePlan = selection.summary.some((entry) => entry.ratePlan === "non_refundable")
+      ? "non_refundable"
+      : "standard";
+    const resolvedCancellation =
+      itemRatePlan === "non_refundable"
+        ? "Non-refundable"
+        : effectiveCancellationPolicy || tripItem.cancellation;
 
     const itemWithMultiRooms = {
       ...tripItem,
@@ -340,13 +638,19 @@ export function StayDetailTemplate({
       checkOutDate,
       travelCount: Math.max(1, selection.totalRooms),
       passengers: guestCount,
-      allowPayAtProperty,
+      cancellation: resolvedCancellation,
+      allowPayAtProperty: itemRatePlan === "non_refundable" ? false : allowPayAtProperty,
       paymentPolicy: resolvedPaymentPolicy || undefined,
+      ratePlan: itemRatePlan as "standard" | "non_refundable",
+      selectedAddOns: selectedAddOns.length > 0 ? selectedAddOns : undefined,
       selectedRooms: selection.summary.map((entry) => ({
-        roomId: entry.option.id,
+        roomId: entry.option.roomTypeId || entry.option.id,
+        roomTypeId: entry.option.roomTypeId,
         roomName: entry.option.name,
         qty: entry.qty,
-        price: entry.option.price,
+        maxGuests: Number(entry.option.maxGuests) || 2,
+        price: entry.effectivePrice,
+        ratePlan: entry.ratePlan,
       })),
     };
 
@@ -355,10 +659,82 @@ export function StayDetailTemplate({
     router.push("/cart");
   };
 
-  const cancellationPolicy = normalizedListing?.policies?.[0]?.trim() ?? "";
   const groupSize = typeof normalizedListing?.groupSize === "number" && normalizedListing.groupSize > 0
     ? normalizedListing.groupSize
     : null;
+
+  const rawLat = listing.latitude ?? stayProperty?.latitude ?? null;
+  const rawLng = listing.longitude ?? stayProperty?.longitude ?? null;
+  const parsedLat =
+    rawLat !== null && rawLat !== undefined && String(rawLat).trim() !== ""
+      ? Number(rawLat)
+      : NaN;
+  const parsedLng =
+    rawLng !== null && rawLng !== undefined && String(rawLng).trim() !== ""
+      ? Number(rawLng)
+      : NaN;
+  const hasValidCoordinates =
+    Number.isFinite(parsedLat) &&
+    Number.isFinite(parsedLng) &&
+    !(parsedLat === 0 && parsedLng === 0);
+
+  const streetAddress = useMemo(() => {
+    const parts = [
+      stayProperty?.address || listing.hotel_detail?.address_line_1,
+      listing.hotel_detail?.address_line_2,
+      stayProperty?.city || listing.hotel_detail?.city,
+      stayProperty?.district || listing.hotel_detail?.district,
+      listing.hotel_detail?.postal_code,
+    ]
+      .map((part) => (typeof part === "string" ? part.trim() : ""))
+      .filter(Boolean);
+    const deduped: string[] = [];
+    parts.forEach((part) => {
+      if (!deduped.some((existing) => existing.toLowerCase() === part.toLowerCase())) {
+        deduped.push(part);
+      }
+    });
+    return deduped.join(", ");
+  }, [stayProperty, listing.hotel_detail]);
+
+  const checkInWindow = useMemo(
+    () =>
+      formatTimeWindow(
+        stayPolicies.checkInFrom || stayPolicies.checkInTime || listing.hotel_detail?.check_in_time,
+        stayPolicies.checkInUntil
+      ),
+    [stayPolicies, listing.hotel_detail?.check_in_time]
+  );
+
+  const checkOutWindow = useMemo(
+    () =>
+      formatTimeWindow(
+        stayPolicies.checkOutFrom,
+        stayPolicies.checkOutUntil || stayPolicies.checkOutTime || listing.hotel_detail?.check_out_time
+      ),
+    [stayPolicies, listing.hotel_detail?.check_out_time]
+  );
+
+  const hostInfo = useMemo(() => {
+    const contact = (stayObj.contact && typeof stayObj.contact === "object" ? stayObj.contact : {}) as Record<string, any>;
+    const meta = (stayObj.metadata && typeof stayObj.metadata === "object" ? stayObj.metadata : {}) as Record<string, any>;
+    const rawHostName = typeof contact.hostName === "string" ? contact.hostName.trim() : "";
+    const rawHostTitle = typeof contact.hostTitle === "string" ? contact.hostTitle.trim() : "";
+    const rawHostBio = typeof meta.hostBio === "string" ? meta.hostBio.trim() : "";
+    const rawLanguages = Array.isArray(contact.languages) && contact.languages.length > 0
+      ? contact.languages
+      : (listing.hotel_detail?.languages_spoken ?? []);
+    const languages = (rawLanguages as unknown[])
+      .filter((lang): lang is string => typeof lang === "string" && lang.trim().length > 0)
+      .map((lang) => lang.trim());
+
+    const hasCustomHost = rawHostName.length > 0;
+    const name = hasCustomHost ? rawHostName : "Travel Ready Tours Partner";
+    const title = rawHostTitle || (hasCustomHost ? "Property Host" : "Accommodation partner");
+    const initials = hasCustomHost ? getInitials(rawHostName) : "TRT";
+
+    return { name, title, bio: rawHostBio || null, languages, initials };
+  }, [stayObj, listing.hotel_detail?.languages_spoken]);
 
   const detailFacts = listingDetailFacts(listing);
   const locationFacts = listingLocationFacts(listing);
@@ -435,15 +811,17 @@ export function StayDetailTemplate({
           <div className={PAGE_HEADER_META}>
             <span className="flex items-start sm:items-center gap-2 min-w-0">
               <MapPin className={cn(PAGE_HEADER_META_ICON, "mt-0.5 sm:mt-0")} />
-              <span className="min-w-0 break-words">{normalizedListing.location}</span>
+              <span className="min-w-0 break-words">{streetAddress || normalizedListing.location}</span>
             </span>
-            <Button
-              variant="link"
-              onClick={() => document.getElementById("location")?.scrollIntoView({ behavior: "smooth" })}
-              className="h-auto p-0 font-semibold"
-            >
-              View on map
-            </Button>
+            {hasValidCoordinates && (
+              <Button
+                variant="link"
+                onClick={() => document.getElementById("location")?.scrollIntoView({ behavior: "smooth" })}
+                className="h-auto p-0 font-semibold"
+              >
+                View on map
+              </Button>
+            )}
           </div>
         </div>
 
@@ -505,18 +883,29 @@ export function StayDetailTemplate({
               </div>
 
               {/* Host/Property Information */}
-              <div className="bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div className="bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border flex flex-col gap-4">
                 <div className="flex items-center gap-4 min-w-0">
                   <div className="w-12 h-12 shrink-0 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary text-lg">
-                    TRT
+                    {hostInfo.initials}
                   </div>
                   <div className="min-w-0">
                     <h3 className="font-bold text-foreground flex flex-wrap items-center gap-1.5 min-w-0 break-words">
-                      Travel Ready Tours Partner <UserCheck className="w-4 h-4 shrink-0 text-[color:var(--forest-green)]" />
+                      {hostInfo.name} <UserCheck className="w-4 h-4 shrink-0 text-[color:var(--forest-green)]" />
                     </h3>
-                    <p className="text-xs text-muted-foreground break-words">Verified accommodation partner</p>
+                    <p className="text-xs text-muted-foreground break-words">{hostInfo.title}</p>
                   </div>
                 </div>
+                {hostInfo.bio && (
+                  <p className="text-sm text-muted-foreground leading-relaxed break-words">
+                    {hostInfo.bio}
+                  </p>
+                )}
+                {hostInfo.languages.length > 0 && (
+                  <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                    <Globe className="w-3.5 h-3.5 shrink-0 text-primary" />
+                    <span>Languages spoken: {hostInfo.languages.join(", ")}</span>
+                  </div>
+                )}
               </div>
 
               {/* Why Guests Love This Property */}
@@ -539,104 +928,69 @@ export function StayDetailTemplate({
                 galleryPhotos={galleryPhotos}
                 onViewPhotos={handleViewRoomPhotos}
                 allowPayAtProperty={allowPayAtProperty}
+                policies={stayPolicies}
+                cancellationPolicyText={effectiveCancellationPolicy}
+                nonRefundableAvailable={nonRefundableAvailable}
+                nonRefundableDiscountPercent={nonRefundableDiscountPercent}
               />
             </div>
 
+            {(generalAddOns.length > 0 || roomAddOns.length > 0) && (
+              <div id="addons" className="scroll-mt-[var(--navbar-pinned-anchor)]">
+                <ListingAddOnsSection
+                  generalAddOns={generalAddOns}
+                  roomAddOns={roomAddOns}
+                  selectedAddOns={selectedAddOns}
+                  onChange={setSelectedAddOns}
+                />
+              </div>
+            )}
+
             {/* 8. Reviews Section */}
-            <div id="reviews" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-6 min-w-0">
-                <h2 className="text-2xl font-bold text-foreground min-w-0 break-words">Guest Reviews</h2>
-                {typeof normalizedListing.rating === "number" && (
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="flex flex-col text-right min-w-0">
-                      <span className="text-sm font-bold text-primary">Excellent Stay</span>
-                      <span className="text-xs text-muted-foreground">{normalizedListing.reviewCount} verified reviews</span>
-                    </div>
-                    <div className="bg-primary text-primary-foreground w-12 h-12 shrink-0 flex items-center justify-center rounded-xl text-lg font-extrabold">
-                      {normalizedListing.rating.toFixed(1)}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {metrics.length > 0 && (
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-y-4 gap-x-4 sm:gap-x-8 mb-8 pb-8 border-b border-border/60">
-                  {metrics.map((metric) => (
-                    <div key={metric.id}>
-                      <div className="flex justify-between gap-2 text-sm font-bold text-foreground/80 mb-1">
-                        <span>{metric.label}</span>
-                        <span>{metric.score.toFixed(1)}</span>
-                      </div>
-                      <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-primary rounded-full"
-                          style={{ width: `${(metric.score / 5) * 100}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              <div className="grid sm:grid-cols-2 gap-4">
-                {reviews.slice(0, 4).map((review) => {
-                  const rawRating = Number((review as any).rating ?? (review as any).score ?? 5);
-                  const starCount = Number.isFinite(rawRating) ? Math.max(1, Math.min(5, Math.round(rawRating))) : 5;
-                  return (
-                    <div key={review.id} className="p-5 rounded-xl border border-border bg-muted/40 relative overflow-hidden group hover:border-primary/20 transition-all">
-                      <div className="flex items-center gap-1 mb-2">
-                        {[...Array(5)].map((_, i) => (
-                          <Star
-                            key={i}
-                            className={cn(
-                              "w-3 h-3",
-                              i < starCount ? "fill-accent text-accent" : "text-muted-foreground/30"
-                            )}
-                          />
-                        ))}
-                      </div>
-                      <p className="text-sm text-foreground/80 font-medium italic mb-3 break-words">"{review.quote}"</p>
-                      <div className="text-xs font-bold text-muted-foreground">— {review.author}</div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <ListingReviewsSection
+              listingId={listing.id}
+              listingTitle={listing.title}
+              reviews={reviews}
+              metrics={metrics}
+              heading="Guest Reviews"
+              verifiedLabel="Verified Stay"
+            />
 
             {/* 6. Location Section */}
-            <div id="location" className="scroll-mt-[var(--navbar-pinned-anchor)] space-y-6">
-              <div className="bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
-                <h2 className="text-2xl font-bold text-foreground mb-6">Location</h2>
-                {(() => {
-                  const lat = typeof listing.latitude === "number" ? listing.latitude : Number(listing.latitude);
-                  const lng = typeof listing.longitude === "number" ? listing.longitude : Number(listing.longitude);
-                  const finalLat = Number.isFinite(lat) ? lat : 6.9697;
-                  const finalLng = Number.isFinite(lng) ? lng : 80.7675;
-                  return (
+            {(hasValidCoordinates || streetAddress || locationFacts.length > 0) && (
+              <div id="location" className="scroll-mt-[var(--navbar-pinned-anchor)] space-y-6">
+                <div className="bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
+                  <h2 className="text-2xl font-bold text-foreground mb-4">Location</h2>
+                  {streetAddress && (
+                    <p className="flex items-start gap-2 text-sm font-medium text-muted-foreground mb-5 break-words">
+                      <MapPin className="w-4 h-4 shrink-0 mt-0.5 text-primary" />
+                      <span>{streetAddress}</span>
+                    </p>
+                  )}
+                  {hasValidCoordinates && (
                     <div className="rounded-[var(--radius-card)] overflow-hidden border border-border mb-6">
-                      <MiniMap latitude={finalLat} longitude={finalLng} />
+                      <MiniMap latitude={parsedLat} longitude={parsedLng} />
                     </div>
-                  );
-                })()}
-                {locationFacts.length > 0 && (
-                  <div className="grid sm:grid-cols-2 gap-4 mt-6">
-                    {locationFacts.map((fact) => (
-                      <div key={fact.label} className="flex flex-col min-w-0">
-                        <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider break-words">{fact.label}</span>
-                        <span className="text-sm font-semibold text-foreground break-words">{fact.value}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
+                  )}
+                  {locationFacts.length > 0 && (
+                    <div className="grid sm:grid-cols-2 gap-4 mt-4">
+                      {locationFacts.map((fact) => (
+                        <div key={fact.label} className="flex flex-col min-w-0">
+                          <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider break-words">{fact.label}</span>
+                          <span className="text-sm font-semibold text-foreground break-words">{fact.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
 
             {/* 7. Policies Section */}
             <div id="policies" className="scroll-mt-[var(--navbar-pinned-anchor)] bg-card rounded-[var(--radius-card)] p-6 md:p-8 shadow-sm border border-border">
               <h2 className="text-2xl font-bold text-foreground mb-6">House Rules & Policies</h2>
               {(() => {
-                const stayObj = (stayProperty || (listing as any)?.stay_property || (listing as any)?.stayProperty || {}) as Record<string, any>;
-                const rawPolicies = (stayObj.policies ?? {}) as Record<string, any>;
+                const rawPolicies = stayPolicies;
                 const rawMeta = (stayObj.metadata ?? {}) as Record<string, any>;
                 const mealPlanLabels: Record<string, string> = {
                   room_only: "Room Only",
@@ -645,16 +999,7 @@ export function StayDetailTemplate({
                   full_board: "Full Board (FB)",
                   all_inclusive: "All-Inclusive (AI)",
                 };
-                const cancellationLabels: Record<string, string> = {
-                  flexible_24h: "Free cancellation up to 24 hours before check-in.",
-                  moderate_48h: "Free cancellation up to 48 hours before check-in.",
-                  standard_7d: "Free cancellation up to 7 days before check-in.",
-                  non_refundable: "Non-refundable booking.",
-                };
-                const effectiveCancellation =
-                  cancellationPolicy ||
-                  cancellationLabels[String(rawPolicies.cancellationPolicy || "")] ||
-                  "";
+                const effectiveCancellation = effectiveCancellationPolicy;
                 const extraChips: string[] = [];
                 if (Array.isArray(rawPolicies.mealPlans) && rawPolicies.mealPlans.length > 0) {
                   extraChips.push(
@@ -689,6 +1034,36 @@ export function StayDetailTemplate({
 
                 return (
                   <div className="space-y-6">
+                    {(checkInWindow || checkOutWindow) && (
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        {checkInWindow && (
+                          <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-4">
+                            <Clock className="w-4 h-4 shrink-0 mt-0.5 text-primary" />
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                Check-in
+                              </div>
+                              <div className="text-sm font-semibold text-foreground mt-0.5">
+                                {checkInWindow}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                        {checkOutWindow && (
+                          <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-4">
+                            <Clock className="w-4 h-4 shrink-0 mt-0.5 text-primary" />
+                            <div className="min-w-0">
+                              <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                                Check-out
+                              </div>
+                              <div className="text-sm font-semibold text-foreground mt-0.5">
+                                {checkOutWindow}
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                     {(effectiveCancellation.length > 0 || groupSize !== null) && (
                       <div className="grid md:grid-cols-2 gap-4">
                         {effectiveCancellation.length > 0 && (
@@ -768,13 +1143,24 @@ export function StayDetailTemplate({
             guestCount={guestCount}
             onGuestCountChange={handleGuestCountChange}
             maxGuests={maxGuestsForSelection}
+            guestCeiling={guestStepperCeiling}
             allRoomsSoldOut={allRoomsSoldOut}
             inCart={inCart}
             onReserve={handleReserve}
+            addOnsTotal={addOnsTotal}
           />
 
         </div>
       </div>
+
+      {roomLightbox && (
+        <PhotoGalleryLightbox
+          photos={roomLightbox.photos}
+          startIndex={roomLightbox.startIndex}
+          title={roomLightbox.title}
+          onClose={() => setRoomLightbox(null)}
+        />
+      )}
     </div>
   );
 }
