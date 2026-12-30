@@ -17,13 +17,31 @@ interface RequestCardProps {
   email?: string;
   /** Cancels the request on the server. Rejects with a message when it cannot be cancelled. */
   onCancel: (row: RequestRow) => Promise<void>;
+  /** Refund problem from cancelling. Held by the parent so a list reload cannot drop it. */
+  refundWarning?: string;
   /** Verified-review eligibility items matched to this booking reference. */
   reviewItems?: EligibleReviewBooking[];
   /** Reload parent list after submitting a review. */
   onReviewSubmitted?: () => void;
 }
 
-export function RequestCard({ row, email, onCancel, reviewItems = [], onReviewSubmitted }: RequestCardProps) {
+/** Stays on screen until the traveller leaves the page. */
+export function RefundWarning({ reference, message }: { reference: string; message: string }) {
+  return (
+    <div
+      role="alert"
+      className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-900"
+    >
+      <AlertTriangle className="size-4 shrink-0 mt-0.5 text-amber-600" aria-hidden />
+      <div className="space-y-1">
+        <p className="font-bold">Refund needs follow-up · {reference}</p>
+        <p className="leading-relaxed text-amber-800">{message}</p>
+      </div>
+    </div>
+  );
+}
+
+export function RequestCard({ row, email, onCancel, refundWarning, reviewItems = [], onReviewSubmitted }: RequestCardProps) {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [activeReviewTarget, setActiveReviewTarget] = useState<EligibleReviewBooking | null>(null);
   const [busy, setBusy] = useState(false);
@@ -247,6 +265,11 @@ export function RequestCard({ row, email, onCancel, reviewItems = [], onReviewSu
             </span>
           )}
         </div>
+        {refundWarning && (
+          <div className="mt-3">
+            <RefundWarning reference={row.reference} message={refundWarning} />
+          </div>
+        )}
         {error && (
           <p role="alert" className="mt-3 text-sm text-red-600">
             {error}

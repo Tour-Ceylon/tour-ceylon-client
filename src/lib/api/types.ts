@@ -811,6 +811,11 @@ export interface MyTransportBooking {
   assignment_status?: string;
 }
 
+export interface CancelTransportBookingResponse extends MyTransportBooking {
+  /** Set only when this cancel could not refund or release the money. */
+  refund_warning: string | null;
+}
+
 export interface QuoteRequestPayload {
   firstName: string;
   lastName: string;
