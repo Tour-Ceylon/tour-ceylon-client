@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState, ErrorState } from "@/components/states";
 import { AccountCardSkeletonList } from "@/components/account/AccountPageSkeleton";
-import { RequestCard } from "@/components/account/RequestCard";
+import { RefundWarning, RequestCard } from "@/components/account/RequestCard";
 import { cancelInquiry, cancelTransportBooking, getMyReviews, listMyInquiries, listMyTransportBookings } from "@/lib/api/services";
 import type { EligibleReviewBooking } from "@/lib/api/types";
 import { inquiryRow, transferRow, type RequestRow } from "@/lib/account/requestRows";
@@ -19,6 +19,7 @@ export function MyRequests({ email }: { email: string }) {
   const [rows, setRows] = useState<RequestRow[] | null>(null);
   const [eligibleByRef, setEligibleByRef] = useState<Record<string, EligibleReviewBooking[]>>({});
   const [error, setError] = useState<string | null>(null);
+  const [refundWarnings, setRefundWarnings] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     setError(null);
@@ -54,8 +55,12 @@ export function MyRequests({ email }: { email: string }) {
   }, [load]);
 
   async function handleCancel(row: RequestRow) {
-    if (row.kind === "transfer") await cancelTransportBooking(row.reference, email);
-    else await cancelInquiry(row.reference, email);
+    if (row.kind === "transfer") {
+      const { refund_warning } = await cancelTransportBooking(row.reference, email);
+      if (refund_warning) setRefundWarnings((prev) => ({ ...prev, [row.reference]: refund_warning }));
+    } else {
+      await cancelInquiry(row.reference, email);
+    }
     await load();
   }
 
@@ -69,6 +74,14 @@ export function MyRequests({ email }: { email: string }) {
       </p>
 
       {rows === null && <AccountCardSkeletonList />}
+      {/* A reload can drop a transfer from the list; its warning must not go with it. */}
+      {Object.entries(refundWarnings)
+        .filter(([reference]) => !rows?.some((row) => row.reference === reference))
+        .map(([reference, message]) => (
+          <div key={reference} className="mb-3">
+            <RefundWarning reference={reference} message={message} />
+          </div>
+        ))}
       {error && (
         <ErrorState
           title="We couldn't load your bookings"
@@ -95,6 +108,7 @@ export function MyRequests({ email }: { email: string }) {
               row={row}
               email={row.email || email}
               onCancel={handleCancel}
+              refundWarning={refundWarnings[row.reference]}
               reviewItems={eligibleByRef[(row.reference || "").trim().toUpperCase()] || []}
               onReviewSubmitted={load}
             />

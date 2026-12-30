@@ -2,6 +2,7 @@ import { ApiError, apiRequest } from "@/lib/api/client";
 import type {
   AuthResponse,
   BookingCancelPreview,
+  CancelTransportBookingResponse,
   BookingCreateRequest,
   BookingInquiryRequest,
   BookingInquiryResponse,
@@ -343,8 +344,8 @@ export async function getTransportBookingByReference(reference: string): Promise
   return apiRequest<MyTransportBooking>(`/transport/bookings/${encodeURIComponent(reference)}`, { requiresAuth: false });
 }
 
-export async function cancelTransportBooking(reference: string, email: string): Promise<MyTransportBooking> {
-  return apiRequest<MyTransportBooking>(
+export async function cancelTransportBooking(reference: string, email: string): Promise<CancelTransportBookingResponse> {
+  return apiRequest<CancelTransportBookingResponse>(
     `/transport/bookings/${encodeURIComponent(reference)}/cancel`,
     { method: "POST", requiresAuth: false, body: JSON.stringify({ email }) }
   );

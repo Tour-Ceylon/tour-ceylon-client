@@ -6,7 +6,7 @@ import { useUser } from "@clerk/nextjs";
 
 import { Button } from "@/components/ui/button";
 import { MyRequests } from "@/components/account/MyRequests";
-import { RequestCard } from "@/components/account/RequestCard";
+import { RefundWarning, RequestCard } from "@/components/account/RequestCard";
 import { ApiError } from "@/lib/api/client";
 import {
   cancelInquiry,
@@ -23,6 +23,7 @@ function Lookup({ initialReference }: { initialReference: string }) {
   const [row, setRow] = useState<RequestRow | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [refundWarnings, setRefundWarnings] = useState<Record<string, string>>({});
 
   async function find(ref: string) {
     const trimmed = ref.trim().toUpperCase();
@@ -55,8 +56,12 @@ function Lookup({ initialReference }: { initialReference: string }) {
 
   async function handleCancel(target: RequestRow) {
     if (!email.trim()) throw new Error("Enter the email address you booked with to cancel.");
-    if (target.kind === "transfer") await cancelTransportBooking(target.reference, email.trim());
-    else await cancelInquiry(target.reference, email.trim());
+    if (target.kind === "transfer") {
+      const { refund_warning } = await cancelTransportBooking(target.reference, email.trim());
+      if (refund_warning) setRefundWarnings((prev) => ({ ...prev, [target.reference]: refund_warning }));
+    } else {
+      await cancelInquiry(target.reference, email.trim());
+    }
     await find(target.reference);
   }
 
@@ -101,7 +106,22 @@ function Lookup({ initialReference }: { initialReference: string }) {
           {error}
         </p>
       )}
-      {row && <RequestCard row={row} email={email.trim() || row.email} onCancel={handleCancel} />}
+      {/* find() clears the row while reloading, and the reload can fail. */}
+      {Object.entries(refundWarnings)
+        .filter(([ref]) => ref !== row?.reference)
+        .map(([ref, message]) => (
+          <div key={ref} className="mb-3">
+            <RefundWarning reference={ref} message={message} />
+          </div>
+        ))}
+      {row && (
+        <RequestCard
+          row={row}
+          email={email.trim() || row.email}
+          onCancel={handleCancel}
+          refundWarning={refundWarnings[row.reference]}
+        />
+      )}
     </section>
   );
 }
