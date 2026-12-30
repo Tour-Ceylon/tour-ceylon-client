@@ -189,7 +189,12 @@ export function TransportPage() {
   const [hasSearched, setHasSearched] = React.useState(false);
   const [isQuoteLoading, setIsQuoteLoading] = React.useState(false);
   const [quoteError, setQuoteError] = React.useState<string | null>(null);
-  const [quotedRoute, setQuotedRoute] = React.useState<{ pickup: string; destination: string } | null>(null);
+  const [quotedRoute, setQuotedRoute] = React.useState<{
+    pickup: string;
+    destination: string;
+    pickupCoordinates: TransportLocationSuggestion | null;
+    destinationCoordinates: TransportLocationSuggestion | null;
+  } | null>(null);
   const [continueError, setContinueError] = React.useState<string | null>(null);
   const [quotedVehicles, setQuotedVehicles] = React.useState<VehicleCategory[]>([]);
   const [pickupSelection, setPickupSelection] = React.useState<TransportLocationSuggestion | null>(null);
@@ -283,7 +288,12 @@ export function TransportPage() {
           throw new Error("No vehicles are available for this route right now. Please try again later.");
         }
         setQuotedVehicles(nextVehicles);
-        setQuotedRoute({ pickup: route.pickup, destination: route.destination });
+        setQuotedRoute({
+          pickup: route.pickup,
+          destination: route.destination,
+          pickupCoordinates: route.pickupCoordinates,
+          destinationCoordinates: route.destinationCoordinates,
+        });
         setHasSearched(true);
         setSelectedVehicle(nextVehicles[0]);
 
@@ -473,10 +483,11 @@ export function TransportPage() {
       vehicle: selectedVehicle,
       pickup,
       destination,
-      pickupLat: selectedPickupCoordinates?.lat ?? null,
-      pickupLng: selectedPickupCoordinates?.lng ?? null,
-      destinationLat: selectedDestinationCoordinates?.lat ?? null,
-      destinationLng: selectedDestinationCoordinates?.lng ?? null,
+      // The coordinates the quote was priced with, so the booking is priced the same way.
+      pickupLat: quotedRoute?.pickupCoordinates?.lat ?? null,
+      pickupLng: quotedRoute?.pickupCoordinates?.lng ?? null,
+      destinationLat: quotedRoute?.destinationCoordinates?.lat ?? null,
+      destinationLng: quotedRoute?.destinationCoordinates?.lng ?? null,
       date,
       time,
       passengers,
