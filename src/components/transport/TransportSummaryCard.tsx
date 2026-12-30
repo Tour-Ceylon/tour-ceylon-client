@@ -9,9 +9,6 @@ export interface TransportSummaryData {
   date?: string;
   /** HH:mm */
   time?: string;
-  isReturn?: boolean;
-  returnDate?: string;
-  returnTime?: string;
   vehicleName?: string;
   vehicleImage?: string;
   passengers?: number;
@@ -67,7 +64,6 @@ export function TransportSummaryCard({
   id?: string;
 }) {
   const departure = formatDay(data.date);
-  const returning = data.isReturn ? formatDay(data.returnDate) : null;
   const duration = formatDuration(data.durationMinutes);
   const hasTotal = typeof data.total === "number" && data.total > 0;
 
@@ -120,12 +116,6 @@ export function TransportSummaryCard({
             "Not set"
           )}
         </Row>
-        {returning && (
-          <Row label="Return pickup">
-            {returning}
-            {data.returnTime ? <span className="block font-normal text-muted-foreground">{data.returnTime}</span> : null}
-          </Row>
-        )}
         <Row label="Vehicle">
           {data.vehicleName ? (
             <span className="flex items-center justify-end gap-3">
@@ -161,9 +151,7 @@ export function TransportSummaryCard({
 
       <div className="space-y-4 border-t border-border bg-muted/60 px-6 py-5">
         <div className="flex items-baseline justify-between gap-4">
-          <span className="text-sm font-semibold text-foreground">
-            {data.isReturn ? "Round-trip total" : "Total"}
-          </span>
+          <span className="text-sm font-semibold text-foreground">Total</span>
           <span className="text-right">
             <span className="text-3xl font-black tracking-tight text-primary tabular-nums">
               {hasTotal ? formatUsd(data.total!) : "—"}

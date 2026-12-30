@@ -16,8 +16,7 @@ import {
   Car,
   Plus,
   Minus,
-  Loader2,
-  CalendarCheck
+  Loader2
 } from "lucide-react";
 import { TransportSummaryCard, formatUsd, formatUsdExact } from "@/components/transport/TransportSummaryCard";
 import {
@@ -185,9 +184,6 @@ export function TransportPage() {
   const [time, setTime] = React.useState(urlCriteria.time ?? DEFAULT_TRANSFER_TIME);
   const [passengers, setPassengers] = React.useState(urlCriteria.passengers ?? 2);
   const [luggage, setLuggage] = React.useState(urlCriteria.luggage ?? 2);
-  const [isReturn, setIsReturn] = React.useState(false);
-  const [returnDate, setReturnDate] = React.useState("");
-  const [returnTime, setReturnTime] = React.useState(DEFAULT_TRANSFER_TIME);
 
   // Search Search State
   const [hasSearched, setHasSearched] = React.useState(false);
@@ -404,13 +400,11 @@ export function TransportPage() {
       surcharges += vehicle.night_surcharge;
     }
 
-    // The return-trip multiplier is applied once, in getDisplayedVehiclePrice.
     return calculated + surcharges;
   };
 
   const getDisplayedVehiclePrice = (vehicle: VehicleCategory) => {
-    const oneWayTotal = vehicle.total_price ?? calculateVehiclePrice(vehicle);
-    return isReturn ? oneWayTotal * 2 * 0.95 : oneWayTotal;
+    return vehicle.total_price ?? calculateVehiclePrice(vehicle);
   };
 
   // Estimate breakdown
@@ -424,8 +418,7 @@ export function TransportPage() {
         baseFare: vehicle.base_fare,
         minApplied: false,
         airportCharge: 0,
-        nightCharge: surcharges,
-        discount: isReturn ? ((routePrice + surcharges) * 2 * 0.05).toFixed(2) : "0.00"
+        nightCharge: surcharges
       };
     }
     let base = vehicle.base_fare + (dist * vehicle.price_per_km);
@@ -453,8 +446,7 @@ export function TransportPage() {
       baseFare: vehicle.base_fare,
       minApplied: wasMinApplied,
       airportCharge,
-      nightCharge,
-      discount: isReturn ? ((base + airportCharge + nightCharge) * 2 * 0.05).toFixed(2) : "0.00"
+      nightCharge
     };
   };
 
@@ -475,10 +467,6 @@ export function TransportPage() {
       setContinueError(`${selectedVehicle.name} fits ${selectedVehicle.passenger_capacity} passengers and ${selectedVehicle.luggage_capacity} bags. Choose a larger vehicle or reduce your party.`);
       return;
     }
-    if (isReturn && (!returnDate || returnDate < date)) {
-      setContinueError("Choose a return date on or after your outbound date.");
-      return;
-    }
     setContinueError(null);
     const draft = {
       bookingType: "transport",
@@ -493,9 +481,6 @@ export function TransportPage() {
       time,
       passengers,
       luggage,
-      isReturn,
-      returnDate,
-      returnTime,
       distance: calculatedDistance,
       duration: calculatedDuration,
       totalPrice: totalCalculatedPrice,
@@ -529,34 +514,9 @@ export function TransportPage() {
       <section className="relative z-10 mx-auto mb-16 -mt-8 max-w-7xl px-4 sm:px-6" aria-labelledby="transfer-search-title">
         <div className="rounded-[var(--radius-card)] border border-border bg-card p-6 shadow-xl shadow-primary/5 md:p-8">
           <form onSubmit={handleFindVehicle} className="space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <h2 id="transfer-search-title" className="text-xl font-black tracking-tight text-foreground">
-                Where Are We Taking You?
-              </h2>
-              <div role="group" aria-label="Trip type" className="inline-flex rounded-xl bg-muted p-1">
-                {([false, true] as const).map((returnTrip) => (
-                  <button
-                    key={String(returnTrip)}
-                    type="button"
-                    aria-pressed={isReturn === returnTrip}
-                    onClick={() => setIsReturn(returnTrip)}
-                    className={cn(
-                      "inline-flex h-10 touch-manipulation items-center gap-2 rounded-lg px-4 text-sm font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      isReturn === returnTrip
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    {returnTrip ? "Return Trip" : "One Way"}
-                    {returnTrip && (
-                      <span className="rounded-md bg-accent px-1.5 py-0.5 text-[11px] font-black text-accent-foreground">
-                        5% off
-                      </span>
-                    )}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <h2 id="transfer-search-title" className="text-xl font-black tracking-tight text-foreground">
+              Where Are We Taking You?
+            </h2>
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
               <TransportLocationField
@@ -635,47 +595,17 @@ export function TransportPage() {
               </fieldset>
             </div>
 
-            {isReturn && (
-              <fieldset className="grid gap-4 rounded-2xl border border-border bg-muted/50 p-4 md:grid-cols-2 md:items-center">
-                <div>
-                  <legend className="flex items-center gap-2 text-sm font-bold text-foreground">
-                    <CalendarCheck className="h-4 w-4 text-[color:var(--forest-green)]" aria-hidden /> Return Journey
-                  </legend>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Tell us when the driver should collect you for the way back. The 5% return discount is already applied.
-                  </p>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="date"
-                    name="return-date"
-                    autoComplete="off"
-                    required
-                    aria-label="Return date"
-                    value={returnDate}
-                    onChange={(e) => setReturnDate(e.target.value)}
-                    min={date || today}
-                    className={FIELD_CLASS}
-                  />
-                  <input
-                    type="time"
-                    name="return-time"
-                    autoComplete="off"
-                    required
-                    aria-label="Return time"
-                    value={returnTime}
-                    onChange={(e) => setReturnTime(e.target.value)}
-                    className={FIELD_CLASS}
-                  />
-                </div>
-              </fieldset>
-            )}
-
             <div className="flex flex-col gap-4 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
-              <p className="flex items-start gap-2 text-sm text-muted-foreground">
-                <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                Need a multi-stop itinerary? Add the details in the notes on the next step.
-              </p>
+              <div className="space-y-1">
+                <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                  Need a multi-stop itinerary? Add the details in the notes on the next step.
+                </p>
+                <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                  Need a ride back? Book a second transfer for the way back.
+                </p>
+              </div>
               <Button type="submit" disabled={isQuoteLoading}>
                 {isQuoteLoading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Search className="h-4 w-4" aria-hidden />}
                 {isQuoteLoading ? "Calculating Fares…" : "Find Vehicles"}
@@ -775,7 +705,7 @@ export function TransportPage() {
 
                         <div className="flex flex-col justify-between gap-4 border-t border-border bg-muted/40 p-5 md:border-l md:border-t-0">
                           <div>
-                            <p className="text-xs text-muted-foreground">{isReturn ? "Round trip" : "One way"}</p>
+                            <p className="text-xs text-muted-foreground">One way</p>
                             <p className="text-3xl font-black tracking-tight text-primary tabular-nums">{formatUsd(estimatedPrice)}</p>
                             <p className="text-xs text-muted-foreground">USD for the whole vehicle</p>
 
@@ -802,12 +732,6 @@ export function TransportPage() {
                                   <div className="flex justify-between gap-3">
                                     <dt>Surcharges</dt>
                                     <dd className="font-semibold text-foreground tabular-nums">+{formatUsdExact(Number(breakdown.nightCharge))}</dd>
-                                  </div>
-                                )}
-                                {isReturn && (
-                                  <div className="flex justify-between gap-3 border-t border-border pt-1.5">
-                                    <dt>Return discount (5%)</dt>
-                                    <dd className="font-semibold text-[color:var(--forest-green)] tabular-nums">−{formatUsdExact(Number(breakdown.discount))}</dd>
                                   </div>
                                 )}
                               </dl>
@@ -839,9 +763,6 @@ export function TransportPage() {
                   destination,
                   date,
                   time,
-                  isReturn,
-                  returnDate,
-                  returnTime,
                   vehicleName: selectedVehicle?.name,
                   vehicleImage: selectedVehicle?.image_url,
                   passengers,
