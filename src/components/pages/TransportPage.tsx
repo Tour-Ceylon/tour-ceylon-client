@@ -596,16 +596,10 @@ export function TransportPage() {
             </div>
 
             <div className="flex flex-col gap-4 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
-              <div className="space-y-1">
-                <p className="flex items-start gap-2 text-sm text-muted-foreground">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                  Need a multi-stop itinerary? Add the details in the notes on the next step.
-                </p>
-                <p className="flex items-start gap-2 text-sm text-muted-foreground">
-                  <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-                  Need a ride back? Book a second transfer for the way back.
-                </p>
-              </div>
+              <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+                Need a multi-stop itinerary? Add the details in the notes on the next step.
+              </p>
               <Button type="submit" disabled={isQuoteLoading}>
                 {isQuoteLoading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Search className="h-4 w-4" aria-hidden />}
                 {isQuoteLoading ? "Calculating Fares…" : "Find Vehicles"}
