@@ -16,6 +16,8 @@ export interface TransportSummaryData {
   distanceKm?: number | null;
   durationMinutes?: number | null;
   total?: number | null;
+  /** Part of the total; listed under it when above zero. */
+  surcharges?: number;
   /** Set once a fare is saved: shows the exact amount in this currency. */
   currency?: string;
 }
@@ -161,6 +163,11 @@ export function TransportSummaryCard({
               {!hasTotal ? "—" : data.currency ? formatMoney(data.total!, data.currency) : formatUsd(data.total!)}
             </span>
             <span className="block text-xs text-muted-foreground">{data.currency || "USD"}, tolls included</span>
+            {hasTotal && !!data.surcharges && data.surcharges > 0 && (
+              <span className="block text-xs text-muted-foreground">
+                Includes {formatMoney(data.surcharges, data.currency || "USD")} surcharges
+              </span>
+            )}
           </span>
         </div>
         {children}

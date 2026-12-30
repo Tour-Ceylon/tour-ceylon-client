@@ -17,8 +17,9 @@ const isPublicRoute = createRouteMatcher([
   '/contact(.*)',
   '/payment(.*)',
   '/pay(.*)',
-  // FLOW-5 policy: guests can book. The booking APIs are anonymous, so these pages are too.
-  // Only /account and /saved need a signed-in user.
+  // FLOW-5 policy: guests can book, so these pages are public. Transfers are the exception:
+  // sending a transfer booking needs sign-in, which /booking/transport asks for on submit.
+  // At page level only /account and /saved need a signed-in user.
   '/booking(.*)',
   '/checkout(.*)',
   '/confirmation(.*)',

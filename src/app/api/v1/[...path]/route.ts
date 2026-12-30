@@ -10,6 +10,24 @@ const BACKEND_URL =
 
 const UPSTREAM_TIMEOUT_MS = 25_000;
 
+/**
+ * Headers that tell the backend which customer a proxied request is for, signed with a
+ * server-only secret. Empty when the secret or the customer IP is unavailable.
+ */
+function clientIpHeaders(req: NextRequest, path: string): Record<string, string> {
+  const secret = process.env.PROXY_SHARED_SECRET?.trim();
+  // An invalid header value would be echoed in the thrown error, so never pass one on.
+  if (!secret || !/^[\x20-\x7e]+$/.test(secret)) return {};
+  if (path !== "transport/bookings" && !path.startsWith("transport/bookings/")) return {};
+
+  const ip =
+    req.headers.get("x-real-ip")?.trim() ||
+    req.headers.get("x-forwarded-for")?.split(",")[0].trim();
+  if (!ip) return {};
+
+  return { "x-proxy-secret": secret, "x-client-ip": ip };
+}
+
 async function handleRequest(req: NextRequest, props: { params: Promise<{ path: string[] }> }) {
   const params = await props.params;
   const pathParts = params.path || [];
@@ -35,6 +53,9 @@ async function handleRequest(req: NextRequest, props: { params: Promise<{ path: 
     return `${cleanBase}${searchParams ? `?${searchParams}` : ""}`;
   };
 
+  const proxyHeaders = clientIpHeaders(req, path);
+  const sendsSecret = Object.keys(proxyHeaders).length > 0;
+
   const executeFetch = async (targetUrl: string) => {
     if (process.env.NODE_ENV === "development") {
       console.log(`[Proxy] ${req.method} -> ${targetUrl}`);
@@ -46,6 +67,7 @@ async function handleRequest(req: NextRequest, props: { params: Promise<{ path: 
     if (contentType) headers.set("content-type", contentType);
     if (authorization) headers.set("authorization", authorization);
     if (idempotencyKey) headers.set("idempotency-key", idempotencyKey);
+    for (const [name, value] of Object.entries(proxyHeaders)) headers.set(name, value);
 
     let body: any = undefined;
     if (req.method !== "GET" && req.method !== "HEAD") {
@@ -69,6 +91,8 @@ async function handleRequest(req: NextRequest, props: { params: Promise<{ path: 
         headers: headers,
         body: body,
         cache: "no-store",
+        // fetch keeps custom headers when it follows a redirect, even to another host.
+        redirect: sendsSecret ? "manual" : "follow",
         signal: controller.signal,
       });
     } finally {
