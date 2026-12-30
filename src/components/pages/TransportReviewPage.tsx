@@ -4,7 +4,7 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ArrowRight, Loader2, MailCheck, PhoneCall, ClipboardCheck, Sparkles } from "lucide-react";
 import { Stepper } from "@/components/Stepper";
-import { TransportSummaryCard } from "@/components/transport/TransportSummaryCard";
+import { TransportSummaryCard, formatMoney } from "@/components/transport/TransportSummaryCard";
 import { useTrip } from "@/context/TripContext";
 import type { BookingConfirmationItem } from "@/context/TripContext";
 import { createPaymentCheckout, createTransportBooking } from "@/lib/api/services";
@@ -70,6 +70,14 @@ const FIELD_CLASS =
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
+interface CreatedBooking {
+  id: string;
+  reference: string;
+  /** The fare the server saved, which is what the customer will be charged. */
+  total: number;
+  currency: string;
+}
+
 function Field({
   id,
   label,
@@ -118,7 +126,9 @@ export function TransportReviewPage() {
   const [isLoaded, setIsLoaded] = React.useState(false);
   const [payOnline, setPayOnline] = React.useState(ONLINE_PAYMENTS_ENABLED);
   // Set once the booking exists, so a payment retry never creates a second booking.
-  const createdBooking = React.useRef<{ id: string; reference: string } | null>(null);
+  const createdBooking = React.useRef<CreatedBooking | null>(null);
+  // Mirrors the ref for rendering.
+  const [savedBooking, setSavedBooking] = React.useState<CreatedBooking | null>(null);
   const attemptRef = React.useRef(1);
   const countryManuallyEditedRef = React.useRef(false);
 
@@ -194,6 +204,19 @@ export function TransportReviewPage() {
     submitErrorRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
   }, [submitError]);
 
+  const priceChanged =
+    !!draft &&
+    !!savedBooking &&
+    (round2(savedBooking.total) !== round2(draft.totalPrice) ||
+      savedBooking.currency !== (draft.vehicle.currency || "USD"));
+
+  const priceNoticeRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    if (!priceChanged) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    priceNoticeRef.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+  }, [priceChanged]);
+
   const update = (field: keyof ContactForm, value: string) => {
     setForm((prev) => {
       const next = { ...prev, [field]: value };
@@ -262,50 +285,60 @@ export function TransportReviewPage() {
     const total = round2(draft.totalPrice);
 
     try {
-      const response = createdBooking.current
-        ? { id: createdBooking.current.id, booking_reference: createdBooking.current.reference }
-        : await createTransportBooking({
-        vehicle_category_id: draft.vehicle.category_id,
-        customer_name: `${form.firstName.trim()} ${form.lastName.trim()}`,
-        customer_email: form.email.trim(),
-        customer_phone: form.phone.trim(),
-        customer_country: form.country.trim() || undefined,
-        pickup_location: draft.pickup,
-        pickup_lat: draft.pickupLat ?? undefined,
-        pickup_lng: draft.pickupLng ?? undefined,
-        destination_location: draft.destination,
-        destination_lat: draft.destinationLat ?? undefined,
-        destination_lng: draft.destinationLng ?? undefined,
-        distance_km: draft.distance ?? 0,
-        estimated_duration_minutes: Math.round(draft.duration ?? 0),
-        travel_date: draft.date,
-        pickup_time: draft.time,
-        passengers_count: draft.passengers,
-        luggage_count: draft.luggage,
-        special_requests: buildSpecialRequests() || undefined,
-        base_fare: round2(draft.vehicle.base_fare),
-        price_per_km: round2(draft.vehicle.price_per_km),
-        // route_price + extra_charges must equal total_price.
-        route_price: round2(total - extraCharges),
-        extra_charges: extraCharges,
-        total_price: total,
-        currency: draft.vehicle.currency || "USD",
-      });
-      createdBooking.current = { id: response.id, reference: response.booking_reference };
+      const isNewBooking = !createdBooking.current;
+      let booking = createdBooking.current;
+      if (!booking) {
+        const response = await createTransportBooking({
+          vehicle_category_id: draft.vehicle.category_id,
+          customer_name: `${form.firstName.trim()} ${form.lastName.trim()}`,
+          customer_email: form.email.trim(),
+          customer_phone: form.phone.trim(),
+          customer_country: form.country.trim() || undefined,
+          pickup_location: draft.pickup,
+          pickup_lat: draft.pickupLat ?? undefined,
+          pickup_lng: draft.pickupLng ?? undefined,
+          destination_location: draft.destination,
+          destination_lat: draft.destinationLat ?? undefined,
+          destination_lng: draft.destinationLng ?? undefined,
+          distance_km: draft.distance ?? 0,
+          estimated_duration_minutes: Math.round(draft.duration ?? 0),
+          travel_date: draft.date,
+          pickup_time: draft.time,
+          passengers_count: draft.passengers,
+          luggage_count: draft.luggage,
+          special_requests: buildSpecialRequests() || undefined,
+          base_fare: round2(draft.vehicle.base_fare),
+          price_per_km: round2(draft.vehicle.price_per_km),
+          // route_price + extra_charges must equal total_price.
+          route_price: round2(total - extraCharges),
+          extra_charges: extraCharges,
+          total_price: total,
+          currency: draft.vehicle.currency || "USD",
+        });
+        const savedTotal = Number(response.total_price);
+        booking = {
+          id: response.id,
+          reference: response.booking_reference,
+          total: Number.isFinite(savedTotal) && savedTotal > 0 ? savedTotal : total,
+          currency: response.currency || draft.vehicle.currency || "USD",
+        };
+        createdBooking.current = booking;
+        setSavedBooking(booking);
+      }
 
       const item: BookingConfirmationItem = {
-        bookingId: response.id,
+        bookingId: booking.id,
         listingId: `transfer-${draft.vehicle.slug}`,
         title: `Private Transfer: ${draft.pickup} to ${draft.destination} (${draft.vehicle.name})`,
         status: "pending_payment" as BookingConfirmationItem["status"],
-        totalPriceMinor: Math.round(total * 100),
+        totalPriceMinor: Math.round(booking.total * 100),
         /* Explicit, so the confirmation screen labels this amount rather than
            falling back to a default currency. */
-        currency: draft.vehicle.currency || "USD",
+        currency: booking.currency,
         travelDate: `${draft.date}T${draft.time}:00`,
       };
       setBookingConfirmation({
-        reference: response.booking_reference,
+        reference: booking.reference,
         createdAt: new Date().toISOString(),
         items: [item],
       });
@@ -319,23 +352,33 @@ export function TransportReviewPage() {
         }
       };
 
+      // A fare that differs from the one on screen is shown before the customer goes on.
+      // Pressing the button again continues with the saved booking.
+      const savedDiffers =
+        round2(booking.total) !== total || booking.currency !== (draft.vehicle.currency || "USD");
+      if (isNewBooking && savedDiffers) {
+        if (!(ONLINE_PAYMENTS_ENABLED && payOnline)) clearDraft();
+        setIsSubmitting(false);
+        return;
+      }
+
       if (ONLINE_PAYMENTS_ENABLED && payOnline) {
         try {
           const checkout = await createPaymentCheckout(
             {
               target_type: "transport_booking",
-              target_id: response.id,
-              booking_reference: response.booking_reference,
+              target_id: booking.id,
+              booking_reference: booking.reference,
               customer_email: form.email.trim(),
             },
-            `tr-${response.id}-${attemptRef.current}`
+            `tr-${booking.id}-${attemptRef.current}`
           );
           savePendingPayment({
             paymentId: checkout.payment_id,
-            reference: response.booking_reference,
+            reference: booking.reference,
             email: form.email.trim(),
-            amount: total,
-            currency: draft.vehicle.currency || "USD",
+            amount: booking.total,
+            currency: booking.currency,
             returnPath: "/booking/transport",
           });
           await startOnsitePayment(checkout.url, checkout.method, checkout.fields, {
@@ -361,7 +404,7 @@ export function TransportReviewPage() {
           const reason =
             paymentError instanceof Error && paymentError.message ? ` (${paymentError.message})` : "";
           setSubmitError(
-            `Your booking ${response.booking_reference} is saved, but we couldn't start the payment${reason}. ` +
+            `Your booking ${booking.reference} is saved, but we couldn't start the payment${reason}. ` +
               `Press the button to try again, or choose "Send a request only" and we will contact you.`
           );
           setIsSubmitting(false);
@@ -370,7 +413,7 @@ export function TransportReviewPage() {
       }
 
       clearDraft();
-      router.push(`/confirmation?ref=${encodeURIComponent(response.booking_reference)}`);
+      router.push(`/confirmation?ref=${encodeURIComponent(booking.reference)}`);
     } catch (error) {
       setSubmitError(
         error instanceof Error && error.message && !/failed to fetch|networkerror|load failed/i.test(error.message)
@@ -583,6 +626,22 @@ export function TransportReviewPage() {
               </fieldset>
             )}
 
+            <div aria-live="polite">
+              {priceChanged && savedBooking && (
+                <div ref={priceNoticeRef} className="rounded-xl border border-accent bg-muted/60 px-4 py-3 text-sm text-foreground">
+                  <p className="font-bold">The price has changed</p>
+                  <p>
+                    Your booking {savedBooking.reference} is saved at{" "}
+                    <strong>{formatMoney(savedBooking.total, savedBooking.currency)}</strong>, not the{" "}
+                    {formatMoney(draft.totalPrice, draft.vehicle.currency || "USD")} shown before.{" "}
+                    {ONLINE_PAYMENTS_ENABLED && payOnline
+                      ? "Nothing has been charged. Press the button to pay the saved price."
+                      : "Nothing has been charged. Press Continue to see your confirmation."}
+                  </p>
+                </div>
+              )}
+            </div>
+
             <div className="flex flex-col gap-3 border-t border-border pt-6 sm:flex-row sm:items-center sm:justify-between">
               <Button
                 type="button"
@@ -603,7 +662,11 @@ export function TransportReviewPage() {
                   </>
                 ) : (
                   <>
-                    {ONLINE_PAYMENTS_ENABLED && payOnline ? "Continue to Payment" : "Send Booking Request"}
+                    {priceChanged && savedBooking
+                      ? ONLINE_PAYMENTS_ENABLED && payOnline
+                        ? `Pay ${formatMoney(savedBooking.total, savedBooking.currency)}`
+                        : "Continue"
+                      : ONLINE_PAYMENTS_ENABLED && payOnline ? "Continue to Payment" : "Send Booking Request"}
                     <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none motion-reduce:group-hover:translate-x-0" aria-hidden />
                   </>
                 )}
@@ -654,7 +717,8 @@ export function TransportReviewPage() {
               luggage: draft.luggage,
               distanceKm: draft.distance,
               durationMinutes: draft.duration,
-              total: draft.totalPrice,
+              total: savedBooking?.total ?? draft.totalPrice,
+              currency: savedBooking?.currency,
             }}
           >
             <p className="text-center text-xs text-muted-foreground">

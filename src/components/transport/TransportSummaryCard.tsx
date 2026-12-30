@@ -16,6 +16,8 @@ export interface TransportSummaryData {
   distanceKm?: number | null;
   durationMinutes?: number | null;
   total?: number | null;
+  /** Set once a fare is saved: shows the exact amount in this currency. */
+  currency?: string;
 }
 
 const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
@@ -23,6 +25,8 @@ const usdExact = new Intl.NumberFormat("en-US", { style: "currency", currency: "
 
 export const formatUsd = (value: number) => usd.format(value);
 export const formatUsdExact = (value: number) => usdExact.format(value);
+export const formatMoney = (value: number, currency: string) =>
+  new Intl.NumberFormat("en-US", { style: "currency", currency }).format(value);
 
 /** Date-only strings are parsed in local time; `new Date("2026-10-20")` is UTC
  *  midnight and renders as the previous day for anyone west of Greenwich. */
@@ -154,9 +158,9 @@ export function TransportSummaryCard({
           <span className="text-sm font-semibold text-foreground">Total</span>
           <span className="text-right">
             <span className="text-3xl font-black tracking-tight text-primary tabular-nums">
-              {hasTotal ? formatUsd(data.total!) : "—"}
+              {!hasTotal ? "—" : data.currency ? formatMoney(data.total!, data.currency) : formatUsd(data.total!)}
             </span>
-            <span className="block text-xs text-muted-foreground">USD, tolls included</span>
+            <span className="block text-xs text-muted-foreground">{data.currency || "USD"}, tolls included</span>
           </span>
         </div>
         {children}
