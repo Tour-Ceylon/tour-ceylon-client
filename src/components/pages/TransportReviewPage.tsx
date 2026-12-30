@@ -10,7 +10,6 @@ import type { BookingConfirmationItem } from "@/context/TripContext";
 import { createPaymentCheckout, createTransportBooking } from "@/lib/api/services";
 import { ONLINE_PAYMENTS_ENABLED, savePendingPayment, startOnsitePayment } from "@/lib/payments";
 import { cn } from "@/components/ui/utils";
-import { format, parseISO } from "date-fns";
 import { useAuth, useUser } from "@clerk/nextjs";
 import { useAuthModal } from "@/components/auth/AuthModalProvider";
 import { PhoneInput } from "@/components/ui/PhoneInput";
@@ -41,9 +40,6 @@ interface TransportDraft {
   time: string;
   passengers: number;
   luggage: number;
-  isReturn: boolean;
-  returnDate: string;
-  returnTime: string;
   distance: number | null;
   duration: number | null;
   totalPrice: number;
@@ -174,7 +170,14 @@ export function TransportReviewPage() {
         router.replace("/browse?tab=transport");
         return;
       }
-      setDraft(JSON.parse(stored));
+      const parsed = JSON.parse(stored);
+      // A draft saved by an earlier version may hold a two-way fare, which can no longer be booked.
+      if (parsed.isReturn) {
+        sessionStorage.removeItem("transportBookingDraft");
+        router.replace("/browse?tab=transport");
+        return;
+      }
+      setDraft(parsed);
       const savedContact = sessionStorage.getItem(CONTACT_STORAGE_KEY);
       if (savedContact) setForm({ ...EMPTY_FORM, ...JSON.parse(savedContact) });
     } catch {
@@ -216,15 +219,11 @@ export function TransportReviewPage() {
     return found;
   };
 
-  const buildSpecialRequests = (d: TransportDraft) => {
+  const buildSpecialRequests = () => {
     // There is no column for these, so they go in the notes the dispatcher reads.
     // Structured lines come first so a long note is the thing that gets trimmed.
     const lines: string[] = [];
     if (form.flightNumber.trim()) lines.push(`Flight: ${form.flightNumber.trim()}`);
-    if (d.isReturn && d.returnDate) {
-      const when = format(parseISO(d.returnDate), "EEE d MMM yyyy");
-      lines.push(`Return trip: ${when} at ${d.returnTime} (round-trip total, 5% return discount applied)`);
-    }
     if (form.notes.trim()) lines.push(`Notes: ${form.notes.trim()}`);
     return lines.join("\n").slice(0, 1000);
   };
@@ -283,11 +282,10 @@ export function TransportReviewPage() {
         pickup_time: draft.time,
         passengers_count: draft.passengers,
         luggage_count: draft.luggage,
-        special_requests: buildSpecialRequests(draft) || undefined,
+        special_requests: buildSpecialRequests() || undefined,
         base_fare: round2(draft.vehicle.base_fare),
         price_per_km: round2(draft.vehicle.price_per_km),
-        // route_price + extra_charges must equal total_price; for a return trip the
-        // route price is the whole round-trip fare.
+        // route_price + extra_charges must equal total_price.
         route_price: round2(total - extraCharges),
         extra_charges: extraCharges,
         total_price: total,
@@ -650,9 +648,6 @@ export function TransportReviewPage() {
               destination: draft.destination,
               date: draft.date,
               time: draft.time,
-              isReturn: draft.isReturn,
-              returnDate: draft.returnDate,
-              returnTime: draft.returnTime,
               vehicleName: draft.vehicle.name,
               vehicleImage: draft.vehicle.image_url,
               passengers: draft.passengers,
