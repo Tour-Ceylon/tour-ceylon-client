@@ -192,6 +192,7 @@ export function TransportPage() {
   const [quotedRoute, setQuotedRoute] = React.useState<{
     pickup: string;
     destination: string;
+    time: string;
     pickupCoordinates: TransportLocationSuggestion | null;
     destinationCoordinates: TransportLocationSuggestion | null;
   } | null>(null);
@@ -226,17 +227,17 @@ export function TransportPage() {
 
 
 
-  // The quote is priced for one route; once the route text changes it no longer applies.
+  // The quote is priced for one route and pickup time; once either changes it no longer applies.
   React.useEffect(() => {
     if (!quotedRoute) return;
-    if (pickup === quotedRoute.pickup && destination === quotedRoute.destination) return;
+    if (pickup === quotedRoute.pickup && destination === quotedRoute.destination && time === quotedRoute.time) return;
     setQuotedRoute(null);
     setHasSearched(false);
     setSelectedVehicle(null);
     setQuotedVehicles([]);
     setCalculatedDistance(null);
     setCalculatedDuration(null);
-  }, [pickup, destination, quotedRoute]);
+  }, [pickup, destination, time, quotedRoute]);
 
   /**
    * THE SEARCH ITSELF — one route quote, from whichever of the two entry points
@@ -291,6 +292,7 @@ export function TransportPage() {
         setQuotedRoute({
           pickup: route.pickup,
           destination: route.destination,
+          time: route.time,
           pickupCoordinates: route.pickupCoordinates,
           destinationCoordinates: route.destinationCoordinates,
         });
@@ -775,6 +777,8 @@ export function TransportPage() {
                   distanceKm: calculatedDistance,
                   durationMinutes: calculatedDuration,
                   total: selectedVehicle ? totalCalculatedPrice : null,
+                  currency: selectedVehicle?.currency,
+                  surcharges: selectedVehicle?.surcharges,
                 }}
               >
                 <div aria-live="polite">

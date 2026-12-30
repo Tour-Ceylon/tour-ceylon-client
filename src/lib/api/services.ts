@@ -340,14 +340,31 @@ export async function listMyTransportBookings(): Promise<MyTransportBooking[]> {
   return apiRequest<MyTransportBooking[]>("/transport/bookings/me", { requiresAuth: true });
 }
 
+/** Swaps the server's rate limit wording for a message a traveller can act on. */
+async function withFriendlyRateLimit<T>(request: Promise<T>): Promise<T> {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 429) {
+      throw new ApiError(429, "Too many attempts just now. Please wait a minute and try again.");
+    }
+    throw error;
+  }
+}
+
 export async function getTransportBookingByReference(reference: string): Promise<MyTransportBooking> {
-  return apiRequest<MyTransportBooking>(`/transport/bookings/${encodeURIComponent(reference)}`, { requiresAuth: false });
+  return withFriendlyRateLimit(
+    apiRequest<MyTransportBooking>(`/transport/bookings/${encodeURIComponent(reference)}`, { requiresAuth: false })
+  );
 }
 
 export async function cancelTransportBooking(reference: string, email: string): Promise<CancelTransportBookingResponse> {
-  return apiRequest<CancelTransportBookingResponse>(
-    `/transport/bookings/${encodeURIComponent(reference)}/cancel`,
-    { method: "POST", requiresAuth: false, body: JSON.stringify({ email }) }
+  return withFriendlyRateLimit(
+    apiRequest<CancelTransportBookingResponse>(`/transport/bookings/${encodeURIComponent(reference)}/cancel`, {
+      method: "POST",
+      requiresAuth: false,
+      body: JSON.stringify({ email }),
+    })
   );
 }
 
@@ -366,7 +383,7 @@ export async function createTransportBooking(
 ): Promise<TransportBookingResponse> {
   return apiRequest<TransportBookingResponse>("/transport/bookings", {
     method: "POST",
-    requiresAuth: false,
+    requiresAuth: true,
     body: JSON.stringify(payload),
   });
 }

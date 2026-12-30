@@ -122,6 +122,7 @@ export function ConfirmationPage() {
   const [view, setView] = useState<ConfirmationView | null>(null);
   const [isLoading, setIsLoading] = useState(Boolean(reference));
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [isThrottled, setIsThrottled] = useState(false);
 
   useEffect(() => {
     if (!reference) return;
@@ -130,6 +131,7 @@ export function ConfirmationPage() {
     async function load() {
       setIsLoading(true);
       setLoadError(null);
+      setIsThrottled(false);
       try {
         let next: ConfirmationView;
         try {
@@ -173,6 +175,7 @@ export function ConfirmationPage() {
         // Fall back to what this browser remembers from checkout, if anything.
         if (!cancelled) {
           setLoadError(error instanceof Error ? error.message : "We couldn't load this booking.");
+          setIsThrottled(error instanceof ApiError && error.status === 429);
           if (bookingConfirmation && bookingConfirmation.reference === reference) {
             const items = bookingConfirmation.items.map((item) => ({
               title: item.title,
@@ -219,7 +222,13 @@ export function ConfirmationPage() {
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 md:py-16">
         <EmptyState
           icon={FileQuestion}
-          title={reference ? "We couldn't find that booking" : "No booking confirmation found"}
+          title={
+            isThrottled
+              ? "We couldn't load your booking yet"
+              : reference
+                ? "We couldn't find that booking"
+                : "No booking confirmation found"
+          }
           description={
             reference
               ? loadError || "Check the reference and try again, or contact support."

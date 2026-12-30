@@ -7,6 +7,7 @@ import { Stepper } from "@/components/Stepper";
 import { TransportSummaryCard, formatMoney } from "@/components/transport/TransportSummaryCard";
 import { useTrip } from "@/context/TripContext";
 import type { BookingConfirmationItem } from "@/context/TripContext";
+import { ApiError } from "@/lib/api/client";
 import { createPaymentCheckout, createTransportBooking } from "@/lib/api/services";
 import { ONLINE_PAYMENTS_ENABLED, savePendingPayment, startOnsitePayment } from "@/lib/payments";
 import { cn } from "@/components/ui/utils";
@@ -416,9 +417,11 @@ export function TransportReviewPage() {
       router.push(`/confirmation?ref=${encodeURIComponent(booking.reference)}`);
     } catch (error) {
       setSubmitError(
-        error instanceof Error && error.message && !/failed to fetch|networkerror|load failed/i.test(error.message)
-          ? error.message
-          : "We couldn't reach our booking service. Check your connection and try again."
+        error instanceof ApiError && error.status === 401
+          ? "We couldn't verify your sign-in, so your request was not sent. Refresh this page, sign in again if asked, and resend it. Your details are kept."
+          : error instanceof Error && error.message && !/failed to fetch|networkerror|load failed/i.test(error.message)
+            ? error.message
+            : "We couldn't reach our booking service. Check your connection and try again."
       );
       setIsSubmitting(false);
     }
@@ -456,8 +459,8 @@ export function TransportReviewPage() {
                     <Sparkles className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="font-bold text-slate-800">Have a Tour Ceylon account?</p>
-                    <p className="text-slate-600">Sign in to auto-fill your contact details and track your transfer.</p>
+                    <p className="font-bold text-slate-800">Sign in to book your transfer</p>
+                    <p className="text-slate-600">You need a Tour Ceylon account. It also fills in your contact details and tracks your transfer.</p>
                   </div>
                 </div>
                 <Button
@@ -718,7 +721,9 @@ export function TransportReviewPage() {
               distanceKm: draft.distance,
               durationMinutes: draft.duration,
               total: savedBooking?.total ?? draft.totalPrice,
-              currency: savedBooking?.currency,
+              currency: savedBooking?.currency || draft.vehicle.currency || "USD",
+              // The booking response has no breakdown, so none is shown if the saved fare differs.
+              surcharges: priceChanged ? undefined : draft.vehicle.surcharges,
             }}
           >
             <p className="text-center text-xs text-muted-foreground">

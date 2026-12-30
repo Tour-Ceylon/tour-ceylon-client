@@ -42,7 +42,9 @@ function Lookup({ initialReference }: { initialReference: string }) {
       setError(
         err instanceof ApiError && err.status === 404
           ? "We couldn't find a request with that reference."
-          : "We couldn't look that up right now. Please try again."
+          : err instanceof ApiError && err.status === 429
+            ? err.message
+            : "We couldn't look that up right now. Please try again."
       );
     } finally {
       setBusy(false);
